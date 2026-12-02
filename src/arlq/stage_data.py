@@ -282,26 +282,23 @@ STAGE7_EXTRA_CORRIDORS = 4
 # Iris.v2's supplies, refilled whenever the player returns to the bridgehead.
 STAGE7_IRIS_RATIONS = 5
 STAGE7_IRIS_ESCAPES = 1
-# Provisional initial parties per floor, as (char, rank) members stacked
-# vertically. Stage 7 monsters never spawn or respawn after these.
-_STAGE7_BASE_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
-    ((("a", 1),), (("a", 1),), (("a", 1),), (("a", 1), ("a", 1)), (("A", 1),), (("b", 1),)),
-    ((("a", 1), ("a", 1)), (("A", 1),), (("A", 1), ("a", 1)), (("b", 1),), (("k", 1),)),
-    ((("A", 1), ("A", 1)), (("b", 1),), (("f", 1),), (("k", 1),), (("E", 1),)),
-    ((("B", 1),), (("f", 1), ("a", 1)), (("A", 1),), (("k", 1),), (("E", 1),)),
+# Initial parties, as (char, rank) members stacked vertically. Every floor
+# has the same monsters; floor 1 adds a few Amoebas. Stage 7 monsters never
+# spawn or respawn after these.
+_STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
+    *((("a", 1), ("a", 1)),) * 3,
+    (("A", 1),),
+    *((("b", 1),),) * 2,
+    *((("k", 1),),) * 2,
+    (("E", 1),),
+    (("V", 2),),
 )
-# Every base party appears twice on its floor.
-STAGE7_PARTY_COPIES = 2
-# Parties placed once, not copied: V' is limited to one per floor.
-_STAGE7_SINGLE_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
-    (),
-    (),
-    ((("V", 2),),),
-    ((("V", 2), ("a", 1)),),
-)
-STAGE7_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = tuple(
-    parties * STAGE7_PARTY_COPIES + singles
-    for parties, singles in zip(_STAGE7_BASE_PARTIES, _STAGE7_SINGLE_PARTIES)
+_STAGE7_FLOOR1_EXTRA_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
+    (("a", 1),),
+) * 4
+STAGE7_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
+    _STAGE7_FLOOR_PARTIES + _STAGE7_FLOOR1_EXTRA_PARTIES,
+    *(_STAGE7_FLOOR_PARTIES,) * (STAGE7_FLOORS - 1),
 )
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
 STAGE7_SWORD_CARRIERS_PER_FLOOR = 2

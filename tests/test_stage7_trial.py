@@ -125,9 +125,13 @@ def _recruit_iris(session):
 
 
 def _open_move(session):
-    field = session.floors[session.floor[0]].field
+    """A step onto plain floor that does not enter the bridgehead (which
+    would refill Iris's supplies)."""
+    current = session.floors[session.floor[0]]
     for move in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        if field[session.player.y + move[1]][session.player.x + move[0]] == d.CHAR_FLOOR:
+        point = (session.player.x + move[0], session.player.y + move[1])
+        if (current.field[point[1]][point[0]] == d.CHAR_FLOOR
+                and not game_engine.bridgehead.in_bridgehead(current, point)):
             return move
     raise AssertionError("player is boxed in")
 
@@ -245,3 +249,13 @@ def test_stage7_places_at_most_one_empowered_vortex_per_floor():
     for current in session.floors:
         assert sum(isinstance(e, d.Monster) and e.tribe.char == "V" and e.empowered == 2
                    for e in current.entities) <= 1
+
+
+def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
+    session = GameSession(7)
+    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 2, ("c", 1): 2,
+                      ("k", 1): 2, ("E", 1): 1, ("V", 2): 1})
+    for index, current in enumerate(session.floors):
+        expected = lineup + (Counter({("a", 1): 4}) if index == 0 else Counter())
+        assert Counter((e.tribe.char, e.empowered) for e in current.entities
+                       if isinstance(e, d.Monster)) == expected
