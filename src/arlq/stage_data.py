@@ -278,6 +278,8 @@ STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 # opens a cell of that row as a stair between the two floors.
 STAGE7_FLOORS = 4
 STAGE7_TRIAL_SWORD_USES = 99
+# Corridors added to the all-floor spanning tree to make loops.
+STAGE7_EXTRA_CORRIDORS = 4
 
 STAGE_RUNTIME_ELVES: dict[int, tuple[str, ...]] = {
     3: ("C", "I"),
