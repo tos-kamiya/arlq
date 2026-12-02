@@ -274,9 +274,10 @@ STAGE6_FINAL_FLOOR_BARRIER_PERCENT = 7
 STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 
 # Elves placed by the multi-floor builder instead of the static floor rosters.
-# Stage 7 trial map: stacked floors whose south edge leads down to the north
-# edge stairs of the next floor.
+# Stage 7 trial map: stacked floors that share the row between them. A sword
+# opens a cell of that row as a stair between the two floors.
 STAGE7_FLOORS = 4
+STAGE7_TRIAL_SWORD_USES = 99
 
 STAGE_RUNTIME_ELVES: dict[int, tuple[str, ...]] = {
     3: ("C", "I"),
@@ -297,6 +298,6 @@ STAGE_START_MESSAGES: dict[int, tuple[int, str]] = {
     4: (5, "-- The King has ordered the Strong Fire Drake (F') slain."),
     5: (12, "-- Explore the training ground and claim the Fire Drake’s treasure."),
     6: (12, "-- To avert the Dungeon Core's rampage, the capital asks you to destroy it."),
-    7: (8, "-- Stage 7 trial map: walk into the south wall to go down."),
+    7: (8, "-- Stage 7 trial map: break the south wall with the sword to go down."),
 }
 

@@ -1613,12 +1613,11 @@ def _process_multi_floor_turn(
         and not just_climbed_pit
     )
     wall_result = None
-    if (stage_num == 7 and tuple(direction) == (0, 1)
-            and stage7.is_south_edge_descent(current, (player.x, player.y + 1))):
-        # Stage 7: the south wall leads to the next floor's north stairs.
-        player.y += 1
-    elif not standing_on_collapse:
+    if not standing_on_collapse:
         wall_result = _move_player(direction, current, player, trace=trace)
+    if (stage_num == 7 and wall_result is not None
+            and wall_result.result == "sword_break"):
+        stage7.open_seam(floors, floor[0], (player.x, player.y))
     if (wall_result is not None and repeat_stop_reasons is not None
             and not (mouse_move and wall_result.result == "golem_wall_break")):
         repeat_stop_reasons.add("wall_interaction")
@@ -1883,11 +1882,6 @@ def _process_multi_floor_turn(
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
-    if (transition_message is not None and stage_num == 7
-            and stage7.is_south_edge_descent(floors[floor[0]], (player.x, player.y))):
-        # Coming up arrives on the wall-side stair; stand just north of it.
-        player.y -= 1
-        checkpoint[0] = (player.x, player.y)
     if transition_message is not None:
         if stage_num == 6:
             stage6.scatter_members_on_new_route(

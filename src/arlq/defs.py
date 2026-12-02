@@ -108,6 +108,9 @@ from .stage_data import (
     STAGE7_FLOORS as STAGE7_FLOORS,
 )
 from .stage_data import (
+    STAGE7_TRIAL_SWORD_USES as STAGE7_TRIAL_SWORD_USES,
+)
+from .stage_data import (
     STAGE_BOSSES as STAGE_BOSSES,
 )
 from .stage_data import (
