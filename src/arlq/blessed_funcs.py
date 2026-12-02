@@ -439,7 +439,7 @@ class BlessedUI(BlessedSettingsMixin):
             ))
 
         def is_bracket(entity, glyph):
-            return glyph.char in ("[", "]") and glyph.x != entity.x
+            return ui_display.is_side_glyph(entity, glyph)
 
         occupied = {(glyph.x, glyph.y) for entity, glyph in entity_glyphs
                     if not is_bracket(entity, glyph)}

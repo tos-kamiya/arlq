@@ -1735,7 +1735,7 @@ class PygletUI(PygletSettingsMixin):
             ))
 
         def is_bracket(entity, glyph):
-            return glyph.char in ("[", "]") and glyph.x != entity.x
+            return ui_display.is_side_glyph(entity, glyph)
 
         occupied = {(glyph.x, glyph.y) for entity, glyph in entity_glyphs
                     if not is_bracket(entity, glyph)}
@@ -1761,8 +1761,9 @@ class PygletUI(PygletSettingsMixin):
                         if show_entities or torched[y][x])
         for entity, glyph in entity_glyphs:
             if is_bracket(entity, glyph):
-                is_core = (isinstance(entity, d.Monster)
-                           and entity.tribe.char == d.CHAR_DUNGEON_CORE)
+                is_core = isinstance(entity, d.CoreShard) or (
+                    isinstance(entity, d.Monster)
+                    and entity.tribe.char == d.CHAR_DUNGEON_CORE)
                 if not (self.show_core_brackets if is_core else self.show_treasure_brackets):
                     continue
             if is_bracket(entity, glyph):

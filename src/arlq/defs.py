@@ -111,6 +111,15 @@ from .stage_data import (
     STAGE7_EXTRA_CORRIDORS as STAGE7_EXTRA_CORRIDORS,
 )
 from .stage_data import (
+    STAGE7_CORE_SHARDS as STAGE7_CORE_SHARDS,
+)
+from .stage_data import (
+    STAGE7_SHARD_BRIDGEHEAD_DISTANCE as STAGE7_SHARD_BRIDGEHEAD_DISTANCE,
+)
+from .stage_data import (
+    STAGE7_SHARD_SPACING as STAGE7_SHARD_SPACING,
+)
+from .stage_data import (
     STAGE7_FLOORS as STAGE7_FLOORS,
 )
 from .stage_data import (
@@ -436,6 +445,10 @@ class Treasure(Entity):
         self.unlocked: bool = False
 
 
+class CoreShard(Entity):
+    """A Dungeon Core shard: Stage 7's objective, picked up on contact."""
+
+
 class Tribe:
     """
     Base class for tribes in the game.
@@ -708,6 +721,11 @@ class Player(Entity):
         self.rescue_stage = False
         self.treasure_stage = False
         self.noble_returned = False
+        # Stage 7: shards to collect, collected, and collected since the
+        # game started or Iris last cast her escape spell.
+        self.core_shards_needed: int = 0
+        self.core_shards: int = 0
+        self.core_shards_since_escape: int = 0
         # (floor, x, y) of the monster involved in the most recent monster
         # contact (win, loss, or a no-combat gatekeeper like High Elf), or
         # None. Losing combat against the same (floor, x, y) twice in a row,
@@ -731,6 +749,8 @@ class Player(Entity):
 
     @property
     def stage_won(self) -> bool:
+        if self.core_shards_needed:
+            return self.core_shards >= self.core_shards_needed
         if self.rescue_stage and not self.treasure_stage:
             return self.noble_returned
         return self.boss_defeated and self.treasure_collected

@@ -75,6 +75,8 @@ class GameSession:
         self.outcome = None
         # Set once the core's calamity is shown at the Stage 6 time limit.
         self.core_ran_wild = False
+        # Stage 7: Iris escaped with no shard found since the last escape.
+        self.mission_dismissed = False
         # Iris caught a starving player: they lie collapsed with her line
         # shown until the next movement input, which restores their LP.
         self.iris_rescue_pending = False
@@ -462,14 +464,18 @@ class GameSession:
             self.message = (-1, self.iris_chatter.ration_line())
             iris = next(m for m in self.player.members if m.role == d.MEMBER_IRIS)
             _emit(events, IrisRation(self.floor[0], (iris.x, iris.y)))
-        elif self.stage_num == 7 and engine.stage7.emergency_escape(
+        elif self.stage_num == 7 and (escape := engine.stage7.emergency_escape(
             self.floors, self.player, self.floor, self.checkpoint
-        ):
+        )) is not None:
             stop_repeat = True
-            self.message = (
-                engine.MESSAGE_TICKS,
-                engine.trp("-- Iris cast the emergency escape spell and took you back to the bridgehead.", 7),
-            )
+            if escape == "dismissed":
+                # LP stays at 0, so the turn ends the game with this outcome.
+                self.mission_dismissed = True
+            else:
+                self.message = (
+                    engine.MESSAGE_TICKS,
+                    engine.trp("-- Iris cast the emergency escape spell and took you back to the bridgehead.", 7),
+                )
         if self.trace is not None:
             self.trace.set_turn_end_lp(self.player.lp)
             self.trace.commit_turn()
@@ -544,6 +550,16 @@ class GameSession:
             self.message = (
                 -1,
                 engine.trp(">> The Dungeon Core ran wild and the capital fell! <<", 9),
+            )
+        elif self.mission_dismissed:
+            self.message = (
+                -1,
+                engine.trp(">> You were relieved of the Dungeon Core shard search. <<", 9),
+            )
+        elif won and self.player.core_shards_needed:
+            self.message = (
+                -1,
+                engine.trp(">> All the Dungeon Core shards are collected! <<", 9),
             )
         elif not won:
             self.message = (-1, engine.trp(">> Collapsed from hunger! <<", 9))

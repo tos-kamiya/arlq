@@ -125,6 +125,8 @@ def status_prefix(
         text += f"K: {floor(knight.level)}  "
     if player.rescue_stage:
         text += f"ATK: {floor(d.current_player_attack(player))}  "
+    if player.core_shards_needed:
+        text += f"(*): {player.core_shards}/{player.core_shards_needed}  "
     return text
 
 
@@ -367,6 +369,20 @@ def treasure_glyphs(entity: d.Entity, tone: str, *, bold: bool = False,
     ]
 
 
+def core_shard_glyphs(entity: d.Entity) -> list[FieldGlyph]:
+    """A Dungeon Core shard, provisionally drawn as "(*)"."""
+    return [
+        FieldGlyph(entity.x - 1, entity.y, "(", "yellow", bold=True),
+        FieldGlyph(entity.x, entity.y, d.CHAR_DUNGEON_CORE, "yellow", bold=True),
+        FieldGlyph(entity.x + 1, entity.y, ")", "yellow", bold=True),
+    ]
+
+
+def is_side_glyph(entity: d.Entity, glyph: FieldGlyph) -> bool:
+    """A bracket drawn beside a treasure, core or shard, not on it."""
+    return glyph.char in ("[", "]", "(", ")") and glyph.x != entity.x
+
+
 def core_bracket_is_clear(glyph: FieldGlyph, field: Sequence[Sequence[str]],
                           occupied: set[d.Point], decor: Optional[Sequence[Sequence[str]]] = None) -> bool:
     """Leave other map contents visible underneath a core's side glyphs."""
@@ -383,6 +399,8 @@ def preview_entity_glyphs(
 ) -> list[FieldGlyph]:
     """Dim glyphs for an entity when the whole map is revealed."""
     known_types = known_types or set()
+    if isinstance(entity, d.CoreShard):
+        return core_shard_glyphs(entity)
     if isinstance(entity, d.PartyMember):
         return [FieldGlyph(
             entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True
@@ -478,6 +496,8 @@ def revealed_entity_glyphs(
     map is already shown, or a treasure that is still locked).
     Party inputs enable group strength coloring; otherwise use individual strength.
     """
+    if isinstance(entity, d.CoreShard):
+        return core_shard_glyphs(entity)
     if isinstance(entity, d.PartyMember):
         return [FieldGlyph(
             entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True

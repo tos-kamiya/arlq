@@ -21,6 +21,7 @@ from .bridgehead import place_bridgehead
 from .stage6 import _candidate_near_bridgehead, _place_party
 from .stage6 import tile_at
 from .stage_maze import _add_long_loop_edges
+from .i18n import trp
 from .stage_types import Floor
 from .utils import player_spawn_exclusion, rand
 
@@ -165,6 +166,8 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player = d.Player(start[0], start[1], 1, d.LP_INIT)
     player.rescue_stage = True
     player.stage6_candidates = True
+    player.core_shards_needed = d.STAGE7_CORE_SHARDS
+    _place_core_shards(floors, start)
     player.stage_member_roles = (d.MEMBER_IRIS,)
 
     iris = d.PartyMember(*_candidate_near_bridgehead(home, start, avoid_neighbors=True),
@@ -193,6 +196,43 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
                 _place_diagonal_twin(current, current.entities[-1], avoid)
         stage56.initialize_monster_barriers(current)
     return floors, player
+
+
+def _place_core_shards(floors: list[Floor], bridgehead: d.Point) -> None:
+    """Each shard goes to a fully random floor, away from the bridgehead and,
+    where the floor allows, from the other shards on it."""
+    def far(a: d.Point, b: d.Point, distance: int) -> bool:
+        return abs(a[0] - b[0]) + abs(a[1] - b[1]) >= distance
+
+    for _ in range(d.STAGE7_CORE_SHARDS):
+        index = rand.randrange(len(floors))
+        current = floors[index]
+        candidates = [
+            point for point in stage56._open_points(current)
+            if index or (far(point, bridgehead, d.STAGE7_SHARD_BRIDGEHEAD_DISTANCE)
+                         and tile_at(point) not in current.monster_spawn_blocked_rooms)
+        ]
+        shards = [(e.x, e.y) for e in current.entities if isinstance(e, d.CoreShard)]
+        spaced = [point for point in candidates
+                  if all(far(point, shard, d.STAGE7_SHARD_SPACING) for shard in shards)]
+        if not spaced:
+            # Crowded floor: the farthest cells from the shards already there.
+            best = max(min(abs(p[0] - s[0]) + abs(p[1] - s[1]) for s in shards)
+                       for p in candidates)
+            spaced = [point for point in candidates
+                      if min(abs(point[0] - s[0]) + abs(point[1] - s[1])
+                             for s in shards) == best]
+        current.entities.append(d.CoreShard(*rand.choice(spaced)))
+
+
+def collect_core_shard(current: Floor, player: d.Player, shard: d.CoreShard) -> str:
+    current.entities.remove(shard)
+    player.core_shards += 1
+    player.core_shards_since_escape += 1
+    if player.core_shards >= player.core_shards_needed:
+        return trp("-- You collected every Dungeon Core shard!", 9)
+    return trp("-- You picked up a Dungeon Core shard ({n}/{total}).", 7).format(
+        n=player.core_shards, total=player.core_shards_needed)
 
 
 def _shuffled(items):
@@ -233,16 +273,24 @@ def _place_diagonal_twin(current: Floor, first: d.Monster, avoid: set[d.Point]) 
 
 def emergency_escape(
     floors: list[Floor], player: d.Player, floor: list[int], checkpoint: list[d.Point],
-) -> bool:
+) -> Optional[str]:
     """Iris.v2's last resort once LP is gone and her rations are used up:
-    take the player and her back to the bridgehead, as a normal return."""
+    take the player and her back to the bridgehead, as a normal return.
+
+    Returns None when she does not cast it, "escaped" when she does, and
+    "dismissed" when she casts it but no shard was found since the game
+    started or her previous escape: the search mission is then called off.
+    """
     if player.lp > 0:
-        return False
+        return None
     iris = next((member for member in player.members
                  if member.role == d.MEMBER_IRIS and member.escapes > 0), None)
     if iris is None or floors[0].bridgehead is None:
-        return False
+        return None
     iris.escapes -= 1
+    if player.core_shards_needed and not player.core_shards_since_escape:
+        return "dismissed"
+    player.core_shards_since_escape = 0
     floor[0] = 0
     player.current_floor = 0
     player.x, player.y = floors[0].bridgehead
@@ -251,4 +299,4 @@ def emergency_escape(
     checkpoint[0] = (player.x, player.y)
     player.lp = max(player.lp, d.BRIDGEHEAD_RECOVERY_LP)
     iris.refill_supplies()
-    return True
+    return "escaped"

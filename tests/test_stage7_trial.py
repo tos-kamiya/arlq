@@ -180,6 +180,7 @@ def test_stage7_iris_uses_rations_then_escapes_to_bridgehead():
     _, wall_y = _stand_above_south_wall(session)
     session.step((0, 1))
     assert session.floor[0] == 1
+    session.player.core_shards = session.player.core_shards_since_escape = 1
     session.player.lp = 1
     session.step(_open_move(session))
     assert session.phase == "playing"
@@ -329,3 +330,84 @@ def test_stage7_marksmen_pair_diagonally_instead_of_forming_parties():
                 abs(a.x - b.x) == 1 and abs(a.y - b.y) == 1
                 for i, a in enumerate(marksmen) for b in marksmen[i + 1:])
     assert diagonal_pairs
+
+
+def _shards(session):
+    return [(index, e) for index, current in enumerate(session.floors)
+            for e in current.entities if isinstance(e, d.CoreShard)]
+
+
+def test_stage7_places_six_shards_away_from_the_bridgehead_and_each_other():
+    floors_used = Counter()
+    for _ in range(20):
+        session = GameSession(7)
+        shards = _shards(session)
+        assert len(shards) == d.STAGE7_CORE_SHARDS
+        assert session.player.core_shards_needed == d.STAGE7_CORE_SHARDS
+        bx, by = session.floors[0].bridgehead
+        for index, shard in shards:
+            floors_used[index] += 1
+            assert session.floors[index].field[shard.y][shard.x] == d.CHAR_FLOOR
+            if index == 0:
+                assert abs(shard.x - bx) + abs(shard.y - by) >= d.STAGE7_SHARD_BRIDGEHEAD_DISTANCE
+        for index, a in shards:
+            for other_index, b in shards:
+                if a is not b and index == other_index:
+                    assert abs(a.x - b.x) + abs(a.y - b.y) >= d.STAGE7_SHARD_SPACING
+    assert len(floors_used) == d.STAGE7_FLOORS
+
+
+def test_stage7_shards_are_drawn_as_core_marks():
+    from arlq import display
+
+    session = GameSession(7)
+    _, shard = _shards(session)[0]
+    glyphs = display.revealed_entity_glyphs(shard, set(), False, 1, None)
+    assert [g.char for g in glyphs] == ["(", "*", ")"]
+
+
+def test_stage7_collecting_every_shard_wins():
+    session = GameSession(7)
+    for current in session.floors:
+        current.entities[:] = [e for e in current.entities if not isinstance(e, d.Monster)]
+    for count, (index, shard) in enumerate(_shards(session), start=1):
+        session.floor[0] = index
+        session.player.current_floor = index
+        session.player.x, session.player.y = shard.x - 1, shard.y
+        session.floors[index].field[shard.y][shard.x - 1] = d.CHAR_FLOOR
+        session.step((1, 0))
+        assert session.player.core_shards == count
+    assert session.player.stage_won
+    assert session.phase == "game_over"
+    assert session.outcome == "win"
+
+
+def test_stage7_escape_without_a_new_shard_ends_the_mission():
+    session = GameSession(7)
+    _recruit_iris(session)
+    iris = session.player.members[0]
+    iris.rations = 0
+    session.player.lp = 1
+    session.step(_open_move(session))
+    assert session.phase == "game_over"
+    assert session.outcome == "lose"
+    assert session.mission_dismissed
+
+
+def test_stage7_escape_after_a_new_shard_resets_the_count():
+    session = GameSession(7)
+    _recruit_iris(session)
+    iris = session.player.members[0]
+    session.player.core_shards = session.player.core_shards_since_escape = 1
+    iris.rations = 0
+    _stand_above_south_wall(session)
+    session.step((0, 1))
+    session.player.lp = 1
+    session.step(_open_move(session))
+    assert session.phase == "playing"
+    assert session.floor[0] == 0
+    assert session.player.core_shards_since_escape == 0
+    iris.rations = 0
+    session.player.lp = 1
+    session.step(_open_move(session))
+    assert session.phase == "game_over" and session.mission_dismissed

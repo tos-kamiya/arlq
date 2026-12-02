@@ -279,6 +279,12 @@ STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 STAGE7_FLOORS = 6
 # Corridors added to the all-floor spanning tree to make loops.
 STAGE7_EXTRA_CORRIDORS = 4
+# The goal: collect this many Dungeon Core shards, each on a random floor.
+STAGE7_CORE_SHARDS = 6
+# Shards keep at least this many steps (|dx| + |dy|) from the bridgehead,
+# and, preferably, from each other on the same floor.
+STAGE7_SHARD_BRIDGEHEAD_DISTANCE = 20
+STAGE7_SHARD_SPACING = 15
 # Iris.v2's supplies, refilled whenever the player returns to the bridgehead.
 STAGE7_IRIS_RATIONS = 5
 STAGE7_IRIS_ESCAPES = 1
@@ -333,6 +339,6 @@ STAGE_START_MESSAGES: dict[int, tuple[int, str]] = {
     4: (5, "-- The King has ordered the Strong Fire Drake (F') slain."),
     5: (12, "-- Explore the training ground and claim the Fire Drake’s treasure."),
     6: (12, "-- To avert the Dungeon Core's rampage, the capital asks you to destroy it."),
-    7: (8, "-- Stage 7 trial map: break the south wall with the sword to go down."),
+    7: (12, "-- Find and collect the six Dungeon Core shards scattered through the dungeon."),
 }
 

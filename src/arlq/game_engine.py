@@ -1343,6 +1343,11 @@ def _resolve_contact(
                                   "joined": entity in player.members})
         return _ContactResult(result)
 
+    if isinstance(entity, d.CoreShard):
+        if trace is not None:
+            trace.record_contact({"type": "core_shard", "collected": True})
+        return _ContactResult(stage7.collect_core_shard(current, player, entity))
+
     if isinstance(entity, d.Treasure):
         collected = entity.unlocked
         if trace is not None:
