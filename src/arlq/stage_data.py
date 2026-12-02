@@ -308,6 +308,9 @@ STAGE7_SCATTERED_MONSTERS: tuple[tuple[str, int], ...] = (
 # From floor 2 on, each lone monster becomes a pair of itself at this
 # chance. Special-effect monsters (E, m, V' and the like) never pair.
 STAGE7_PAIR_PERCENT = 50
+# These pair up diagonally instead: the second one stands on a free cell
+# diagonal to the first, so the two are not a party.
+STAGE7_DIAGONAL_PAIR_CHARS: tuple[str, ...] = ("k",)
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
 STAGE7_SWORD_CARRIERS_PER_FLOOR = 2
 

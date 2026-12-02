@@ -186,7 +186,11 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
         if index:
             rosters = [_maybe_pair(roster) for roster in rosters]
         for roster in rosters:
-            _place_party(current, list(roster), avoid=avoid, respect_spawn_blocks=True)
+            diagonal = len(roster) == 2 and roster[0][0] in d.STAGE7_DIAGONAL_PAIR_CHARS
+            _place_party(current, list(roster[:1] if diagonal else roster),
+                         avoid=avoid, respect_spawn_blocks=True)
+            if diagonal:
+                _place_diagonal_twin(current, current.entities[-1], avoid)
         stage56.initialize_monster_barriers(current)
     return floors, player
 
@@ -206,6 +210,25 @@ def _maybe_pair(roster):
     if stage56.special_monster(d.Monster(0, 0, d.CHAR_TO_MONSTER_TRIBE[char], rank)):
         return roster
     return roster * 2 if rand.randrange(100) < d.STAGE7_PAIR_PERCENT else roster
+
+
+def _place_diagonal_twin(current: Floor, first: d.Monster, avoid: set[d.Point]) -> None:
+    """Put a copy of `first` on a free cell at one of its four diagonals,
+    with no monster beside it (so it joins no party). Stay single if none."""
+    open_points = set(stage56._open_points(current))
+    monsters = {(e.x, e.y) for e in current.entities if isinstance(e, d.Monster)}
+    candidates = [
+        (first.x + dx, first.y + dy)
+        for dx, dy in ((-1, -1), (-1, 1), (1, -1), (1, 1))
+        if (first.x + dx, first.y + dy) in open_points
+        and (first.x + dx, first.y + dy) not in avoid
+        and tile_at((first.x + dx, first.y + dy)) not in current.monster_spawn_blocked_rooms
+        and all((first.x + dx + nx, first.y + dy + ny) not in monsters
+                for nx, ny in ((0, -1), (0, 1), (-1, 0), (1, 0)))
+    ]
+    if candidates:
+        current.entities.append(
+            d.Monster(*rand.choice(candidates), first.tribe, first.empowered))
 
 
 def emergency_escape(

@@ -105,6 +105,9 @@ from .stage_data import (
     STAGE6_TURN_LIMIT as STAGE6_TURN_LIMIT,
 )
 from .stage_data import (
+    STAGE7_DIAGONAL_PAIR_CHARS as STAGE7_DIAGONAL_PAIR_CHARS,
+)
+from .stage_data import (
     STAGE7_EXTRA_CORRIDORS as STAGE7_EXTRA_CORRIDORS,
 )
 from .stage_data import (

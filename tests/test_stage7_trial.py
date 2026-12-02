@@ -311,3 +311,21 @@ def test_stage7_lone_monsters_pair_up_from_floor2():
                     sizes[len(party)] += 1
     assert sizes[1] and sizes[2]
     assert set(sizes) == {1, 2}
+
+
+def test_stage7_marksmen_pair_diagonally_instead_of_forming_parties():
+    from arlq import stage56
+
+    diagonal_pairs = 0
+    for _ in range(10):
+        session = GameSession(7)
+        for index, current in enumerate(session.floors):
+            marksmen = [e for e in current.entities
+                        if isinstance(e, d.Monster) and e.tribe.char == "k"]
+            assert 2 <= len(marksmen) <= (2 if index == 0 else 4)
+            for k in marksmen:
+                assert len(stage56.monster_party(current, k)) == 1
+            diagonal_pairs += sum(
+                abs(a.x - b.x) == 1 and abs(a.y - b.y) == 1
+                for i, a in enumerate(marksmen) for b in marksmen[i + 1:])
+    assert diagonal_pairs
