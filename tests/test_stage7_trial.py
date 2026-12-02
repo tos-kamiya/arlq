@@ -150,7 +150,9 @@ def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
                            if isinstance(e, d.Monster))
         expected = Counter(member for party in parties for member in party)
         expected[("c", 1)] += d.STAGE7_SWORD_CARRIERS_PER_FLOOR
-        assert monsters == expected
+        assert not expected - monsters
+        assert {char for char, _ in monsters - expected} <= {
+            char for char, _ in expected} | {char for char, _ in d.STAGE7_SCATTERED_MONSTERS}
     assert session.player.item is None
 
 
@@ -251,11 +253,61 @@ def test_stage7_places_at_most_one_empowered_vortex_per_floor():
                    for e in current.entities) <= 1
 
 
+def _special(char, rank):
+    from arlq import stage56
+
+    return stage56.special_monster(d.Monster(0, 0, d.CHAR_TO_MONSTER_TRIBE[char], rank))
+
+
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
-    session = GameSession(7)
     lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 2, ("c", 1): 2,
-                      ("k", 1): 2, ("E", 1): 1, ("V", 2): 1})
-    for index, current in enumerate(session.floors):
-        expected = lineup + (Counter({("a", 1): 4}) if index == 0 else Counter())
-        assert Counter((e.tribe.char, e.empowered) for e in current.entities
-                       if isinstance(e, d.Monster)) == expected
+                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 2})
+    for _ in range(5):
+        session = GameSession(7)
+        scattered = []
+        for index, current in enumerate(session.floors):
+            monsters = Counter((e.tribe.char, e.empowered) for e in current.entities
+                               if isinstance(e, d.Monster))
+            base = lineup + (Counter({("a", 1): 4}) if index == 0 else Counter())
+            extra = {key: n for key, n in monsters.items() if key not in base}
+            if index == 0:
+                assert not extra
+            else:
+                assert len(extra) in (1, 2)
+            for key, count in extra.items():
+                assert count == 1 if _special(*key) else count in (1, 2)
+                scattered.append(key)
+            for key, count in base.items():
+                if index == 0 or key in (("a", 1),) or _special(*key):
+                    assert monsters[key] == count
+                else:
+                    assert count <= monsters[key] <= 2 * count
+        assert sorted(scattered) == sorted(d.STAGE7_SCATTERED_MONSTERS)
+        assert sorted(len(extra) for extra in (
+            {k for k in Counter((e.tribe.char, e.empowered) for e in f.entities
+                                if isinstance(e, d.Monster)) if k not in lineup}
+            for f in session.floors[1:])) == [1, 1, 1, 1, 2]
+
+
+def test_stage7_lone_monsters_pair_up_from_floor2():
+    from arlq import stage56
+
+    sizes = Counter()
+    for _ in range(10):
+        session = GameSession(7)
+        for index, current in enumerate(session.floors):
+            seen = set()
+            for e in current.entities:
+                if not isinstance(e, d.Monster) or e.uid in seen:
+                    continue
+                party = stage56.monster_party(current, e)
+                seen.update(m.uid for m in party)
+                assert len({(m.tribe.char, m.empowered) for m in party}) == 1
+                if index == 0 or e.tribe.char == "a":
+                    continue
+                if stage56.special_monster(e):
+                    assert len(party) == 1
+                else:
+                    sizes[len(party)] += 1
+    assert sizes[1] and sizes[2]
+    assert set(sizes) == {1, 2}

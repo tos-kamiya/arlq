@@ -175,13 +175,37 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     home.entities.append(iris)
     player.iris = iris
 
+    scattered: list[list[tuple[str, int]]] = [[] for _ in floors]
+    floor_order = _shuffled(range(1, len(floors)))
+    for turn, variant in enumerate(_shuffled(d.STAGE7_SCATTERED_MONSTERS)):
+        scattered[floor_order[turn % len(floor_order)]].append(variant)
     for index, (current, parties) in enumerate(zip(floors, d.STAGE7_PARTIES)):
         avoid = player_spawn_exclusion(start) if index == 0 else set()
         rosters = [*parties, *([(("c", 1),)] * d.STAGE7_SWORD_CARRIERS_PER_FLOOR)]
+        rosters += [(variant,) for variant in scattered[index]]
+        if index:
+            rosters = [_maybe_pair(roster) for roster in rosters]
         for roster in rosters:
             _place_party(current, list(roster), avoid=avoid, respect_spawn_blocks=True)
         stage56.initialize_monster_barriers(current)
     return floors, player
+
+
+def _shuffled(items):
+    remaining = list(items)
+    return [remaining.pop(rand.randrange(len(remaining))) for _ in range(len(remaining))]
+
+
+def _maybe_pair(roster):
+    """Turn a lone monster into a pair of itself at STAGE7_PAIR_PERCENT.
+    Special-effect monsters (stage56.special_monster, which covers V') stay
+    alone, as in Stage 5 and 6 parties."""
+    if len(roster) != 1:
+        return roster
+    char, rank = roster[0]
+    if stage56.special_monster(d.Monster(0, 0, d.CHAR_TO_MONSTER_TRIBE[char], rank)):
+        return roster
+    return roster * 2 if rand.randrange(100) < d.STAGE7_PAIR_PERCENT else roster
 
 
 def emergency_escape(

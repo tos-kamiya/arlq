@@ -276,7 +276,7 @@ STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 # Elves placed by the multi-floor builder instead of the static floor rosters.
 # Stage 7 trial map: stacked floors that share the row between them. A sword
 # opens a cell of that row as a stair between the two floors.
-STAGE7_FLOORS = 4
+STAGE7_FLOORS = 6
 # Corridors added to the all-floor spanning tree to make loops.
 STAGE7_EXTRA_CORRIDORS = 4
 # Iris.v2's supplies, refilled whenever the player returns to the bridgehead.
@@ -291,7 +291,7 @@ _STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     *((("b", 1),),) * 2,
     *((("k", 1),),) * 2,
     (("E", 1),),
-    (("V", 2),),
+    *((("d", 1),),) * 2,
 )
 _STAGE7_FLOOR1_EXTRA_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     (("a", 1),),
@@ -300,6 +300,14 @@ STAGE7_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
     _STAGE7_FLOOR_PARTIES + _STAGE7_FLOOR1_EXTRA_PARTIES,
     *(_STAGE7_FLOOR_PARTIES,) * (STAGE7_FLOORS - 1),
 )
+# One of each, shuffled per game and dealt in turn to floors 2 to 6, also
+# shuffled (starting over once each has one), so floor 1 gets none.
+STAGE7_SCATTERED_MONSTERS: tuple[tuple[str, int], ...] = (
+    ("e", 1), ("f", 1), ("X", 1), ("i", 1), ("m", 1), ("V", 2),
+)
+# From floor 2 on, each lone monster becomes a pair of itself at this
+# chance. Special-effect monsters (E, m, V' and the like) never pair.
+STAGE7_PAIR_PERCENT = 50
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
 STAGE7_SWORD_CARRIERS_PER_FLOOR = 2
 

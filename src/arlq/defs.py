@@ -120,6 +120,12 @@ from .stage_data import (
     STAGE7_PARTIES as STAGE7_PARTIES,
 )
 from .stage_data import (
+    STAGE7_PAIR_PERCENT as STAGE7_PAIR_PERCENT,
+)
+from .stage_data import (
+    STAGE7_SCATTERED_MONSTERS as STAGE7_SCATTERED_MONSTERS,
+)
+from .stage_data import (
     STAGE7_SWORD_CARRIERS_PER_FLOOR as STAGE7_SWORD_CARRIERS_PER_FLOOR,
 )
 from .stage_data import (
