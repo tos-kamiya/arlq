@@ -238,3 +238,10 @@ def test_stage7_lp_gauge_stays_white_while_rations_remain():
     assert lp_gauge_tone(session.player) == "red"
     session.player.lp = d.player_lp_max(session.player) + 1
     assert lp_gauge_tone(session.player) == "magenta"
+
+
+def test_stage7_places_at_most_one_empowered_vortex_per_floor():
+    session = GameSession(7)
+    for current in session.floors:
+        assert sum(isinstance(e, d.Monster) and e.tribe.char == "V" and e.empowered == 2
+                   for e in current.entities) <= 1
