@@ -125,8 +125,6 @@ def status_prefix(
         text += f"K: {floor(knight.level)}  "
     if player.rescue_stage:
         text += f"ATK: {floor(d.current_player_attack(player))}  "
-    if player.core_shards_needed:
-        text += f"(*): {player.core_shards}/{player.core_shards_needed}  "
     return text
 
 
@@ -234,6 +232,16 @@ def stage6_progress_marks(
             *_target_marks(player, 6, target_floors, core=True)]
 
 
+def stage7_progress_marks(player: d.Player) -> list[tuple[str, bool]]:
+    """Stage 7 status line marks: Iris.v2 as in Stage 6, then the shards
+    found before her last escape plus those found since. The shard mark is
+    lit once a shard is found since then, when an escape is safe."""
+    since = player.core_shards_since_escape
+    shards = (f"(*): {player.core_shards - since}+{since} of {player.core_shards_needed}",
+              since > 0)
+    return [*stage5_member_progress_marks(player), shards]
+
+
 def stage5_member_progress_marks(
     player: d.Player,
 ) -> list[tuple[str, bool]]:
@@ -254,10 +262,7 @@ def stage5_member_progress_marks(
         if role in d.IRIS_ROLES and role in player.seen_members:
             iris = next((member for member in player.members if member.role == role), player.iris)
             if iris is not None:
-                if role == d.MEMBER_IRIS_V2:
-                    label += str(iris.rations) + ("!" if iris.escapes else "")
-                else:
-                    label += "+" if iris.has_ration else "-"
+                label += "+" if iris.has_ration else "-"
         departed = (not getattr(player, "stage6_candidates", False)
                     and role in player.joined_members and role not in current_roles)
         if departed:

@@ -453,3 +453,19 @@ def test_iris_v2_lines_cover_every_category_in_both_languages():
 
     assert set(iris_v2.LINES["en"]) == set(iris_v2.LINES["ja"])
     assert all(iris_v2.LINES["ja"][category] for category in iris_v2.LINES["en"])
+
+
+def test_stage7_progress_marks_show_iris_v2_and_shards():
+    from arlq import display
+
+    session = GameSession(7)
+    player = session.player
+    assert display.stage7_progress_marks(player)[-1] == ("(*): 0+0 of 6", False)
+    player.core_shards, player.core_shards_since_escape = 3, 1
+    assert display.stage7_progress_marks(player)[-1] == ("(*): 2+1 of 6", True)
+
+    _recruit_iris(session)
+    iris = player.members[0]
+    assert [label for label, _ in display.stage7_progress_marks(player)[:-1]] == ["I+@"]
+    iris.rations = 0
+    assert display.stage7_progress_marks(player)[0][0] == "I-@"
