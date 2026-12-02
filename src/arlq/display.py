@@ -7,10 +7,10 @@ from . import defs as d
 
 
 def iris_rations_left(player: d.Player) -> int:
-    """Rations Iris has left, shown as dots beside the LP gauge, while she is
-    in the party carrying several (Stage 7's Iris.v2); 0 otherwise."""
+    """Rations Iris.v2 (Stage 7) has left, shown as dots beside the LP gauge,
+    while she is in the party; 0 otherwise."""
     return next((member.rations for member in player.members
-                 if member.role == d.MEMBER_IRIS and member.ration_capacity > 1), 0)
+                 if member.role == d.MEMBER_IRIS_V2), 0)
 
 
 # Status line marks for the treasure chest and the Stage 6 Dungeon Core,
@@ -251,10 +251,10 @@ def stage5_member_progress_marks(
         if role in (d.MEMBER_YAWNING_CAT, d.MEMBER_FAIRY_SEER, d.MEMBER_IRIS) and not getattr(player, "stage6_candidates", False):
             continue
         label = d.MEMBER_GLYPHS[role]
-        if role == d.MEMBER_IRIS and role in player.seen_members:
+        if role in d.IRIS_ROLES and role in player.seen_members:
             iris = next((member for member in player.members if member.role == role), player.iris)
             if iris is not None:
-                if iris.ration_capacity > 1:
+                if role == d.MEMBER_IRIS_V2:
                     label += str(iris.rations) + ("!" if iris.escapes else "")
                 else:
                     label += "+" if iris.has_ration else "-"

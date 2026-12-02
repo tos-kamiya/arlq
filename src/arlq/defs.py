@@ -187,6 +187,10 @@ MEMBER_NOBLE = "Noble"
 MEMBER_YAWNING_CAT = "Yawning Cat"
 MEMBER_FAIRY_SEER = "Fairy Seer"
 MEMBER_IRIS = "Iris"
+# Stage 7's upgraded Iris: more supplies, an escape spell, and few words.
+# It borrows Iris's glyph and sprite for now.
+MEMBER_IRIS_V2 = "Iris.v2"
+IRIS_ROLES = frozenset({MEMBER_IRIS, MEMBER_IRIS_V2})
 MEMBERS_BLOCKED_BY_BARRIERS = frozenset({MEMBER_FAIRY_SEER, MEMBER_HEALER, MEMBER_JESTER})
 CAT_EXPLORE_INTERVAL = 20
 CAT_EXPLORE_SIZE = 2
@@ -212,6 +216,7 @@ MEMBER_GLYPHS = {
     MEMBER_YAWNING_CAT: "Y",
     MEMBER_FAIRY_SEER: "S",
     MEMBER_IRIS: "I",
+    MEMBER_IRIS_V2: "I",
 }
 # Stages that feature elves and share the multi-floor progress state.
 ELF_STAGES = frozenset({3, 4})
@@ -581,10 +586,11 @@ class PartyMember(Entity):
         self.origin_floor = origin_floor
         self.level: float = KNIGHT_INITIAL_LEVEL if role == MEMBER_KNIGHT else 0
         # Iris's supplies. Entering a bridgehead refills both to capacity.
-        self.ration_capacity: int = 1
-        self.rations: int = 1 if role == MEMBER_IRIS else 0
-        self.escape_capacity: int = 0
-        self.escapes: int = 0
+        self.ration_capacity: int = (
+            STAGE7_IRIS_RATIONS if role == MEMBER_IRIS_V2 else int(role == MEMBER_IRIS))
+        self.escape_capacity: int = STAGE7_IRIS_ESCAPES if role == MEMBER_IRIS_V2 else 0
+        self.rations: int = self.ration_capacity
+        self.escapes: int = self.escape_capacity
 
     @property
     def has_ration(self) -> bool:

@@ -141,7 +141,7 @@ def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
     home = session.floors[0]
     assert home.bridgehead == (session.player.x, session.player.y)
     iris = [e for e in home.entities if isinstance(e, d.PartyMember)]
-    assert [member.role for member in iris] == [d.MEMBER_IRIS]
+    assert [member.role for member in iris] == [d.MEMBER_IRIS_V2]
     assert iris[0].rations == d.STAGE7_IRIS_RATIONS
     assert iris[0].escapes == d.STAGE7_IRIS_ESCAPES
     assert not session.player.members
@@ -411,3 +411,45 @@ def test_stage7_escape_after_a_new_shard_resets_the_count():
     session.player.lp = 1
     session.step(_open_move(session))
     assert session.phase == "game_over" and session.mission_dismissed
+
+
+def test_stage7_iris_v2_speaks_only_at_key_moments(monkeypatch):
+    from arlq import iris_v2
+
+    spoken = []
+    original = iris_v2.line
+    monkeypatch.setattr(iris_v2, "line", lambda category, rng=None: (
+        spoken.append(category), original(category, rng))[1])
+    session = GameSession(7)
+    home = session.floors[0]
+    iris = next(e for e in home.entities if isinstance(e, d.PartyMember))
+    session.player.x, session.player.y = iris.x - 1, iris.y
+    home.field[iris.y][iris.x - 1] = d.CHAR_FLOOR
+    for current in session.floors:
+        current.entities[:] = [e for e in current.entities if not isinstance(e, d.Monster)]
+    session.step((1, 0))
+    assert spoken == ["join"]
+    assert any(text in session.message[1]
+               for lines in iris_v2.LINES.values() for text in lines["join"])
+
+    for _ in range(40):
+        session.step(_open_move(session))
+    assert spoken == ["join"]  # no chatter while walking
+
+    for remaining in range(d.STAGE7_IRIS_RATIONS - 1, -1, -1):
+        session.player.lp = 1
+        session.step(_open_move(session))
+    assert spoken == ["join"] + ["ration"] * (d.STAGE7_IRIS_RATIONS - 1) + ["rations_out"]
+
+    session.player.core_shards_since_escape = 1
+    session.player.lp = 1
+    session.step(_open_move(session))
+    assert spoken[-1] == "escape"
+    assert session.phase == "playing"
+
+
+def test_iris_v2_lines_cover_every_category_in_both_languages():
+    from arlq import iris_v2
+
+    assert set(iris_v2.LINES["en"]) == set(iris_v2.LINES["ja"])
+    assert all(iris_v2.LINES["ja"][category] for category in iris_v2.LINES["en"])

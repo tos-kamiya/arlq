@@ -6,7 +6,7 @@ from collections import Counter
 from copy import deepcopy
 from typing import Any, Optional, Union
 
-from . import bridgehead, stage5, stage6, stage7, stage56
+from . import bridgehead, iris_v2, stage5, stage6, stage7, stage56
 from . import defs as d
 from . import display as ui_display
 from .arlq import (
@@ -1335,7 +1335,10 @@ def _resolve_contact(
             return _ContactResult(trp("-- Jester cannot join your party.", 5))
         departed = (player.members[1] if stage_num == 6
                     and len(player.members) == d.PARTY_LIMIT else None)
+        rejoined = entity.role in player.joined_members
         result = stage56.recruit(current, player, entity)
+        if entity.role == d.MEMBER_IRIS_V2:
+            result = iris_v2.line("rejoin" if rejoined else "join")
         if departed is not None:
             stage6.relocate_candidates(floors, player, [departed], floor[0])
         if trace is not None:

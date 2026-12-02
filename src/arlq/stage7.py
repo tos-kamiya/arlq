@@ -168,13 +168,10 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player.stage6_candidates = True
     player.core_shards_needed = d.STAGE7_CORE_SHARDS
     _place_core_shards(floors, start)
-    player.stage_member_roles = (d.MEMBER_IRIS,)
+    player.stage_member_roles = (d.MEMBER_IRIS_V2,)
 
     iris = d.PartyMember(*_candidate_near_bridgehead(home, start, avoid_neighbors=True),
-                         d.MEMBER_IRIS, origin_floor=0)
-    iris.ration_capacity = d.STAGE7_IRIS_RATIONS
-    iris.escape_capacity = d.STAGE7_IRIS_ESCAPES
-    iris.refill_supplies()
+                         d.MEMBER_IRIS_V2, origin_floor=0)
     home.entities.append(iris)
     player.iris = iris
 
@@ -284,7 +281,7 @@ def emergency_escape(
     if player.lp > 0:
         return None
     iris = next((member for member in player.members
-                 if member.role == d.MEMBER_IRIS and member.escapes > 0), None)
+                 if member.role == d.MEMBER_IRIS_V2 and member.escapes > 0), None)
     if iris is None or floors[0].bridgehead is None:
         return None
     iris.escapes -= 1

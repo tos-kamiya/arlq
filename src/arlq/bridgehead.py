@@ -58,6 +58,6 @@ def recover_at_bridgehead(
     if entered:
         player.lp = max(player.lp, d.BRIDGEHEAD_RECOVERY_LP)
         for member in player.members:
-            if member.role == d.MEMBER_IRIS:
+            if member.role in d.IRIS_ROLES:
                 member.refill_supplies()
     return entered

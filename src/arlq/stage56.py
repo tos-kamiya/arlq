@@ -66,7 +66,7 @@ def recruit(
 ) -> str:
     player.joined_members.add(member.role)
     player.seen_members.add(member.role)
-    if member.role == d.MEMBER_IRIS:
+    if member.role in d.IRIS_ROLES:
         player.iris = member
     if member.origin_floor is not None:
         player.known_member_floors.setdefault(member.role, member.origin_floor + 1)
@@ -92,7 +92,7 @@ def take_iris_ration(player: d.Player) -> bool:
     if player.lp > 0:
         return False
     iris = next((member for member in player.members
-                 if member.role == d.MEMBER_IRIS and member.has_ration), None)
+                 if member.role in d.IRIS_ROLES and member.has_ration), None)
     if iris is None:
         return False
     iris.rations -= 1
