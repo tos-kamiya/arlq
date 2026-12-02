@@ -168,7 +168,6 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player.stage6_candidates = True
     player.core_shards_needed = d.STAGE7_CORE_SHARDS
     _place_core_shards(floors, start)
-    player.stage_member_roles = (d.MEMBER_IRIS_V2,)
 
     iris = d.PartyMember(*_candidate_near_bridgehead(home, start, avoid_neighbors=True),
                          d.MEMBER_IRIS_V2, origin_floor=0)
@@ -275,8 +274,9 @@ def emergency_escape(
     take the player and her back to the bridgehead, as a normal return.
 
     Returns None when she does not cast it, "escaped" when she does, and
-    "dismissed" when she casts it but no shard was found since the game
-    started or her previous escape: the search mission is then called off.
+    "dismissed" when she does but no shard was found since the game started
+    or her previous escape: back at the bridgehead, the search mission is
+    then called off.
     """
     if player.lp > 0:
         return None
@@ -285,8 +285,7 @@ def emergency_escape(
     if iris is None or floors[0].bridgehead is None:
         return None
     iris.escapes -= 1
-    if player.core_shards_needed and not player.core_shards_since_escape:
-        return "dismissed"
+    dismissed = player.core_shards_needed and not player.core_shards_since_escape
     player.core_shards_since_escape = 0
     floor[0] = 0
     player.current_floor = 0
@@ -296,4 +295,4 @@ def emergency_escape(
     checkpoint[0] = (player.x, player.y)
     player.lp = max(player.lp, d.BRIDGEHEAD_RECOVERY_LP)
     iris.refill_supplies()
-    return "escaped"
+    return "dismissed" if dismissed else "escaped"

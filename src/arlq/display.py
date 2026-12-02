@@ -116,6 +116,8 @@ def status_prefix(
         text += f"TURN: {turn}  "
     else:
         text += f"TURN: {game_start_turn} (OP: {turn})  "
+    if player.core_shards_needed:
+        text += core_shard_label(player) + "  "
     text += level_str + "  "
     text += item_str + "  "
     knight = next(
@@ -232,14 +234,11 @@ def stage6_progress_marks(
             *_target_marks(player, 6, target_floors, core=True)]
 
 
-def stage7_progress_marks(player: d.Player) -> list[tuple[str, bool]]:
-    """Stage 7 status line marks: Iris.v2 as in Stage 6, then the shards
-    found before her last escape plus those found since. The shard mark is
-    lit once a shard is found since then, when an escape is safe."""
+def core_shard_label(player: d.Player) -> str:
+    """Stage 7's shards: those found before Iris.v2's last escape, plus those
+    found since (none since, and her next escape ends the mission)."""
     since = player.core_shards_since_escape
-    shards = (f"(*): {player.core_shards - since}+{since} of {player.core_shards_needed}",
-              since > 0)
-    return [*stage5_member_progress_marks(player), shards]
+    return f"(*): {player.core_shards - since}+{since} of {player.core_shards_needed}"
 
 
 def stage5_member_progress_marks(
@@ -251,15 +250,14 @@ def stage5_member_progress_marks(
     the floor it waits on while that is known, ``?`` once it has moved to an
     unknown floor since it was seen, or ``-`` once it has left.
     """
-    roles = sorted(getattr(player, "stage_member_roles", None) or d.RECRUITABLE_MEMBER_ROLES,
-                   key=d.MEMBER_GLYPHS.__getitem__)
+    roles = sorted(d.RECRUITABLE_MEMBER_ROLES, key=d.MEMBER_GLYPHS.__getitem__)
     marks = []
     current_roles = {member.role for member in player.members}
     for role in roles:
         if role in (d.MEMBER_YAWNING_CAT, d.MEMBER_FAIRY_SEER, d.MEMBER_IRIS) and not getattr(player, "stage6_candidates", False):
             continue
         label = d.MEMBER_GLYPHS[role]
-        if role in d.IRIS_ROLES and role in player.seen_members:
+        if role == d.MEMBER_IRIS and role in player.seen_members:
             iris = next((member for member in player.members if member.role == role), player.iris)
             if iris is not None:
                 label += "+" if iris.has_ration else "-"

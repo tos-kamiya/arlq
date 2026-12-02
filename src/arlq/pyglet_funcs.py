@@ -1835,9 +1835,8 @@ class PygletUI(PygletSettingsMixin):
                     group=self._progress_mark_group(),
                 )
                 progress_x += len(label) + 1
-        elif stage_num in (6, 7):
-            progress_marks = (ui_display.stage6_progress_marks(player, target_floors)
-                              if stage_num == 6 else ui_display.stage7_progress_marks(player))
+        elif stage_num == 6:
+            progress_marks = ui_display.stage6_progress_marks(player, target_floors)
             self._draw_progress_panel(progress_marks)
             overlay_font_scale = self._field_overlay_font_scale()
             overlay_cell_width = self._field_overlay_cell_width()

@@ -541,11 +541,9 @@ class BlessedUI(BlessedSettingsMixin):
                     dim=not achieved,
                 )
                 progress_x += len(label) + 1
-        elif stage_num in (6, 7):
+        elif stage_num == 6:
             progress_x = 0
-            marks = (ui_display.stage6_progress_marks(player, target_floors) if stage_num == 6
-                     else ui_display.stage7_progress_marks(player))
-            for label, achieved in marks:
+            for label, achieved in ui_display.stage6_progress_marks(player, target_floors):
                 if getattr(self, "wide", False) and progress_x:
                     put_info(progress_x - 1, d.FIELD_HEIGHT - 1, " ")
                 (put_info if getattr(self, "wide", False) else put)(
@@ -557,7 +555,7 @@ class BlessedUI(BlessedSettingsMixin):
                 )
                 progress_x += len(label) + 1
 
-        if getattr(self, "wide", False) and stage_num in (*d.ELF_STAGES, 6, 7):
+        if getattr(self, "wide", False) and stage_num in (*d.ELF_STAGES, 6):
             progress_width = max(0, progress_x - 1)
             if progress_width % 2:
                 put_info(progress_width, d.FIELD_HEIGHT - 1, " ")

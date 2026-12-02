@@ -473,7 +473,8 @@ class GameSession:
         )) is not None:
             stop_repeat = True
             if escape == "dismissed":
-                # LP stays at 0, so the turn ends the game with this outcome.
+                # The player is already back at the bridgehead, LP restored,
+                # when the mission is called off at the end of this turn.
                 self.mission_dismissed = True
             else:
                 self.message = (engine.MESSAGE_TICKS, engine.iris_v2.line("escape"))
@@ -527,7 +528,7 @@ class GameSession:
         )
         if iris_message is not None:
             self.message = iris_message
-        if self.player.lp <= 0 and not self.iris_rescue_pending:
+        if (self.player.lp <= 0 and not self.iris_rescue_pending) or self.mission_dismissed:
             stop_repeat = True
             self._finish()
         return TurnResult(

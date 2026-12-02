@@ -387,11 +387,18 @@ def test_stage7_escape_without_a_new_shard_ends_the_mission():
     _recruit_iris(session)
     iris = session.player.members[0]
     iris.rations = 0
+    _stand_above_south_wall(session)
+    session.step((0, 1))
+    assert session.floor[0] == 1
     session.player.lp = 1
     session.step(_open_move(session))
     assert session.phase == "game_over"
     assert session.outcome == "lose"
     assert session.mission_dismissed
+    # Iris.v2 still takes the player home first: no collapse on the spot.
+    assert session.floor[0] == 0
+    assert (session.player.x, session.player.y) == session.floors[0].bridgehead
+    assert session.player.lp > 0
 
 
 def test_stage7_escape_after_a_new_shard_resets_the_count():
@@ -455,17 +462,11 @@ def test_iris_v2_lines_cover_every_category_in_both_languages():
     assert all(iris_v2.LINES["ja"][category] for category in iris_v2.LINES["en"])
 
 
-def test_stage7_progress_marks_show_iris_v2_and_shards():
+def test_stage7_status_line_shows_shards_between_turn_and_level():
     from arlq import display
 
     session = GameSession(7)
     player = session.player
-    assert display.stage7_progress_marks(player)[-1] == ("(*): 0+0 of 6", False)
+    assert "TURN: 0  (*): 0+0 of 6  LVL:" in display.status_prefix(player, 7, 0)
     player.core_shards, player.core_shards_since_escape = 3, 1
-    assert display.stage7_progress_marks(player)[-1] == ("(*): 2+1 of 6", True)
-
-    _recruit_iris(session)
-    iris = player.members[0]
-    assert [label for label, _ in display.stage7_progress_marks(player)[:-1]] == ["I+@"]
-    iris.rations = 0
-    assert display.stage7_progress_marks(player)[0][0] == "I-@"
+    assert "(*): 2+1 of 6" in display.status_prefix(player, 7, 0)
