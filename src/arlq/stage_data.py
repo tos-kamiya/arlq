@@ -294,10 +294,10 @@ STAGE7_IRIS_ESCAPES = 1
 _STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     *((("a", 1), ("a", 1)),) * 3,
     (("A", 1),),
-    *((("b", 1),),) * 2,
+    *((("b", 1),),) * 3,
     *((("k", 1),),) * 2,
     (("E", 1),),
-    *((("d", 1),),) * 2,
+    *((("d", 1),),) * 3,
 )
 _STAGE7_FLOOR1_EXTRA_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     (("a", 1),),

@@ -261,8 +261,8 @@ def _special(char, rank):
 
 
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
-    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 2, ("c", 1): 2,
-                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 2})
+    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 3, ("c", 1): 2,
+                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 3})
     for _ in range(5):
         session = GameSession(7)
         scattered = []
