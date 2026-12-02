@@ -596,25 +596,15 @@ class BlessedUI(BlessedSettingsMixin):
             x += self.term.length(text)
 
         add(ui_display.status_prefix(player, stage_num, turn, game_start_turn))
-        add(f"LP: {int(player.lp)} [")
-        rations = ui_display.iris_ration_gauge(player)
-        if rations is not None:
-            # Iris.v2's rations take the gauge's place while she has any.
-            remaining, capacity = rations
-            add("*" * remaining, "yellow")
-            add("-" * (capacity - remaining))
-        else:
-            bar_len = 8
-            lp_max = d.player_lp_max(player)
-            filled = round(max(0, min(player.lp, lp_max)) / lp_max * bar_len)
-            bar_color = (
-                "magenta"
-                if player.lp > lp_max
-                else "red"
-                if player.lp <= d.LP_LOW_THRESHOLD
-                else None
-            )
-            add("#" * filled + "-" * (bar_len - filled), bar_color)
+        add(f"LP: {int(player.lp)} ")
+        rations = ui_display.iris_rations_left(player)
+        if rations:
+            add("o" * rations + " ", "yellow")
+        add("[")
+        bar_len = 8
+        lp_max = d.player_lp_max(player)
+        filled = round(max(0, min(player.lp, lp_max)) / lp_max * bar_len)
+        add("#" * filled + "-" * (bar_len - filled), ui_display.lp_gauge_tone(player))
         add("]  ")
         add("/ [q]uit/[m]ap/[s]eed" if extra_keys else "/ [q]uit")
 

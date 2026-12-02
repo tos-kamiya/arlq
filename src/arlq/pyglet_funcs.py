@@ -1923,34 +1923,40 @@ class PygletUI(PygletSettingsMixin):
         x_offset = lp_text_x_offset + lp_width
 
         extra = "/ [q]uit/[m]ap/[s]eed" if extra_keys else "/ [q]uit"
+        bar_height = max(1, round(self.cell_size_y * hud_scale / 2))
+        # Iris.v2's rations as dots left of the gauge.
+        rations = (ui_display.iris_rations_left(player)
+                   if self._status_shows_lp_gauge() else 0)
+        dot_pitch = bar_height + max(2, bar_height // 2)
+        rations_width = dot_pitch * rations + (dot_pitch // 2 if rations else 0)
         if not self._status_shows_lp_gauge():
             bar_width = 0
             item_x_offset = x_offset + round(10 * hud_scale)
         elif flexible_hud:
             item_width = self._text_width(extra, size_scale=hud_scale)
             item_gap = round(10 * hud_scale)
-            available_bar_width = self.window_width - item_width - item_gap - x_offset
+            available_bar_width = (self.window_width - item_width - item_gap - x_offset
+                                   - rations_width)
             max_bar_width = 8 * self._menu_cell_size_x
             bar_width = max(1, min(max_bar_width, available_bar_width))
-            item_x_offset = x_offset + bar_width + item_gap
+            item_x_offset = x_offset + bar_width + rations_width + item_gap
         else:
             bar_width = 8 * self.cell_size_x
-            item_x_offset = x_offset + bar_width + 10
-        bar_height = max(1, round(self.cell_size_y * hud_scale / 2))
+            item_x_offset = x_offset + bar_width + rations_width + 10
         y_offset = self.field_height * self.cell_size_y + (row_height - bar_height) // 2
-        rations = ui_display.iris_ration_gauge(player)
-        if bar_width > 0 and rations is not None:
-            # Iris.v2's rations take the gauge's place while she has any.
-            self._draw_rect_outline(
-                x_offset, y_offset, bar_width, bar_height, COLOR_MAP["default"]
-            )
-            gap = max(2, round(bar_width / 40))
-            for offset, width, filled in ui_display.ration_gauge_segments(
-                    bar_width, *rations, gap):
-                if filled:
-                    self._draw_rect(x_offset + offset, y_offset, width, bar_height,
-                                    COLOR_MAP[CI_YELLOW])
-        elif bar_width > 0:
+        if bar_width > 0 and rations:
+            color = self._display_color(COLOR_MAP[CI_YELLOW])
+            radius = bar_height / 2
+            cy = self.window_height - y_offset - radius
+            for index in range(rations):
+                cx = x_offset + radius + dot_pitch * index
+                self._draw_object(
+                    ('ration_dot', cx, cy, radius, color),
+                    lambda cx=cx: pyglet.shapes.Circle(cx, cy, radius, color=color,
+                                                       batch=self.batch),
+                )
+            x_offset += rations_width
+        if bar_width > 0:
             fill_width = int(bar_width * self._lp_gauge_ratio(player))
             self._draw_rect_outline(
                 x_offset, y_offset, bar_width, bar_height, COLOR_MAP["default"]
@@ -2006,12 +2012,9 @@ class PygletUI(PygletSettingsMixin):
 
     @staticmethod
     def _lp_gauge_color(player: d.Player) -> tuple[int, int, int]:
-        """LP gauge fill: magenta above the maximum, red when low, else white."""
-        if player.lp > d.player_lp_max(player):
-            return COLOR_MAP[CI_MAGENTA]
-        if player.lp <= d.LP_LOW_THRESHOLD:
-            return COLOR_MAP[CI_RED]
-        return COLOR_MAP["default"]
+        """LP gauge fill color (see display.lp_gauge_tone)."""
+        tone = ui_display.lp_gauge_tone(player)
+        return COLOR_MAP[_TONE_INDEX[tone]] if tone else COLOR_MAP["default"]
 
     def _status_font_scale(self) -> float:
         return 1.0

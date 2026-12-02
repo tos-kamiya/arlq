@@ -534,6 +534,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # Above every field row, below the HUD panels.
         self._path_group = pyglet.graphics.Group(order=8999)
         self._lp_gauge_group = pyglet.graphics.Group(order=9000)
+        self._ration_dot_group = pyglet.graphics.Group(order=9001)
         self._text_panel_group = pyglet.graphics.Group(order=9999)
         self._text_overlay_group = pyglet.graphics.Group(order=10001)
         self._sidebar_bg_group = pyglet.graphics.Group(order=9998)
@@ -972,6 +973,34 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                 sink=self._bob_offset() if self._player_sinking else 0)
         self._draw_lp_gauge(pos, player, top)
 
+    @staticmethod
+    def _ration_dots_width(player, height, frame):
+        rations = ui_display.iris_rations_left(player)
+        return rations * (height + 3 * frame) if rations else 0
+
+    def _draw_ration_dots(self, player, left, top, height, frame):
+        """Iris.v2's rations left, as dots in a row left of the LP gauge.
+        A dark rim (drawn in its own lower group) keeps them visible on
+        any floor."""
+        rations = ui_display.iris_rations_left(player)
+        if not rations:
+            return
+        radius = height / 2 + frame
+        pitch = 2 * radius + frame
+        cy = self.window_height - top - height / 2
+        rim = self._display_color(LP_GAUGE_BACKING)
+        fill = self._display_color(LP_GAUGE_RATION)
+        for index in range(rations):
+            cx = left + radius + pitch * index
+            for r, color, group in ((radius, rim, self._lp_gauge_group),
+                                    (radius - frame, fill, self._ration_dot_group)):
+                self._draw_bounded_object(
+                    round(cx - r), round(2 * r),
+                    ('ration_dot', cx, cy, r, color, id(group)),
+                    partial(pyglet.shapes.Circle, cx, cy, r, color=color,
+                            batch=self.batch, group=group),
+                )
+
     def _draw_player_wall_break_glyph(self, player):
         return
 
@@ -989,6 +1018,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cx = self._field_col_x(pos[0]) + self.cell_size_x / 2
         left = round(cx - width / 2)
         top = max(frame, round(head_top - LP_GAUGE_GAP * unit) - height)
+        # Iris.v2's rations sit left of the gauge; centre the pair together.
+        dots_width = self._ration_dots_width(player, height, frame)
+        left += round(dots_width / 2)
+        self._draw_ration_dots(player, left - frame - dots_width, top, height, frame)
         # The frame is four strips, and the fill and empty backing sit side
         # by side so the opaque gauge does not cover any part of itself.
         outer_w = width + 2 * frame
@@ -998,23 +1031,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             (left - frame, top, frame, height, LP_GAUGE_FRAME),
             (left + width, top, frame, height, LP_GAUGE_FRAME),
         ]
-        rations = ui_display.iris_ration_gauge(player)
-        if rations is not None:
-            # Iris.v2's rations take the gauge's place while she has any:
-            # one cell per ration, with backing in the gaps between them.
-            cursor = 0
-            for offset, w, filled in ui_display.ration_gauge_segments(
-                    width, *rations, frame):
-                if offset > cursor:
-                    rects.append((left + cursor, top, offset - cursor, height,
-                                  LP_GAUGE_BACKING))
-                rects.append((left + offset, top, w, height,
-                              LP_GAUGE_RATION if filled else LP_GAUGE_BACKING))
-                cursor = offset + w
-        else:
-            fill = round(width * self._lp_gauge_ratio(player))
-            rects += [(left, top, fill, height, self._lp_gauge_color(player)),
-                      (left + fill, top, width - fill, height, LP_GAUGE_BACKING)]
+        fill = round(width * self._lp_gauge_ratio(player))
+        rects += [(left, top, fill, height, self._lp_gauge_color(player)),
+                  (left + fill, top, width - fill, height, LP_GAUGE_BACKING)]
         for x, y, w, h, color in rects:
             if w <= 0:
                 continue

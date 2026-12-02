@@ -6,27 +6,11 @@ from typing import NamedTuple, Optional, Sequence
 from . import defs as d
 
 
-def iris_ration_gauge(player: d.Player) -> Optional[tuple[int, int]]:
-    """(remaining, capacity) of Iris's rations when the LP gauge shows
-    them instead of LP: she is in the party, carries several (Stage 7's
-    Iris.v2), and has at least one left."""
-    iris = next((member for member in player.members
-                 if member.role == d.MEMBER_IRIS and member.ration_capacity > 1
-                 and member.rations > 0), None)
-    return None if iris is None else (iris.rations, iris.ration_capacity)
-
-
-def ration_gauge_segments(width: int, remaining: int, capacity: int,
-                          gap: int) -> list[tuple[int, int, bool]]:
-    """Split a gauge of `width` into one segment per ration, `gap` apart:
-    (offset, width, filled) for each."""
-    segments = []
-    for index in range(capacity):
-        start = round(width * index / capacity)
-        end = round(width * (index + 1) / capacity) - (gap if index < capacity - 1 else 0)
-        if end > start:
-            segments.append((start, end - start, index < remaining))
-    return segments
+def iris_rations_left(player: d.Player) -> int:
+    """Rations Iris has left, shown as dots beside the LP gauge, while she is
+    in the party carrying several (Stage 7's Iris.v2); 0 otherwise."""
+    return next((member.rations for member in player.members
+                 if member.role == d.MEMBER_IRIS and member.ration_capacity > 1), 0)
 
 
 # Status line marks for the treasure chest and the Stage 6 Dungeon Core,
@@ -328,14 +312,26 @@ def player_wall_break_glyph(player: d.Player) -> Optional[FieldGlyph]:
     return FieldGlyph(player.x - 1, player.y, "\\", "default", bold=True)
 
 
+def lp_gauge_tone(player: d.Player) -> Optional[str]:
+    """LP gauge fill: magenta above the maximum, red when low unless Iris
+    still has rations to hand over, else the default white."""
+    if player.lp > d.player_lp_max(player):
+        return "magenta"
+    if player.lp <= d.LP_LOW_THRESHOLD and not iris_rations_left(player):
+        return "red"
+    return None
+
+
 def player_appearance(player: d.Player) -> tuple[str, Optional[str]]:
     """Foreground and background tones for '@'.
 
-    Low LP is a red background and warning-level LP is yellow. Poison is
-    magenta text unless the background calls for black text for contrast.
+    Low LP is a red background and warning-level LP is yellow, unless Iris
+    still has rations to hand over. Poison is magenta text unless the
+    background calls for black text for contrast.
     """
-    low = player.lp <= d.LP_LOW_THRESHOLD
-    warning = player.lp <= d.LP_WARNING_THRESHOLD
+    fed = iris_rations_left(player) > 0
+    low = not fed and player.lp <= d.LP_LOW_THRESHOLD
+    warning = not fed and player.lp <= d.LP_WARNING_THRESHOLD
     poisoned = player.item == d.ITEM_POISONED
     background = "red" if low else "yellow" if warning else None
     if background == "yellow" or (background == "red" and poisoned):

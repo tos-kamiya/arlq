@@ -2,7 +2,7 @@ from collections import Counter, deque
 
 from arlq import defs as d
 from arlq import game_engine
-from arlq.display import iris_ration_gauge, ration_gauge_segments
+from arlq.display import iris_rations_left
 from arlq.game_events import IrisRation
 from arlq.game_session import GameSession
 
@@ -195,25 +195,46 @@ def test_stage7_starving_without_iris_ends_the_game():
     assert session.phase == "game_over"
 
 
-def test_stage7_lp_gauge_counts_iris_rations_until_none_are_left():
+def test_stage7_shows_iris_rations_left_beside_the_lp_gauge():
     session = GameSession(7)
-    assert iris_ration_gauge(session.player) is None
+    assert iris_rations_left(session.player) == 0
     iris = _recruit_iris(session)
-    assert iris_ration_gauge(session.player) == (d.STAGE7_IRIS_RATIONS, d.STAGE7_IRIS_RATIONS)
+    assert iris_rations_left(session.player) == d.STAGE7_IRIS_RATIONS
     iris.rations = 2
-    assert iris_ration_gauge(session.player) == (2, d.STAGE7_IRIS_RATIONS)
+    assert iris_rations_left(session.player) == 2
     iris.rations = 0
-    assert iris_ration_gauge(session.player) is None
+    assert iris_rations_left(session.player) == 0
 
 
-def test_stage6_iris_keeps_the_plain_lp_gauge():
+def test_stage6_iris_shows_no_ration_dots():
     player = d.Player(1, 1, 1, d.LP_INIT)
     player.members.append(d.PartyMember(1, 1, d.MEMBER_IRIS))
-    assert iris_ration_gauge(player) is None
+    assert iris_rations_left(player) == 0
 
 
-def test_ration_gauge_segments_split_the_width_with_gaps():
-    segments = ration_gauge_segments(100, 3, 5, 2)
-    assert [filled for _, _, filled in segments] == [True, True, True, False, False]
-    assert segments[0] == (0, 18, True)
-    assert segments[-1] == (80, 20, False)
+def test_stage7_low_lp_is_not_flagged_under_the_player_while_rations_remain():
+    from arlq.display import player_appearance
+
+    session = GameSession(7)
+    iris = _recruit_iris(session)
+    for lp in (d.LP_WARNING_THRESHOLD, d.LP_LOW_THRESHOLD, 1):
+        session.player.lp = lp
+        assert player_appearance(session.player)[1] is None
+    iris.rations = 0
+    session.player.lp = d.LP_LOW_THRESHOLD
+    assert player_appearance(session.player)[1] == "red"
+    session.player.lp = d.LP_WARNING_THRESHOLD
+    assert player_appearance(session.player)[1] == "yellow"
+
+
+def test_stage7_lp_gauge_stays_white_while_rations_remain():
+    from arlq.display import lp_gauge_tone
+
+    session = GameSession(7)
+    iris = _recruit_iris(session)
+    session.player.lp = d.LP_LOW_THRESHOLD
+    assert lp_gauge_tone(session.player) is None
+    iris.rations = 0
+    assert lp_gauge_tone(session.player) == "red"
+    session.player.lp = d.player_lp_max(session.player) + 1
+    assert lp_gauge_tone(session.player) == "magenta"
