@@ -95,7 +95,7 @@ def take_iris_ration(player: d.Player) -> bool:
                  if member.role == d.MEMBER_IRIS and member.has_ration), None)
     if iris is None:
         return False
-    iris.has_ration = False
+    iris.rations -= 1
     return True
 
 

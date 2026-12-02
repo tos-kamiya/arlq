@@ -15,10 +15,14 @@ corridors make loops. Graph edges that cross a floor seam open as stairs.
 from typing import Optional
 
 from . import defs as d
+from . import stage56
 from .arlq import GameConfig, create_field
+from .bridgehead import place_bridgehead
+from .stage6 import _candidate_near_bridgehead, _place_party
+from .stage6 import tile_at
 from .stage_maze import _add_long_loop_edges
 from .stage_types import Floor
-from .utils import rand
+from .utils import player_spawn_exclusion, rand
 
 # Never reachable: the margin corner. Stage 7 floors have no fixed stairs, and
 # this keeps the legacy single-stair fallback from treating any cell as one.
@@ -154,8 +158,50 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     for edge in edges:
         _open_edge(floors, edge, config)
 
+    home = floors[0]
+    bx, by = place_bridgehead(home, start)
+    home.up = start = (bx, by)
+    home.monster_spawn_blocked_rooms.add(tile_at(start))
     player = d.Player(start[0], start[1], 1, d.LP_INIT)
-    # Trial only: start with a sword so the edge walls can be opened.
-    d.take_monster_item(player, d.ITEM_SWORD_X1_5, "c",
-                        sword_uses=d.STAGE7_TRIAL_SWORD_USES)
+    player.rescue_stage = True
+    player.stage6_candidates = True
+    player.stage_member_roles = (d.MEMBER_IRIS,)
+
+    iris = d.PartyMember(*_candidate_near_bridgehead(home, start, avoid_neighbors=True),
+                         d.MEMBER_IRIS, origin_floor=0)
+    iris.ration_capacity = d.STAGE7_IRIS_RATIONS
+    iris.escape_capacity = d.STAGE7_IRIS_ESCAPES
+    iris.refill_supplies()
+    home.entities.append(iris)
+    player.iris = iris
+
+    for index, (current, parties) in enumerate(zip(floors, d.STAGE7_PARTIES)):
+        avoid = player_spawn_exclusion(start) if index == 0 else set()
+        rosters = [*parties, *([(("c", 1),)] * d.STAGE7_SWORD_CARRIERS_PER_FLOOR)]
+        for roster in rosters:
+            _place_party(current, list(roster), avoid=avoid, respect_spawn_blocks=True)
+        stage56.initialize_monster_barriers(current)
     return floors, player
+
+
+def emergency_escape(
+    floors: list[Floor], player: d.Player, floor: list[int], checkpoint: list[d.Point],
+) -> bool:
+    """Iris.v2's last resort once LP is gone and her rations are used up:
+    take the player and her back to the bridgehead, as a normal return."""
+    if player.lp > 0:
+        return False
+    iris = next((member for member in player.members
+                 if member.role == d.MEMBER_IRIS and member.escapes > 0), None)
+    if iris is None or floors[0].bridgehead is None:
+        return False
+    iris.escapes -= 1
+    floor[0] = 0
+    player.current_floor = 0
+    player.x, player.y = floors[0].bridgehead
+    for member in player.members:
+        member.x, member.y = player.x, player.y
+    checkpoint[0] = (player.x, player.y)
+    player.lp = max(player.lp, d.BRIDGEHEAD_RECOVERY_LP)
+    iris.refill_supplies()
+    return True

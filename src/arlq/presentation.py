@@ -25,7 +25,7 @@ def play_turn_events(
                     if event.won
                     else event.party_positions or [event.attacker]
                 )
-                effect(positions if stage_num in (5, 6) else positions[0], event.won)
+                effect(positions if stage_num in (5, 6, 7) else positions[0], event.won)
             vortex = getattr(ui, "draw_vortex_effect", None)
             if event.won and vortex is not None:
                 for target, point in event.targets:

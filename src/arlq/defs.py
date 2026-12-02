@@ -111,7 +111,16 @@ from .stage_data import (
     STAGE7_FLOORS as STAGE7_FLOORS,
 )
 from .stage_data import (
-    STAGE7_TRIAL_SWORD_USES as STAGE7_TRIAL_SWORD_USES,
+    STAGE7_IRIS_ESCAPES as STAGE7_IRIS_ESCAPES,
+)
+from .stage_data import (
+    STAGE7_IRIS_RATIONS as STAGE7_IRIS_RATIONS,
+)
+from .stage_data import (
+    STAGE7_PARTIES as STAGE7_PARTIES,
+)
+from .stage_data import (
+    STAGE7_SWORD_CARRIERS_PER_FLOOR as STAGE7_SWORD_CARRIERS_PER_FLOOR,
 )
 from .stage_data import (
     STAGE_BOSSES as STAGE_BOSSES,
@@ -549,7 +558,23 @@ class PartyMember(Entity):
         self.exploration_turns = 0
         self.origin_floor = origin_floor
         self.level: float = KNIGHT_INITIAL_LEVEL if role == MEMBER_KNIGHT else 0
-        self.has_ration: bool = role == MEMBER_IRIS
+        # Iris's supplies. Entering a bridgehead refills both to capacity.
+        self.ration_capacity: int = 1
+        self.rations: int = 1 if role == MEMBER_IRIS else 0
+        self.escape_capacity: int = 0
+        self.escapes: int = 0
+
+    @property
+    def has_ration(self) -> bool:
+        return self.rations > 0
+
+    @has_ration.setter
+    def has_ration(self, value: bool) -> None:
+        self.rations = self.ration_capacity if value else 0
+
+    def refill_supplies(self) -> None:
+        self.rations = self.ration_capacity
+        self.escapes = self.escape_capacity
 
 
 class Monster(Entity):

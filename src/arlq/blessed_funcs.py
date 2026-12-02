@@ -396,7 +396,7 @@ class BlessedUI(BlessedSettingsMixin):
         player_attack = d.current_player_attack(player)
         party_tones = (
             ui_display.monster_party_tones(entities, known_types, player_attack)
-            if stage_num in (5, 6) else None
+            if stage_num in (5, 6, 7) else None
         )
 
         def paint(glyph: ui_display.FieldGlyph, rank: bool = False) -> None:
@@ -434,7 +434,7 @@ class BlessedUI(BlessedSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in (5, 6) else None,
+                party_entities=entities if stage_num in (5, 6, 7) else None,
                 party_tones=party_tones,
             ))
 
@@ -597,17 +597,24 @@ class BlessedUI(BlessedSettingsMixin):
 
         add(ui_display.status_prefix(player, stage_num, turn, game_start_turn))
         add(f"LP: {int(player.lp)} [")
-        bar_len = 8
-        lp_max = d.player_lp_max(player)
-        filled = round(max(0, min(player.lp, lp_max)) / lp_max * bar_len)
-        bar_color = (
-            "magenta"
-            if player.lp > lp_max
-            else "red"
-            if player.lp <= d.LP_LOW_THRESHOLD
-            else None
-        )
-        add("#" * filled + "-" * (bar_len - filled), bar_color)
+        rations = ui_display.iris_ration_gauge(player)
+        if rations is not None:
+            # Iris.v2's rations take the gauge's place while she has any.
+            remaining, capacity = rations
+            add("*" * remaining, "yellow")
+            add("-" * (capacity - remaining))
+        else:
+            bar_len = 8
+            lp_max = d.player_lp_max(player)
+            filled = round(max(0, min(player.lp, lp_max)) / lp_max * bar_len)
+            bar_color = (
+                "magenta"
+                if player.lp > lp_max
+                else "red"
+                if player.lp <= d.LP_LOW_THRESHOLD
+                else None
+            )
+            add("#" * filled + "-" * (bar_len - filled), bar_color)
         add("]  ")
         add("/ [q]uit/[m]ap/[s]eed" if extra_keys else "/ [q]uit")
 

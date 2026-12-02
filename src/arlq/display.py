@@ -6,6 +6,29 @@ from typing import NamedTuple, Optional, Sequence
 from . import defs as d
 
 
+def iris_ration_gauge(player: d.Player) -> Optional[tuple[int, int]]:
+    """(remaining, capacity) of Iris's rations when the LP gauge shows
+    them instead of LP: she is in the party, carries several (Stage 7's
+    Iris.v2), and has at least one left."""
+    iris = next((member for member in player.members
+                 if member.role == d.MEMBER_IRIS and member.ration_capacity > 1
+                 and member.rations > 0), None)
+    return None if iris is None else (iris.rations, iris.ration_capacity)
+
+
+def ration_gauge_segments(width: int, remaining: int, capacity: int,
+                          gap: int) -> list[tuple[int, int, bool]]:
+    """Split a gauge of `width` into one segment per ration, `gap` apart:
+    (offset, width, filled) for each."""
+    segments = []
+    for index in range(capacity):
+        start = round(width * index / capacity)
+        end = round(width * (index + 1) / capacity) - (gap if index < capacity - 1 else 0)
+        if end > start:
+            segments.append((start, end - start, index < remaining))
+    return segments
+
+
 # Status line marks for the treasure chest and the Stage 6 Dungeon Core,
 # written as they appear on the field.
 TREASURE_MARK = "[T]"
@@ -234,7 +257,8 @@ def stage5_member_progress_marks(
     the floor it waits on while that is known, ``?`` once it has moved to an
     unknown floor since it was seen, or ``-`` once it has left.
     """
-    roles = sorted(d.RECRUITABLE_MEMBER_ROLES, key=d.MEMBER_GLYPHS.__getitem__)
+    roles = sorted(getattr(player, "stage_member_roles", None) or d.RECRUITABLE_MEMBER_ROLES,
+                   key=d.MEMBER_GLYPHS.__getitem__)
     marks = []
     current_roles = {member.role for member in player.members}
     for role in roles:
@@ -244,7 +268,10 @@ def stage5_member_progress_marks(
         if role == d.MEMBER_IRIS and role in player.seen_members:
             iris = next((member for member in player.members if member.role == role), player.iris)
             if iris is not None:
-                label += "+" if iris.has_ration else "-"
+                if iris.ration_capacity > 1:
+                    label += str(iris.rations) + ("!" if iris.escapes else "")
+                else:
+                    label += "+" if iris.has_ration else "-"
         departed = (not getattr(player, "stage6_candidates", False)
                     and role in player.joined_members and role not in current_roles)
         if departed:

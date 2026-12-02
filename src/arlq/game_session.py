@@ -452,12 +452,24 @@ class GameSession:
                 floor_before_step,
                 point_before_step,
             )
-        if engine.stage56.take_iris_ration(self.player):
+        if self.stage_num == 7 and engine.stage56.take_iris_ration(self.player):
+            # The LP gauge counts Iris.v2's rations, so she hands one over
+            # quietly: no collapse, sparkle, or line.
+            self.player.lp = d.IRIS_RATION_LP
+        elif engine.stage56.take_iris_ration(self.player):
             self.iris_rescue_pending = True
             stop_repeat = True
             self.message = (-1, self.iris_chatter.ration_line())
             iris = next(m for m in self.player.members if m.role == d.MEMBER_IRIS)
             _emit(events, IrisRation(self.floor[0], (iris.x, iris.y)))
+        elif self.stage_num == 7 and engine.stage7.emergency_escape(
+            self.floors, self.player, self.floor, self.checkpoint
+        ):
+            stop_repeat = True
+            self.message = (
+                engine.MESSAGE_TICKS,
+                engine.trp("-- Iris cast the emergency escape spell and took you back to the bridgehead.", 7),
+            )
         if self.trace is not None:
             self.trace.set_turn_end_lp(self.player.lp)
             self.trace.commit_turn()

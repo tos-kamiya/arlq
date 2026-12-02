@@ -484,8 +484,12 @@ def _vortex_rearrange(
     center: d.Point,
     floors: Optional[list[Floor]] = None,
     radius_multiplier: float = 1.0,
+    scatter_members: bool = False,
 ) -> None:
-    """Reposition entities and forget explored floor and barrier cells."""
+    """Reposition entities and forget explored floor and barrier cells.
+
+    With scatter_members (V'), the player's party members also leave the
+    party and wait somewhere inside the affected area."""
     # Keep the horizontal reach while matching the FOV ellipse's proportions.
     horizontal_radius = round(d.FIELD_WIDTH * d.VORTEX_FLOOR_DIAMETER_RATIO / 2)
     radius = round(
@@ -574,6 +578,9 @@ def _vortex_rearrange(
             entity.x, entity.y = rand.choice(candidates)
         current.entities.append(entity)
 
+    if scatter_members:
+        _scatter_party_members(current, player, floor_index, affected_points, reserved_collapse_cells)
+
     occupied = {(entity.x, entity.y) for entity in current.entities}
     for current_entity in current.entities:
         if (
@@ -628,6 +635,39 @@ def _vortex_rearrange(
             hatch_rank = _VORTEX_HATCH_RANKS[y % 2][x % 2]
             if hatch_rank < erased_cells_per_block:
                 current.seen[y][x] = 0
+
+
+def _scatter_party_members(
+    current: Floor,
+    player: d.Player,
+    floor_index: int,
+    affected_points: set[d.Point],
+    reserved: set[d.Point],
+) -> None:
+    """Dismiss every party member to a free floor cell in the area."""
+    reserved = reserved | set(
+        current.up_stairs + current.down_stairs
+        + current.scholar_up_stairs + current.scholar_down_stairs
+    )
+    for member in player.members[:]:
+        occupied = {(player.x, player.y)} | {(other.x, other.y) for other in current.entities}
+        candidates = [
+            (x, y) for x, y in sorted(affected_points)
+            if 0 < x < len(current.field[0]) - 1
+            and 0 < y < len(current.field) - 1
+            and current.field[y][x] == d.CHAR_FLOOR
+            and (x, y) not in reserved
+            and (x, y) not in occupied
+            and not _inside_island((x, y), current.island)
+            and not bridgehead.in_bridgehead(current, (x, y))
+        ]
+        if not candidates:
+            continue
+        player.members.remove(member)
+        member.x, member.y = rand.choice(candidates)
+        member.origin_floor = floor_index
+        player.known_member_floors[member.role] = floor_index + 1
+        current.entities.append(member)
 
 
 def _defeat_monster(
@@ -759,11 +799,11 @@ def _defeat_monster(
     elif entity.tribe.effect == d.EFFECT_VORTEX:
         _vortex_rearrange(
             current, player, floor[0], (entity.x, entity.y), floors=floors,
-            radius_multiplier=1.2 if entity.empowered == 2 else 1.0,
+            scatter_members=entity.empowered == 2,
         )
 
     if (
-        stage_num not in (5, 6)
+        stage_num not in (5, 6, 7)
         and d.monster_level(entity) > 0
         and ch not in d.MONSTERS_EXCLUDED_FROM_RESPAWN
         and entity.tribe.effect != d.EFFECT_UNLOCK_TREASURE
@@ -1352,7 +1392,7 @@ def _resolve_contact(
     assert isinstance(entity, d.Monster)
     if not entity.active:
         return _ContactResult(None)
-    if stage_num in (5, 6):
+    if stage_num in (5, 6, 7):
         return _resolve_party_contact(
             entity, current, floors, player, floor, checkpoint, queue, trace, stage_num,
         )
@@ -1792,7 +1832,7 @@ def _process_multi_floor_turn(
                 and not entity.tribe.passive
                 and (entity.tribe.char != "M" or entity.active)):
             enemies = (stage56.monster_party(current, entity)
-                       if stage_num in (5, 6) else [entity])
+                       if stage_num in (5, 6, 7) else [entity])
             won = d.current_player_attack(player) >= sum(
                 d.monster_level(monster) for monster in enemies
             )

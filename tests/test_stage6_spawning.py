@@ -85,9 +85,9 @@ def test_vortex_keeps_monster_when_no_safe_destination(monkeypatch):
     assert (enemy.x, enemy.y) == (10, 8)
 
 
-@pytest.mark.parametrize("stage_num", [3, 4, 5, 6])
-@pytest.mark.parametrize("rank, expected_radius", [(1, 1.0), (2, 1.2)])
-def test_vortex_uses_same_rearrangement_for_every_stage(monkeypatch, stage_num, rank, expected_radius):
+@pytest.mark.parametrize("stage_num", [3, 4, 5, 6, 7])
+@pytest.mark.parametrize("rank, scatter_members", [(1, False), (2, True)])
+def test_vortex_uses_same_rearrangement_for_every_stage(monkeypatch, stage_num, rank, scatter_members):
     current = floor()
     player = d.Player(1, 1, 100, d.LP_INIT)
     vortex = d.Monster(10, 8, d.CHAR_TO_MONSTER_TRIBE["V"], rank)
@@ -95,7 +95,7 @@ def test_vortex_uses_same_rearrangement_for_every_stage(monkeypatch, stage_num, 
     monkeypatch.setattr(game_engine, "_vortex_rearrange", lambda *args, **kwargs: calls.append(kwargs))
     game_engine._defeat_monster(vortex, current, player, [0], [(1, 1)], Counter(),
                                 floors=[current], stage_num=stage_num)
-    assert calls == [{"floors": [current], "radius_multiplier": expected_radius}]
+    assert calls == [{"floors": [current], "scatter_members": scatter_members}]
 
 
 def test_spawn_can_prefer_vertical_neighbor(monkeypatch):
@@ -645,3 +645,27 @@ def test_stage6_time_limit_allows_core_destruction_on_last_turn(monkeypatch, des
     assert ("Treasure chest obtained" in frames[-1]["message"]) == destroy_core_on_last_turn
     if not destroy_core_on_last_turn:
         assert "capital fell" in frames[-1]["message"]
+
+
+def test_empowered_vortex_dismisses_party_members_inside_its_area(monkeypatch):
+    current = floor()
+    player = d.Player(10, 8, 100, d.LP_INIT)
+    member = d.PartyMember(10, 7, d.MEMBER_IRIS, origin_floor=0)
+    player.members.append(member)
+    area = [(10, 8), (12, 8), (13, 8)]
+    monkeypatch.setattr(game_engine, "iterate_ellipse_points", lambda *_: area)
+    game_engine._vortex_rearrange(current, player, 0, (10, 8), scatter_members=True)
+    assert not player.members
+    assert member in current.entities
+    assert (member.x, member.y) in area[1:]
+    assert player.known_member_floors[d.MEMBER_IRIS] == 1
+
+
+def test_plain_vortex_keeps_party_members(monkeypatch):
+    current = floor()
+    player = d.Player(10, 8, 100, d.LP_INIT)
+    member = d.PartyMember(10, 7, d.MEMBER_IRIS, origin_floor=0)
+    player.members.append(member)
+    monkeypatch.setattr(game_engine, "iterate_ellipse_points", lambda *_: [(10, 8), (12, 8)])
+    game_engine._vortex_rearrange(current, player, 0, (10, 8))
+    assert player.members == [member]

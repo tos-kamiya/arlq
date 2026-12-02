@@ -251,6 +251,7 @@ LP_GAUGE_GAP = 0.52
 LP_GAUGE_BACKING = (0, 0, 0, 255)
 LP_GAUGE_FRAME = (235, 235, 235)
 LP_GAUGE_OPACITY = 1.0
+LP_GAUGE_RATION = (244, 190, 78)
 # A respawn cell where no character sprite is drawn (a hidden or text-only
 # character) lights its column alone, in this neutral color, so the
 # character's strength stays unknown.
@@ -988,17 +989,33 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cx = self._field_col_x(pos[0]) + self.cell_size_x / 2
         left = round(cx - width / 2)
         top = max(frame, round(head_top - LP_GAUGE_GAP * unit) - height)
-        fill = round(width * self._lp_gauge_ratio(player))
         # The frame is four strips, and the fill and empty backing sit side
         # by side so the opaque gauge does not cover any part of itself.
         outer_w = width + 2 * frame
-        for x, y, w, h, color in (
-                (left - frame, top - frame, outer_w, frame, LP_GAUGE_FRAME),
-                (left - frame, top + height, outer_w, frame, LP_GAUGE_FRAME),
-                (left - frame, top, frame, height, LP_GAUGE_FRAME),
-                (left + width, top, frame, height, LP_GAUGE_FRAME),
-                (left, top, fill, height, self._lp_gauge_color(player)),
-                (left + fill, top, width - fill, height, LP_GAUGE_BACKING)):
+        rects = [
+            (left - frame, top - frame, outer_w, frame, LP_GAUGE_FRAME),
+            (left - frame, top + height, outer_w, frame, LP_GAUGE_FRAME),
+            (left - frame, top, frame, height, LP_GAUGE_FRAME),
+            (left + width, top, frame, height, LP_GAUGE_FRAME),
+        ]
+        rations = ui_display.iris_ration_gauge(player)
+        if rations is not None:
+            # Iris.v2's rations take the gauge's place while she has any:
+            # one cell per ration, with backing in the gaps between them.
+            cursor = 0
+            for offset, w, filled in ui_display.ration_gauge_segments(
+                    width, *rations, frame):
+                if offset > cursor:
+                    rects.append((left + cursor, top, offset - cursor, height,
+                                  LP_GAUGE_BACKING))
+                rects.append((left + offset, top, w, height,
+                              LP_GAUGE_RATION if filled else LP_GAUGE_BACKING))
+                cursor = offset + w
+        else:
+            fill = round(width * self._lp_gauge_ratio(player))
+            rects += [(left, top, fill, height, self._lp_gauge_color(player)),
+                      (left + fill, top, width - fill, height, LP_GAUGE_BACKING)]
+        for x, y, w, h, color in rects:
             if w <= 0:
                 continue
             bottom = self.window_height - y - h

@@ -1704,7 +1704,7 @@ class PygletUI(PygletSettingsMixin):
         player_attack = d.current_player_attack(player)
         party_tones = (
             ui_display.monster_party_tones(entities, known_types, player_attack)
-            if stage_num in (5, 6) else None
+            if stage_num in (5, 6, 7) else None
         )
 
         def paint(glyph: ui_display.FieldGlyph) -> None:
@@ -1730,7 +1730,7 @@ class PygletUI(PygletSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in (5, 6) else None,
+                party_entities=entities if stage_num in (5, 6, 7) else None,
                 party_tones=party_tones,
             ))
 
@@ -1938,7 +1938,19 @@ class PygletUI(PygletSettingsMixin):
             item_x_offset = x_offset + bar_width + 10
         bar_height = max(1, round(self.cell_size_y * hud_scale / 2))
         y_offset = self.field_height * self.cell_size_y + (row_height - bar_height) // 2
-        if bar_width > 0:
+        rations = ui_display.iris_ration_gauge(player)
+        if bar_width > 0 and rations is not None:
+            # Iris.v2's rations take the gauge's place while she has any.
+            self._draw_rect_outline(
+                x_offset, y_offset, bar_width, bar_height, COLOR_MAP["default"]
+            )
+            gap = max(2, round(bar_width / 40))
+            for offset, width, filled in ui_display.ration_gauge_segments(
+                    bar_width, *rations, gap):
+                if filled:
+                    self._draw_rect(x_offset + offset, y_offset, width, bar_height,
+                                    COLOR_MAP[CI_YELLOW])
+        elif bar_width > 0:
             fill_width = int(bar_width * self._lp_gauge_ratio(player))
             self._draw_rect_outline(
                 x_offset, y_offset, bar_width, bar_height, COLOR_MAP["default"]

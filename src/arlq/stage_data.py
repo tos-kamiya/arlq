@@ -277,9 +277,21 @@ STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 # Stage 7 trial map: stacked floors that share the row between them. A sword
 # opens a cell of that row as a stair between the two floors.
 STAGE7_FLOORS = 4
-STAGE7_TRIAL_SWORD_USES = 99
 # Corridors added to the all-floor spanning tree to make loops.
 STAGE7_EXTRA_CORRIDORS = 4
+# Iris.v2's supplies, refilled whenever the player returns to the bridgehead.
+STAGE7_IRIS_RATIONS = 5
+STAGE7_IRIS_ESCAPES = 1
+# Provisional initial parties per floor, as (char, rank) members stacked
+# vertically. Stage 7 monsters never spawn or respawn after these.
+STAGE7_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
+    ((("a", 1),), (("a", 1),), (("a", 1),), (("a", 1), ("a", 1)), (("A", 1),), (("b", 1),)),
+    ((("a", 1), ("a", 1)), (("A", 1),), (("A", 1), ("a", 1)), (("b", 1),)),
+    ((("A", 1), ("A", 1)), (("b", 1),), (("f", 1),), (("V", 2),)),
+    ((("B", 1),), (("f", 1), ("a", 1)), (("V", 2), ("a", 1)), (("A", 1),)),
+)
+# Sword carriers (c) on every floor; a sword opens the walls between floors.
+STAGE7_SWORD_CARRIERS_PER_FLOOR = 3
 
 STAGE_RUNTIME_ELVES: dict[int, tuple[str, ...]] = {
     3: ("C", "I"),
