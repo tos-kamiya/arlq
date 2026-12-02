@@ -6,7 +6,7 @@ from collections import Counter
 from copy import deepcopy
 from typing import Any, Optional, Union
 
-from . import bridgehead, stage5, stage6, stage56
+from . import bridgehead, stage5, stage6, stage7, stage56
 from . import defs as d
 from . import display as ui_display
 from .arlq import (
@@ -1613,7 +1613,11 @@ def _process_multi_floor_turn(
         and not just_climbed_pit
     )
     wall_result = None
-    if not standing_on_collapse:
+    if (stage_num == 7 and tuple(direction) == (0, 1)
+            and stage7.is_south_edge_descent(current, (player.x, player.y + 1))):
+        # Stage 7: the south wall leads to the next floor's north stairs.
+        player.y += 1
+    elif not standing_on_collapse:
         wall_result = _move_player(direction, current, player, trace=trace)
     if (wall_result is not None and repeat_stop_reasons is not None
             and not (mouse_move and wall_result.result == "golem_wall_break")):
@@ -1879,6 +1883,11 @@ def _process_multi_floor_turn(
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
+    if (transition_message is not None and stage_num == 7
+            and stage7.is_south_edge_descent(floors[floor[0]], (player.x, player.y))):
+        # Coming up arrives on the wall-side stair; stand just north of it.
+        player.y -= 1
+        checkpoint[0] = (player.x, player.y)
     if transition_message is not None:
         if stage_num == 6:
             stage6.scatter_members_on_new_route(
@@ -2026,7 +2035,7 @@ def _stage_draw_options(
 ) -> dict[str, Any]:
     if single_floor_stage:
         return {}
-    if stage_num in (5, 6):
+    if stage_num in (5, 6, 7):
         return {
             "stage_roster": d.MEMBER_STAGE_ROSTER_TRIBES,
             "floor_label": f"{view_floor + 1}/{len(floors)}",

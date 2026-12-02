@@ -732,7 +732,7 @@ def read_last_seed() -> tuple[int, int]:
         stage, seed = int(parts[0]), int(parts[1])
     except ValueError as error:
         raise ValueError(f"invalid rematch stage or seed in {path}") from error
-    if stage not in d.PUBLIC_STAGE_NUMBERS:
+    if stage not in d.PLAYABLE_STAGE_NUMBERS:
         raise ValueError(f"invalid rematch stage or seed in {path}")
     return stage, seed
 
@@ -843,7 +843,7 @@ def parse_seed_string(args, seed_str, enforce_version: bool = True):
         args.stage = int(stage_str)
     except ValueError:
         exit("Error: Stage value in seed string is not a valid integer.")
-    if args.stage not in d.PUBLIC_STAGE_NUMBERS:
+    if args.stage not in d.PLAYABLE_STAGE_NUMBERS:
         exit("Error: Stage value in seed string must be between 1 and 6.")
 
     try:

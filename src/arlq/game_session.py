@@ -52,6 +52,8 @@ class GameSession:
             self.floors, self.player = engine.stage6.build(self.config)
         elif stage_num == 5:
             self.floors, self.player = engine.stage5.build_member_trial()
+        elif stage_num == 7:
+            self.floors, self.player = engine.stage7.build(self.config)
         else:
             self.floors, self.player = engine.build(
                 self.config.corridor_h_width,
