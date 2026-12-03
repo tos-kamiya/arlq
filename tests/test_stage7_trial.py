@@ -293,6 +293,10 @@ def test_stage7_iris_uses_rations_then_escapes_to_bridgehead():
     session.player.core_shards = session.player.core_shards_since_escape = 1
     session.player.lp = 1
     session.step(_open_move(session))
+    assert 1 in session.loop_trail_by_floor
+    assert session.loop_trail_by_floor[1]
+    assert session.view(1)["loop_trail_markers"] == session.loop_trail_by_floor[1]
+    assert session.view(1)["floor_view"]
     assert session.phase == "playing"
     assert session.floor[0] == 0
     assert (session.player.x, session.player.y) == session.floors[0].bridgehead
@@ -497,6 +501,8 @@ def test_stage7_escape_without_a_new_shard_ends_the_mission():
     _recruit_iris(session)
     iris = session.player.members[0]
     iris.rations = 0
+    session.step(_open_move(session))
+    home_route_point = (session.player.x, session.player.y)
     _stand_above_south_wall(session)
     session.step((0, 1))
     assert session.floor[0] == 1
@@ -509,6 +515,7 @@ def test_stage7_escape_without_a_new_shard_ends_the_mission():
     assert session.floor[0] == 0
     assert (session.player.x, session.player.y) == session.floors[0].bridgehead
     assert session.player.lp > 0
+    assert home_route_point in session.view()["loop_trail_markers"]
 
 
 def test_stage7_escape_after_a_new_shard_resets_the_count():
@@ -528,6 +535,30 @@ def test_stage7_escape_after_a_new_shard_resets_the_count():
     session.player.lp = 1
     session.step(_open_move(session))
     assert session.phase == "game_over" and session.mission_dismissed
+
+
+def test_stage7_escape_shows_last_bridgehead_route_until_trail_expires():
+    session = GameSession(7)
+    iris = _recruit_iris(session)
+    session.player.core_shards = session.player.core_shards_since_escape = 1
+    move = _open_move(session)
+    session.step(move)
+    first_point = (session.player.x, session.player.y)
+    session.step((-move[0], -move[1]))
+    assert session.bridgehead_path == {}
+
+    session.step(move)
+    assert first_point in session.bridgehead_path[0]
+    iris.rations = 0
+    session.player.lp = 1
+    session.step(_open_move(session))
+
+    assert session.phase == "playing"
+    assert first_point in session.view()["loop_trail_markers"]
+    assert session.bridgehead_path == {}
+    assert session.loop_trail_expires_at == session.turn + d.LOOP_TRAIL_TURNS
+    session.turn = session.loop_trail_expires_at
+    assert not session.view()["loop_trail_markers"]
 
 
 def test_stage7_iris_v2_speaks_only_at_key_moments(monkeypatch):

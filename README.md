@@ -439,6 +439,8 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 ### Stage 7: Trial Dungeon
 
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
+After Iris.v2's return spell, the route since the last visit to the bridgehead
+briefly appears as a trail, like a Loop rewind.
 
 Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
 

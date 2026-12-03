@@ -97,6 +97,7 @@ class GameSession:
         ]
         self.loop_trail_by_floor: dict[int, set[d.Point]] = {}
         self.loop_trail_expires_at = 0
+        self.bridgehead_path: dict[int, set[d.Point]] = {}
         if self.trace is not None:
             self.trace.set_start_state(self.player, self.floor[0])
         self.trace_seen_recorded = (
@@ -205,7 +206,8 @@ class GameSession:
             options["floor_view"] = floor_view
             options.pop("d_gates")
             options.pop("reachable_cells")
-            options.pop("loop_trail_markers")
+            if self.stage_num != 7 or not options["loop_trail_markers"]:
+                options.pop("loop_trail_markers")
         return options
 
     def _dungeon_core(self, floor_index):
@@ -358,6 +360,10 @@ class GameSession:
             stop_repeat = True
         if self.replay_context is not None:
             self.operation_path.append((self.floor[0], (self.player.x, self.player.y)))
+        if self.stage_num == 7:
+            self.bridgehead_path.setdefault(self.floor[0], set()).add(
+                (self.player.x, self.player.y)
+            )
         if repeat_stop_reasons and (
             repeat_stop_enabled or "member_dialogue" in repeat_stop_reasons
         ):
@@ -393,6 +399,10 @@ class GameSession:
                 self.floor[0],
                 (self.player.x, self.player.y),
             )
+            if self.stage_num == 7:
+                self.bridgehead_path.setdefault(self.floor[0], set()).add(
+                    (self.player.x, self.player.y)
+                )
             # Rewind contacts still reach the normal turn-end LP decrement.
             self.player.lp += d.movement_lp_cost(self.player)
             self.replay_context.anchor_loop_rewind(rewind_turn)
@@ -454,6 +464,8 @@ class GameSession:
                 floor_before_step,
                 point_before_step,
             )
+        if self.stage_num == 7 and bridgehead_entered:
+            self.bridgehead_path.clear()
         if self.stage_num == 7 and engine.stage56.take_iris_ration(self.player):
             # The dots beside the LP gauge count Iris.v2's rations, so she
             # hands one over at once, with no collapse or sparkle.
@@ -472,6 +484,11 @@ class GameSession:
             self.floors, self.player, self.floor, self.checkpoint
         )) is not None:
             stop_repeat = True
+            self.loop_trail_by_floor = self.bridgehead_path
+            self.bridgehead_path = {}
+            self.loop_trail_expires_at = self.turn + d.LOOP_TRAIL_TURNS
+            if self.replay_context is not None:
+                self.operation_path[-1] = (self.floor[0], (self.player.x, self.player.y))
             if escape == "dismissed":
                 # The player is already back at the bridgehead, LP restored,
                 # when the mission is called off at the end of this turn.
