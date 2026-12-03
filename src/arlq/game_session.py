@@ -98,6 +98,7 @@ class GameSession:
         self.loop_trail_by_floor: dict[int, set[d.Point]] = {}
         self.loop_trail_expires_at = 0
         self.bridgehead_path: dict[int, set[d.Point]] = {}
+        self.last_expedition_path: dict[int, set[d.Point]] = {}
         if self.trace is not None:
             self.trace.set_start_state(self.player, self.floor[0])
         self.trace_seen_recorded = (
@@ -196,9 +197,11 @@ class GameSession:
             target_floors=stage_target_floors(self.floors, self.player, self.stage_num),
             d_gates=display_floor.d_gates,
             reachable_cells=reachable_cells,
-            loop_trail_markers=self.loop_trail_by_floor.get(view_floor, set())
-            if self.turn < self.loop_trail_expires_at
-            else set(),
+            loop_trail_markers=(
+                self.last_expedition_path.get(view_floor, set())
+                | (self.loop_trail_by_floor.get(view_floor, set())
+                   if self.turn < self.loop_trail_expires_at else set())
+            ),
             **stage_draw_options,
         )
         if self.phase == "game_over":
@@ -360,7 +363,9 @@ class GameSession:
             stop_repeat = True
         if self.replay_context is not None:
             self.operation_path.append((self.floor[0], (self.player.x, self.player.y)))
-        if self.stage_num == 7:
+        if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
+            self.floors[self.floor[0]], (self.player.x, self.player.y)
+        ):
             self.bridgehead_path.setdefault(self.floor[0], set()).add(
                 (self.player.x, self.player.y)
             )
@@ -399,7 +404,9 @@ class GameSession:
                 self.floor[0],
                 (self.player.x, self.player.y),
             )
-            if self.stage_num == 7:
+            if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
+                self.floors[self.floor[0]], (self.player.x, self.player.y)
+            ):
                 self.bridgehead_path.setdefault(self.floor[0], set()).add(
                     (self.player.x, self.player.y)
                 )
@@ -464,8 +471,6 @@ class GameSession:
                 floor_before_step,
                 point_before_step,
             )
-        if self.stage_num == 7 and bridgehead_entered:
-            self.bridgehead_path.clear()
         if self.stage_num == 7 and engine.stage56.take_iris_ration(self.player):
             # The dots beside the LP gauge count Iris.v2's rations, so she
             # hands one over at once, with no collapse or sparkle.
@@ -484,9 +489,6 @@ class GameSession:
             self.floors, self.player, self.floor, self.checkpoint
         )) is not None:
             stop_repeat = True
-            self.loop_trail_by_floor = self.bridgehead_path
-            self.bridgehead_path = {}
-            self.loop_trail_expires_at = self.turn + d.LOOP_TRAIL_TURNS
             if self.replay_context is not None:
                 self.operation_path[-1] = (self.floor[0], (self.player.x, self.player.y))
             if escape == "dismissed":
@@ -495,6 +497,11 @@ class GameSession:
                 self.mission_dismissed = True
             else:
                 self.message = (engine.MESSAGE_TICKS, engine.iris_v2.line("escape"))
+        if (self.stage_num == 7 and self.bridgehead_path
+                and engine.bridgehead.in_bridgehead(
+                    self.floors[self.floor[0]], (self.player.x, self.player.y))):
+            self.last_expedition_path = self.bridgehead_path
+            self.bridgehead_path = {}
         if self.trace is not None:
             self.trace.set_turn_end_lp(self.player.lp)
             self.trace.commit_turn()
