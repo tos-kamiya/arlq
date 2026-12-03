@@ -248,9 +248,9 @@ class BlessedUI(BlessedSettingsMixin):
                     if cell == d.CHAR_HIDDEN_D_GATE
                     else d.CHAR_FLOOR
                     if cell in d.HIDDEN_STAIRS_CHARS
-                    else "↗"
+                    else ("↑" if stage_num == 7 else "↗")
                     if getattr(self, "wide", False) and cell == d.CHAR_STAIRS_UP
-                    else "↘"
+                    else ("↓" if stage_num == 7 else "↘")
                     if getattr(self, "wide", False) and cell == d.CHAR_STAIRS_DOWN
                     else cell
                 )
@@ -272,7 +272,9 @@ class BlessedUI(BlessedSettingsMixin):
                     )
                     if getattr(self, "wide", False):
                         stair_glyph = ("▵" if cell == d.CHAR_PIT_UP_MARKER else
-                                       "↗" if cell == d.CHAR_SCHOLAR_STAIRS_UP else "↘")
+                                       ("↑" if stage_num == 7 else "↗")
+                                       if cell == d.CHAR_SCHOLAR_STAIRS_UP else
+                                       ("↓" if stage_num == 7 else "↘"))
                     put(
                         x,
                         y,

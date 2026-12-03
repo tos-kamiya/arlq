@@ -217,7 +217,8 @@ def test_stage7_shard_count_precedes_party_and_message_in_terminal():
 
 @pytest.mark.parametrize("wide", [False, True])
 @pytest.mark.parametrize("dots", [False, True])
-def test_terminal_stair_glyphs(wide, dots):
+@pytest.mark.parametrize("stage_num", [0, 7])
+def test_terminal_stair_glyphs(wide, dots, stage_num):
     from arlq import defs as d
     from arlq.blessed_funcs import BlessedUI
 
@@ -236,8 +237,10 @@ def test_terminal_stair_glyphs(wide, dots):
                      d.CHAR_PIT_UP_MARKER]
     seen = [[1] * d.FIELD_WIDTH for _ in field]
     player = d.Player(2, 2, 1, 100)
-    output = ui._draw_stage([player], field, seen, seen, set(), stage_roster=[])
-    for x, glyph in zip(range(3, 8), ("↗", "↘", "↗", "↘", "▵") if wide else ("^", "v", "^", "v", "^")):
+    output = ui._draw_stage([player], field, seen, seen, set(), stage_roster=[], stage_num=stage_num)
+    glyphs = (("↑", "↓", "↑", "↓", "▵") if stage_num == 7 else
+              ("↗", "↘", "↗", "↘", "▵")) if wide else ("^", "v", "^", "v", "^")
+    for x, glyph in zip(range(3, 8), glyphs):
         assert f"<{x * (2 if wide else 1)},2>{glyph}" in output
         assert any(text.startswith(glyph) and bold for text, bold in styles)
 
