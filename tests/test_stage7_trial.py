@@ -388,8 +388,8 @@ def test_stage7_strength_gauge_matches_all_placed_monster_variants():
 
 
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
-    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 3, ("B", 1): 1, ("c", 1): 2,
-                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 3, ("g", 1): 1})
+    lineup = Counter({("a", 1): 8, ("A", 1): 1, ("b", 1): 4, ("B", 1): 1, ("c", 1): 3,
+                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 4, ("g", 1): 1})
     for _ in range(5):
         session = GameSession(7)
         scattered = []

@@ -292,14 +292,14 @@ STAGE7_IRIS_ESCAPES = 1
 # has the same monsters; floor 1 adds a few Amoebas. Stage 7 monsters never
 # spawn or respawn after these.
 _STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
-    *((("a", 1), ("a", 1)),) * 3,
+    *((("a", 1), ("a", 1)),) * 4,
     (("A", 1),),
     (("B", 1),),
     (("g", 1),),
-    *((("b", 1),),) * 3,
+    *((("b", 1),),) * 4,
     *((("k", 1),),) * 2,
     (("E", 1),),
-    *((("d", 1),),) * 3,
+    *((("d", 1),),) * 4,
 )
 _STAGE7_FLOOR1_EXTRA_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     (("a", 1),),
@@ -320,7 +320,7 @@ STAGE7_PAIR_PERCENT = 50
 # diagonal to the first, so the two are not a party.
 STAGE7_DIAGONAL_PAIR_CHARS: tuple[str, ...] = ("k",)
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
-STAGE7_SWORD_CARRIERS_PER_FLOOR = 2
+STAGE7_SWORD_CARRIERS_PER_FLOOR = 3
 
 STAGE_RUNTIME_ELVES: dict[int, tuple[str, ...]] = {
     3: ("C", "I"),
