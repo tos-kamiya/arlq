@@ -442,6 +442,8 @@ Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
 Each floor also contains one Golem (`g`).
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
+The outward route is dimmed up to the last visit to a point farthest from the bridgehead;
+the return route is bright and takes precedence where the routes overlap.
 
 Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
 

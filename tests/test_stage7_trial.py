@@ -545,14 +545,15 @@ def test_stage7_expedition_trail_persists_and_is_replaced_on_return():
     session.step(move)
     first_point = (session.player.x, session.player.y)
     session.step((-move[0], -move[1]))
-    assert session.bridgehead_path == {}
+    assert session.bridgehead_path == []
     assert session.last_expedition_path == {0: {first_point}}
+    assert session.view()["dim_trail_markers"] == {first_point}
 
     session.turn += d.LOOP_TRAIL_TURNS + 1
     assert first_point in session.view()["loop_trail_markers"]
 
     session.step(move)
-    assert first_point in session.bridgehead_path[0]
+    assert (0, first_point) in session.bridgehead_path
     assert session.last_expedition_path == {0: {first_point}}
     iris.rations = 0
     session.player.lp = 1
@@ -560,7 +561,7 @@ def test_stage7_expedition_trail_persists_and_is_replaced_on_return():
 
     assert session.phase == "playing"
     assert first_point in session.view()["loop_trail_markers"]
-    assert session.bridgehead_path == {}
+    assert session.bridgehead_path == []
     assert len(session.last_expedition_path[0]) == 2
     session.turn += d.LOOP_TRAIL_TURNS + 1
     assert session.view()["loop_trail_markers"] == session.last_expedition_path[0]
@@ -574,6 +575,37 @@ def test_stage7_loop_trail_does_not_replace_last_expedition():
     assert session.view()["loop_trail_markers"] == {(3, 3), (4, 4)}
     session.turn = session.loop_trail_expires_at
     assert session.view()["loop_trail_markers"] == {(3, 3)}
+
+
+def test_stage7_outbound_and_return_trails_use_farthest_point_and_return_priority():
+    session = GameSession(7)
+    _recruit_iris(session)
+    move = _open_move(session)
+    session.step(move)
+    near = (session.player.x, session.player.y)
+    second_move = _open_move(session)
+    session.step(second_move)
+    far = (session.player.x, session.player.y)
+    session.step((-second_move[0], -second_move[1]))
+    session.step((-move[0], -move[1]))
+    assert session.last_expedition_path == {0: {near, far}}
+    assert session.view()["dim_trail_markers"] == {far}
+
+
+def test_stage7_last_visit_to_farthest_point_is_the_midpoint():
+    session = GameSession(7)
+    _recruit_iris(session)
+    move = _open_move(session)
+    session.step(move)
+    near = (session.player.x, session.player.y)
+    second_move = _open_move(session)
+    session.step(second_move)
+    far = (session.player.x, session.player.y)
+    session.step((-second_move[0], -second_move[1]))
+    session.step(second_move)
+    session.step((-second_move[0], -second_move[1]))
+    session.step((-move[0], -move[1]))
+    assert session.view()["dim_trail_markers"] == {far}
 
 
 def test_stage7_iris_v2_speaks_only_at_key_moments(monkeypatch):

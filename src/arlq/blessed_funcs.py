@@ -165,6 +165,7 @@ class BlessedUI(BlessedSettingsMixin):
         message=None,
         decor: Optional[list[list[str]]] = None,
         target_floors: Optional[dict[str, int]] = None,
+        dim_trail_markers: Optional[set[d.Point]] = None,
     ) -> str:
         output = [self.term.home + self.term.clear]
         reveal_disguises = debug_show_entities or monochrome
@@ -368,6 +369,7 @@ class BlessedUI(BlessedSettingsMixin):
                     y,
                     "・" if getattr(self, "wide", False) else ".",
                     "cyan",
+                    dim=(x, y) in (dim_trail_markers or set()),
                     bg=cell_background(x, y),
                 )
 
@@ -651,6 +653,7 @@ class BlessedUI(BlessedSettingsMixin):
         decor: Optional[list[list[str]]] = None,
         respawn_glows: Optional[set[d.Point]] = None,
         target_floors: Optional[dict[str, int]] = None,
+        dim_trail_markers: Optional[set[d.Point]] = None,
     ):
         # Respawn glows are not drawn in the terminal.
         self._wait_for_terminal_size()
@@ -664,6 +667,7 @@ class BlessedUI(BlessedSettingsMixin):
             message,
             decor,
             target_floors,
+            dim_trail_markers,
         )
         status_args = (
             player,

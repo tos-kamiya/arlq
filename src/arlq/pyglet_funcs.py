@@ -1108,12 +1108,14 @@ class PygletUI(PygletSettingsMixin):
         self._draw_text(pos, text, color, bold=bold,
                         x_offset=self._field_text_x_offset())
 
-    def _draw_loop_trail(self, pos: d.Point):
+    def _draw_loop_trail(self, pos: d.Point, dim: bool = False):
         x, y = pos
         center_x = self._field_col_x(x) + self._field_col_width(x) / 2
         center_y = self.window_height - (y + 0.5) * self.cell_size_y
         radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
         color = self._display_color(COLOR_MAP[CI_CYAN])
+        if dim:
+            color = self._dim_color(color)
         group = self._loop_trail_group(y)
         self._draw_object(
             ('loop_trail', center_x, center_y, radius, color, id(group)),
@@ -1562,6 +1564,7 @@ class PygletUI(PygletSettingsMixin):
         floor_label: Optional[str] = None,
         reachable_cells: Optional[set[d.Point]] = None,
         loop_trail_markers: Optional[set[d.Point]] = None,
+        dim_trail_markers: Optional[set[d.Point]] = None,
         decor: Optional[list[list[str]]] = None,
         d_gates: Optional[dict[d.Point, str]] = None,
         respawn_glows: Optional[set[d.Point]] = None,
@@ -1679,7 +1682,10 @@ class PygletUI(PygletSettingsMixin):
                 and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
                 and (floor_view or (x, y) != (px, py))
             ):
-                self._draw_loop_trail((x, y))
+                if (x, y) in (dim_trail_markers or set()):
+                    self._draw_loop_trail((x, y), dim=True)
+                else:
+                    self._draw_loop_trail((x, y))
 
         for entity in entities:
             if not isinstance(entity, d.Monster) or entity.tribe.char != "k":

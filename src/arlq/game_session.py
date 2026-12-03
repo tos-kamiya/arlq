@@ -97,8 +97,9 @@ class GameSession:
         ]
         self.loop_trail_by_floor: dict[int, set[d.Point]] = {}
         self.loop_trail_expires_at = 0
-        self.bridgehead_path: dict[int, set[d.Point]] = {}
+        self.bridgehead_path: list[tuple[int, d.Point]] = []
         self.last_expedition_path: dict[int, set[d.Point]] = {}
+        self.last_expedition_outbound: dict[int, set[d.Point]] = {}
         if self.trace is not None:
             self.trace.set_start_state(self.player, self.floor[0])
         self.trace_seen_recorded = (
@@ -204,6 +205,12 @@ class GameSession:
             ),
             **stage_draw_options,
         )
+        outbound = self.last_expedition_outbound.get(view_floor, set())
+        if outbound:
+            options["dim_trail_markers"] = outbound - (
+                self.loop_trail_by_floor.get(view_floor, set())
+                if self.turn < self.loop_trail_expires_at else set()
+            )
         if self.phase == "game_over":
             options["extra_keys"] = True
             options["floor_view"] = floor_view
@@ -366,9 +373,7 @@ class GameSession:
         if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
             self.floors[self.floor[0]], (self.player.x, self.player.y)
         ):
-            self.bridgehead_path.setdefault(self.floor[0], set()).add(
-                (self.player.x, self.player.y)
-            )
+            self.bridgehead_path.append((self.floor[0], (self.player.x, self.player.y)))
         if repeat_stop_reasons and (
             repeat_stop_enabled or "member_dialogue" in repeat_stop_reasons
         ):
@@ -407,9 +412,7 @@ class GameSession:
             if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
                 self.floors[self.floor[0]], (self.player.x, self.player.y)
             ):
-                self.bridgehead_path.setdefault(self.floor[0], set()).add(
-                    (self.player.x, self.player.y)
-                )
+                self.bridgehead_path.append((self.floor[0], (self.player.x, self.player.y)))
             # Rewind contacts still reach the normal turn-end LP decrement.
             self.player.lp += d.movement_lp_cost(self.player)
             self.replay_context.anchor_loop_rewind(rewind_turn)
@@ -500,8 +503,27 @@ class GameSession:
         if (self.stage_num == 7 and self.bridgehead_path
                 and engine.bridgehead.in_bridgehead(
                     self.floors[self.floor[0]], (self.player.x, self.player.y))):
-            self.last_expedition_path = self.bridgehead_path
-            self.bridgehead_path = {}
+            bx, by = self.floors[0].bridgehead
+            height = len(self.floors[0].field) - 1
+            midpoint = max(range(len(self.bridgehead_path)), key=lambda i: (
+                abs(self.bridgehead_path[i][1][0] - bx)
+                + abs(self.bridgehead_path[i][1][1] + self.bridgehead_path[i][0] * height - by),
+                i,
+            ))
+            outbound: dict[int, set[d.Point]] = {}
+            returning: dict[int, set[d.Point]] = {}
+            for i, (path_floor, point) in enumerate(self.bridgehead_path):
+                target = outbound if i <= midpoint else returning
+                target.setdefault(path_floor, set()).add(point)
+            self.last_expedition_path = {
+                floor: outbound.get(floor, set()) | returning.get(floor, set())
+                for floor in outbound.keys() | returning.keys()
+            }
+            self.last_expedition_outbound = {
+                floor: points - returning.get(floor, set())
+                for floor, points in outbound.items()
+            }
+            self.bridgehead_path = []
         if self.trace is not None:
             self.trace.set_turn_end_lp(self.player.lp)
             self.trace.commit_turn()
