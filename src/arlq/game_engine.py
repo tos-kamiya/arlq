@@ -1780,6 +1780,8 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, from_floor, collapse_point, floor[0]
             )
+        elif stage_num == 7:
+            stage7.return_waiting_iris(floors, player, floor[0])
     guardian_reduced_hazard = d.has_member(player, d.MEMBER_GUARDIAN) and (
         current.field[player.y][player.x] == d.CHAR_BARRIER
     )
@@ -1935,6 +1937,8 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, floor_before, movement_destination, floor[0]
             )
+        elif stage_num == 7 and floor_before != floor[0]:
+            stage7.return_waiting_iris(floors, player, floor[0])
         transition_kind = floor_transition_kind(
             floors, floor_before, floor[0], (player.x, player.y)
         )

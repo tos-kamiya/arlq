@@ -168,6 +168,44 @@ def test_stage7_iris_starts_in_bridgehead_room_across_seeds():
         assert max(abs(iris.x - session.player.x), abs(iris.y - session.player.y)) > 1
 
 
+def test_stage7_floor_transition_returns_waiting_iris_to_bridgehead_room():
+    from arlq.stage6 import tile_at
+
+    session = GameSession(7, seed_str="iris-return")
+    home, lower = session.floors[:2]
+    iris = session.player.iris
+    home.entities.remove(iris)
+    iris.x, iris.y = 2, 2
+    iris.origin_floor = 1
+    iris.rations = 2
+    lower.entities.append(iris)
+    x, y = home.down_stairs[0]
+    session.player.x, session.player.y = x, y - 1
+    home.entities[:] = [entity for entity in home.entities if not isinstance(entity, d.Monster)]
+
+    session.step((0, 1))
+
+    assert session.floor[0] == 1
+    assert iris in home.entities and iris not in lower.entities
+    assert tile_at((iris.x, iris.y)) == tile_at(home.bridgehead)
+    assert iris.origin_floor == 0 and session.player.known_member_floors[iris.role] == 1
+    assert iris.rations == 2
+
+
+def test_stage7_floor_transition_keeps_recruited_iris_in_party():
+    session = GameSession(7, seed_str="iris-follows")
+    iris = _recruit_iris(session)
+    x, y = session.floors[0].down_stairs[0]
+    session.player.x, session.player.y = x, y - 1
+    iris.x, iris.y = x, y - 1
+
+    session.step((0, 1))
+
+    assert session.floor[0] == 1
+    assert iris in session.player.members
+    assert all(iris not in floor.entities for floor in session.floors)
+
+
 def test_stage7_defeated_monsters_never_queue_a_respawn():
     session = GameSession(7)
     current = session.floors[0]

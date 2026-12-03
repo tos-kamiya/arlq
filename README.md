@@ -436,6 +436,10 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 
 </details>
 
+### Stage 7: Trial Dungeon
+
+Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
+
 ## Troubleshooting
 
 ### The player flickers back to the previous cell (Linux, Wayland)

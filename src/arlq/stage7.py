@@ -169,11 +169,7 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player.core_shards_needed = d.STAGE7_CORE_SHARDS
     _place_core_shards(floors, start)
 
-    iris_points = [point for point in stage56._open_points(home)
-                   if tile_at(point) == tile_at(start)
-                   and not in_bridgehead(home, point)
-                   and max(abs(point[0] - bx), abs(point[1] - by)) > 1]
-    iris = d.PartyMember(*rand.choice(iris_points),
+    iris = d.PartyMember(*_iris_home_point(home, start),
                          d.MEMBER_IRIS_V2, origin_floor=0)
     home.entities.append(iris)
     player.iris = iris
@@ -196,6 +192,41 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
                 _place_diagonal_twin(current, current.entities[-1], avoid)
         stage56.initialize_monster_barriers(current)
     return floors, player
+
+
+def _iris_home_point(home: Floor, player_point: Optional[d.Point] = None) -> d.Point:
+    bridgehead = home.bridgehead
+    assert bridgehead is not None
+    points = [point for point in stage56._open_points(home)
+              if not in_bridgehead(home, point) and point != player_point]
+    same_room = [point for point in points if tile_at(point) == tile_at(bridgehead)]
+    separated = [point for point in same_room
+                 if max(abs(point[0] - bridgehead[0]), abs(point[1] - bridgehead[1])) > 1]
+    if separated or same_room:
+        return rand.choice(separated or same_room)
+    if points:
+        return min(points, key=lambda p: (abs(p[0] - bridgehead[0])
+                                         + abs(p[1] - bridgehead[1]), p))
+    raise RuntimeError("no space for Iris near the bridgehead")
+
+
+def return_waiting_iris(floors: list[Floor], player: d.Player, player_floor: int) -> None:
+    iris = player.iris
+    if iris is None or iris in player.members:
+        return
+    current = next((floor for floor in floors if iris in floor.entities), None)
+    if current is None:
+        return
+    current.entities.remove(iris)
+    try:
+        point = _iris_home_point(floors[0], (player.x, player.y) if player_floor == 0 else None)
+    except RuntimeError:
+        current.entities.append(iris)
+        return
+    iris.x, iris.y = point
+    iris.origin_floor = 0
+    player.known_member_floors[iris.role] = 1
+    floors[0].entities.append(iris)
 
 
 def _place_core_shards(floors: list[Floor], bridgehead: d.Point) -> None:
