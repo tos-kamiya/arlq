@@ -1061,6 +1061,14 @@ def _get_member_stage_roster_tribes() -> list[MonsterTribe]:
 
 MEMBER_STAGE_ROSTER_TRIBES: list[MonsterTribe] = _get_member_stage_roster_tribes()
 
+_STAGE7_VARIANTS = {
+    member for floor in STAGE7_PARTIES for party in floor for member in party
+} | set(STAGE7_SCATTERED_MONSTERS) | {("c", 1)}
+STAGE7_ROSTER_TRIBES: list[MonsterTribe] = sorted(
+    (_empowered_strength_tribe(char, rank) for char, rank in _STAGE7_VARIANTS),
+    key=lambda tribe: (-tribe.level, tribe.char),
+)
+
 
 def _javelin_follower_active(player: Player) -> bool:
     return has_member(player, MEMBER_JAVELIN_ELF)

@@ -374,6 +374,19 @@ def _special(char, rank):
     return stage56.special_monster(d.Monster(0, 0, d.CHAR_TO_MONSTER_TRIBE[char], rank))
 
 
+def test_stage7_strength_gauge_matches_all_placed_monster_variants():
+    session = GameSession(7)
+    actual = {d.monster_variant_label(e.tribe.char, e.empowered)
+              for floor in session.floors for e in floor.entities
+              if isinstance(e, d.Monster)}
+    for floor_index in range(len(session.floors)):
+        roster = session.view(floor_index)["stage_roster"]
+        assert {tribe.char for tribe in roster} == actual
+        assert {tribe.char for tribe in roster if "'" in tribe.char or '"' in tribe.char} == {"V'"}
+        assert [tribe.level for tribe in roster] == sorted(
+            (tribe.level for tribe in roster), reverse=True)
+
+
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
     lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 3, ("B", 1): 1, ("c", 1): 2,
                       ("k", 1): 2, ("E", 1): 1, ("d", 1): 3, ("g", 1): 1})

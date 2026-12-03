@@ -2091,7 +2091,8 @@ def _stage_draw_options(
         return {}
     if stage_num in (5, 6, 7):
         return {
-            "stage_roster": d.MEMBER_STAGE_ROSTER_TRIBES,
+            "stage_roster": (d.STAGE7_ROSTER_TRIBES if stage_num == 7
+                             else d.MEMBER_STAGE_ROSTER_TRIBES),
             "floor_label": f"{view_floor + 1}/{len(floors)}",
         }
     options: dict[str, Any] = {
