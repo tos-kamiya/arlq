@@ -17,8 +17,8 @@ from typing import Optional
 from . import defs as d
 from . import stage56
 from .arlq import GameConfig, create_field
-from .bridgehead import place_bridgehead
-from .stage6 import _candidate_near_bridgehead, _place_party
+from .bridgehead import in_bridgehead, place_bridgehead
+from .stage6 import _place_party
 from .stage6 import tile_at
 from .stage_maze import _add_long_loop_edges
 from .i18n import trp
@@ -169,7 +169,11 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player.core_shards_needed = d.STAGE7_CORE_SHARDS
     _place_core_shards(floors, start)
 
-    iris = d.PartyMember(*_candidate_near_bridgehead(home, start, avoid_neighbors=True),
+    iris_points = [point for point in stage56._open_points(home)
+                   if tile_at(point) == tile_at(start)
+                   and not in_bridgehead(home, point)
+                   and max(abs(point[0] - bx), abs(point[1] - by)) > 1]
+    iris = d.PartyMember(*rand.choice(iris_points),
                          d.MEMBER_IRIS_V2, origin_floor=0)
     home.entities.append(iris)
     player.iris = iris

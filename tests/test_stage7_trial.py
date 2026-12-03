@@ -156,6 +156,18 @@ def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
     assert session.player.item is None
 
 
+def test_stage7_iris_starts_in_bridgehead_room_across_seeds():
+    from arlq.stage6 import tile_at
+
+    for seed in range(30):
+        session = GameSession(7, seed_str=str(seed))
+        home = session.floors[0]
+        iris = session.player.iris
+        assert tile_at((iris.x, iris.y)) == tile_at(home.bridgehead)
+        assert not game_engine.bridgehead.in_bridgehead(home, (iris.x, iris.y))
+        assert max(abs(iris.x - session.player.x), abs(iris.y - session.player.y)) > 1
+
+
 def test_stage7_defeated_monsters_never_queue_a_respawn():
     session = GameSession(7)
     current = session.floors[0]
