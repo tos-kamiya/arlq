@@ -5,7 +5,9 @@ the upper floor's south edge and the lower floor's north edge are the same
 cells, always in the same state. Each cell is a wall or a stair (down on the
 upper floor, up on the lower one). Entering a stair from one floor moves the
 player to the other floor at the same column, so the player's y changes
-between the two edges. A sword opens a wall cell of that row as a stair.
+between the two edges; stepping sideways along the row does not, and pushing
+out past the edge from a stair crosses back to the other floor's side. A sword
+opens a wall cell of that row as a stair.
 
 The maze is one room graph over all floors: TILE_NUM_Y rows per floor stacked
 into one tall grid. A spanning tree over it is opened first, then a few extra
@@ -45,6 +47,16 @@ def _link_seam(upper: Floor, lower: Floor, x: int) -> d.Point:
     if upper.seen[upper_point[1]][x] or lower.seen[0][x]:
         upper.seen[upper_point[1]][x] = lower.seen[0][x] = 1
     return upper_point
+
+
+def pushes_across_seam(current: Floor, point: d.Point, direction: d.Point) -> bool:
+    """Whether a step from a seam stair pushes out past the floor's edge: north
+    from an up stair or south from a down stair, onto the other floor's side."""
+    x, y = point
+    cell = current.field[y][x]
+    return ((cell == d.CHAR_STAIRS_UP and y == 0 and direction[1] < 0)
+            or (cell == d.CHAR_STAIRS_DOWN and y == south_edge_y(current)
+                and direction[1] > 0))
 
 
 def open_seam(floors: list[Floor], floor_index: int, point: d.Point) -> bool:

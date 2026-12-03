@@ -115,6 +115,66 @@ def test_stage7_breaking_north_edge_from_below_opens_the_same_stair():
     assert (session.player.x, session.player.y) == (x, wall_y)
 
 
+def test_stage7_stepping_sideways_onto_a_seam_stair_keeps_the_floor():
+    session = GameSession(7, seed_str="stairs-sideways")
+    upper, lower = session.floors[:2]
+    for each in session.floors:
+        each.entities[:] = [e for e in each.entities if not isinstance(e, d.Monster)]
+    x, y = next(
+        (sx, sy) for sx, sy in upper.down_stairs
+        if (sx + 1, sy) in upper.down_stairs and upper.field[sy - 1][sx] == d.CHAR_FLOOR
+    )
+    session.player.x, session.player.y = x, y - 1
+
+    session.step((0, 1))
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+    session.step((1, 0))
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x + 1, 0)
+
+    session.step((-1, 0))
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+    session.step((0, 1))
+    session.step((0, -1))
+    assert session.floor[0] == 0
+    assert (session.player.x, session.player.y) == (x, y)
+
+    session.step((1, 0))
+    assert session.floor[0] == 0
+    assert (session.player.x, session.player.y) == (x + 1, y)
+
+
+def test_stage7_pushing_out_from_a_seam_stair_crosses_to_the_other_floor():
+    session = GameSession(7, seed_str="stairs-push")
+    upper = session.floors[0]
+    for each in session.floors:
+        each.entities[:] = [e for e in each.entities if not isinstance(e, d.Monster)]
+    x, y = next((sx, sy) for sx, sy in upper.down_stairs
+                if upper.field[sy - 1][sx] == d.CHAR_FLOOR)
+    session.player.x, session.player.y = x, y - 1
+
+    session.step((0, 1))
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+    session.step((0, -1))
+    assert session.floor[0] == 0
+    assert (session.player.x, session.player.y) == (x, y)
+
+    session.step((0, 1))
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+    session.step((0, -1))
+    session.step((0, -1))
+    assert session.floor[0] == 0
+    assert (session.player.x, session.player.y) == (x, y - 1)
+
+
 def _recruit_iris(session):
     home = session.floors[0]
     iris = next(e for e in home.entities if isinstance(e, d.PartyMember))

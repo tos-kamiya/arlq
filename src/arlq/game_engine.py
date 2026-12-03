@@ -1666,6 +1666,11 @@ def _process_multi_floor_turn(
     if (stage_num == 7 and wall_result is not None
             and wall_result.result == "sword_break"):
         stage7.open_seam(floors, floor[0], (player.x, player.y))
+    crossing_seam = (
+        stage_num == 7 and wall_result is not None
+        and wall_result.result == "blocked"
+        and stage7.pushes_across_seam(current, previous, direction)
+    )
     if (wall_result is not None and repeat_stop_reasons is not None
             and not (mouse_move and wall_result.result == "golem_wall_break")):
         repeat_stop_reasons.add("wall_interaction")
@@ -1927,8 +1932,11 @@ def _process_multi_floor_turn(
         None
         if (
             collapse_transition
-            or movement_destination == previous
             or (player.x, player.y) != movement_destination
+            or (movement_destination == previous and not crossing_seam)
+            # Stage 7 seam stairs sit side by side: stepping along them
+            # from one to the next keeps the player on this floor.
+            or (stage_num == 7 and player.y == previous[1] and not crossing_seam)
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
