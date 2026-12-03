@@ -440,6 +440,7 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
 Each floor also contains one Golem (`g`).
+From floor 4 onward, short walls extend into some rooms.
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
 The outward route is dimmed up to the last visit to a point farthest from the bridgehead;

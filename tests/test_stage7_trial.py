@@ -40,6 +40,27 @@ def test_stage7_shared_edge_rows_match_and_pair_stairs():
             assert lower.field[1][x] in (d.CHAR_FLOOR, d.CHAR_BARRIER)
 
 
+def test_stage7_adds_wall_spurs_only_from_floor4(monkeypatch):
+    from arlq import stage7
+
+    calls = []
+    original = stage7._add_wall_spurs
+
+    def record(field, *args):
+        before = [row[:] for row in field]
+        original(field, *args)
+        added = {(x, y) for y, row in enumerate(field) for x, cell in enumerate(row)
+                 if cell == d.CHAR_WALL and before[y][x] == d.CHAR_FLOOR}
+        calls.append((field, added))
+
+    monkeypatch.setattr(stage7, "_add_wall_spurs", record)
+    session = GameSession(7)
+    assert [field for field, _ in calls] == [floor.field for floor in session.floors[3:]]
+    assert any(added for _, added in calls)
+    for floor, (_, added) in zip(session.floors[3:], calls):
+        assert not added.intersection(floor.up_stairs + floor.down_stairs)
+
+
 def test_stage7_maze_connects_every_open_cell_across_floors():
     for _ in range(10):
         session = GameSession(7)

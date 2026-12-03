@@ -23,6 +23,7 @@ from .bridgehead import in_bridgehead, place_bridgehead
 from .stage6 import _place_party
 from .stage6 import tile_at
 from .stage_maze import _add_long_loop_edges
+from .stage_world import _add_wall_spurs
 from .i18n import trp
 from .stage_types import Floor
 from .utils import player_spawn_exclusion, rand
@@ -170,6 +171,9 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     _add_long_loop_edges(edges, rooms, d.STAGE7_EXTRA_CORRIDORS)
     for edge in edges:
         _open_edge(floors, edge, config)
+
+    for current in floors[3:]:
+        _add_wall_spurs(current.field, _NO_STAIR, _NO_STAIR, None, set())
 
     home = floors[0]
     bx, by = place_bridgehead(home, start)
