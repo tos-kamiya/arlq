@@ -191,8 +191,8 @@ class GameSession:
             target_floors=stage_target_floors(self.floors, self.player, self.stage_num),
             d_gates=display_floor.d_gates,
             reachable_cells=reachable_cells,
-            loop_trail_markers=self.loop_trail_by_floor.get(self.floor[0], set())
-            if not floor_view and self.turn < self.loop_trail_expires_at
+            loop_trail_markers=self.loop_trail_by_floor.get(view_floor, set())
+            if self.turn < self.loop_trail_expires_at
             else set(),
             **stage_draw_options,
         )

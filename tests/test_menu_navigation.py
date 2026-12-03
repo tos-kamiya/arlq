@@ -642,6 +642,30 @@ def test_gui_marks_explored_golem_rubble(visible):
     assert tiles == [pyglet_funcs.VISIBLE_WALL if visible else pyglet_funcs.WALL]
 
 
+def test_gui_draws_trail_at_player_coordinates_on_another_floor():
+    from arlq import defs as d
+    ui = PygletUI.__new__(PygletUI)
+    ui._initialize_state()
+    ui.map_mode = False
+    ui._clear_drawables = lambda: None
+    ui._field_draw_columns = lambda width: range(width)
+    ui._draw_tile = lambda *args: None
+
+    class TrailDrawn(Exception):
+        pass
+
+    def capture(point):
+        assert point == (0, 0)
+        raise TrailDrawn
+
+    ui._draw_loop_trail = capture
+    with pytest.raises(TrailDrawn):
+        ui.draw_stage(turn=0, player=d.Player(0, 0, 1, 100), entities=[],
+                      field=[[d.CHAR_FLOOR]], cur_torched=[[0]], torched=[[1]],
+                      known_types=set(), show_entities=False, floor_view=True,
+                      loop_trail_markers={(0, 0)})
+
+
 @pytest.mark.parametrize('dots', [False, True])
 @pytest.mark.parametrize('protection,expected', [
     ('none', ('black', False, 'red')),

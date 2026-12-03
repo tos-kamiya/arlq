@@ -355,22 +355,21 @@ class BlessedUI(BlessedSettingsMixin):
                         and (floor_view or (x, y) != (px, py))):
                     put(x, y, ".", "yellow", bg=cell_background(x, y))
 
-        if not floor_view:
-            for x, y in loop_markers:
-                if (
-                    0 <= y < len(field)
-                    and 0 <= x < len(field[y])
-                    and torched[y][x]
-                    and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
-                    and (x, y) != (px, py)
-                ):
-                    put(
-                        x,
-                        y,
-                        "・" if getattr(self, "wide", False) else ".",
-                        "cyan",
-                        bg=cell_background(x, y),
-                    )
+        for x, y in loop_markers:
+            if (
+                0 <= y < len(field)
+                and 0 <= x < len(field[y])
+                and torched[y][x]
+                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
+                and (floor_view or (x, y) != (px, py))
+            ):
+                put(
+                    x,
+                    y,
+                    "・" if getattr(self, "wide", False) else ".",
+                    "cyan",
+                    bg=cell_background(x, y),
+                )
 
         if (
             not floor_view

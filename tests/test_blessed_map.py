@@ -152,6 +152,9 @@ def test_wide_ui_draws_map_sidebar_dialogue_and_status(monkeypatch):
     assert "<6,2>□" in output
     assert "<10,2>□" in output
     assert "<8,2>・" in output
+    preview = ui._draw_stage([player], field, seen, seen, set(), stage_roster=[],
+                             floor_view=True, loop_trail_markers={(2, 2)})
+    assert "<4,2>・" in preview
     assert "<22,4>❜ " in output
     assert "<30,4>❞ " in output
     assert f"<{d.FIELD_WIDTH * 2 + d.FIELD_SIDEBAR_GAP},0>b'" in output

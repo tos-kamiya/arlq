@@ -61,6 +61,16 @@ def test_view_and_zero_input_do_not_tick_message(session):
     assert "session-test" in session.seed_message()
 
 
+def test_floor_preview_shows_that_floors_trail_until_expiry(session):
+    session.floors.append(session.floors[0])
+    session.loop_trail_by_floor = {0: {(2, 3)}, 1: {(4, 5)}}
+    session.loop_trail_expires_at = 10
+    assert session.view()["loop_trail_markers"] == {(2, 3)}
+    assert session.view(1)["loop_trail_markers"] == {(4, 5)}
+    session.turn = 10
+    assert not session.view(1)["loop_trail_markers"]
+
+
 @pytest.mark.parametrize("stage_num", range(1, 7))
 def test_fixed_inputs_match_ui_wrapper(stage_num):
     moves = [(1, 0), (0, 1), (-1, 0), (0, -1)] * 3

@@ -1671,16 +1671,15 @@ class PygletUI(PygletSettingsMixin):
                         (x, y), bool(cur_torched[y][x]), not floor_view and (x, y) == (px, py)
                     )
 
-        if not floor_view:
-            for x, y in loop_trail_markers or set():
-                if (
-                    0 <= y < len(field)
-                    and 0 <= x < len(field[y])
-                    and torched[y][x]
-                    and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
-                    and (x, y) != (px, py)
-                ):
-                    self._draw_loop_trail((x, y))
+        for x, y in loop_trail_markers or set():
+            if (
+                0 <= y < len(field)
+                and 0 <= x < len(field[y])
+                and torched[y][x]
+                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
+                and (floor_view or (x, y) != (px, py))
+            ):
+                self._draw_loop_trail((x, y))
 
         for entity in entities:
             if not isinstance(entity, d.Monster) or entity.tribe.char != "k":
