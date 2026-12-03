@@ -149,8 +149,8 @@ def test_wide_ui_draws_map_sidebar_dialogue_and_status(monkeypatch):
     output = ui._draw_stage([player, *monsters], field, seen, seen, known, stage_roster=[],
                             message=TrialDialogue("Hello"), loop_trail_markers={(4, 2)})
     assert "<4,2>＠" in output
-    assert "<6,2>□" in output
-    assert "<10,2>□" in output
+    assert "<6,2>❏" in output
+    assert "<10,2>❏" in output
     assert "<8,2>・" in output
     preview = ui._draw_stage([player], field, seen, seen, set(), stage_roster=[],
                              floor_view=True, loop_trail_markers={(2, 2)})
@@ -214,10 +214,10 @@ def test_wide_walls_omitted_in_sprite_mode_use_small_squares():
     output = ui._draw_stage([d.Player(4, 4, 1, 100)], field, seen, seen, set(),
                             stage_roster=[], decor=decor)
     assert "<0,3>▫" in output
-    assert "<2,3>□" in output
-    assert f"<{(d.FIELD_WIDTH - 2) * 2},3>□" in output
+    assert "<2,3>❏" in output
+    assert f"<{(d.FIELD_WIDTH - 2) * 2},3>❏" in output
     assert f"<{(d.FIELD_WIDTH - 1) * 2},3>▫" in output
-    assert "<2,4>□" in output
+    assert "<2,4>❏" in output
 
 
 def test_wide_progress_and_floor_labels_use_terminal_columns(monkeypatch):

@@ -241,7 +241,7 @@ class BlessedUI(BlessedSettingsMixin):
                 display_cell = (
                     "+" if cell == d.CHAR_GOLEM_WALL
                     else ("▫" if decor and decor[y][x] in
-                          (d.DECOR_OUTER_WALL, d.DECOR_BURIED_WALL) else "□")
+                          (d.DECOR_OUTER_WALL, d.DECOR_BURIED_WALL) else "❏")
                     if getattr(self, "wide", False) and cell in (d.CHAR_WALL, d.CHAR_HIDDEN_D_GATE)
                     else d.CHAR_WALL
                     if cell == d.CHAR_HIDDEN_D_GATE
