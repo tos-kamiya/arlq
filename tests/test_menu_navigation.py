@@ -697,6 +697,25 @@ def test_gui_checkpoint_on_stairs_priority(stage_num, expected):
     assert drawn == expected
 
 
+def test_stage7_shard_count_precedes_party_and_message_in_gui(monkeypatch):
+    ui = _menu_ui(monkeypatch, [])
+    ui.cell_size_y, ui.field_height, ui.window_height = 20, 21, 500
+    ui._status_font_scale = lambda: 1
+    ui._text_width = lambda text, **kwargs: len(text)
+    ui._draw_rect = lambda *args: None
+    ui._draw_rect_outline = lambda *args: None
+    draws = []
+    ui._draw_text = lambda pos, text, color, **kwargs: draws.append((text, kwargs.get("x_offset", 0)))
+    player = defs.Player(2, 2, 1, 100)
+    player.core_shards_needed, player.core_shards = 6, 3
+    player.core_shards_since_escape = 2
+    player.last_encounter_party = "a b"
+    ui.draw_status_bar(0, player, 7, "Found", False)
+    assert ("[(*)x2]  ", 0) in draws
+    assert ("[a b]  ", 9) in draws
+    assert ("Found", 16) in draws
+
+
 @pytest.mark.parametrize('dots', [False, True])
 @pytest.mark.parametrize('protection,expected', [
     ('none', ('black', False, 'red')),

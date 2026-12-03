@@ -689,9 +689,14 @@ def test_stage7_status_line_shows_shards_between_turn_and_level():
 
     session = GameSession(7)
     player = session.player
-    assert "TURN: 0  (*): 0+0 of 6  LVL:" in display.status_prefix(player, 7, 0)
+    assert "TURN: 0  (*): 0/6  LVL:" in display.status_prefix(player, 7, 0)
+    assert display.expedition_shard_label(player, 7) == ""
     player.core_shards, player.core_shards_since_escape = 3, 1
-    assert "(*): 2+1 of 6" in display.status_prefix(player, 7, 0)
+    assert "(*): 3/6" in display.status_prefix(player, 7, 0)
+    assert display.expedition_shard_label(player, 7) == "[(*)]"
+    player.core_shards_since_escape = 2
+    assert display.expedition_shard_label(player, 7) == "[(*)x2]"
+    assert display.expedition_shard_label(player, 6) == ""
 
 
 def test_stage7_floor_preview_changes_view_without_moving_player():

@@ -235,10 +235,16 @@ def stage6_progress_marks(
 
 
 def core_shard_label(player: d.Player) -> str:
-    """Stage 7's shards: those found before Iris.v2's last escape, plus those
-    found since (none since, and her next escape ends the mission)."""
-    since = player.core_shards_since_escape
-    return f"(*): {player.core_shards - since}+{since} of {player.core_shards_needed}"
+    """The total number of Stage 7 shards collected."""
+    return f"(*): {player.core_shards}/{player.core_shards_needed}"
+
+
+def expedition_shard_label(player: d.Player, stage_num: int) -> str:
+    """Shards collected since Iris.v2's last emergency return."""
+    if stage_num == 7 and player.core_shards_since_escape:
+        count = player.core_shards_since_escape
+        return "[(*)]" if count == 1 else f"[(*)x{count}]"
+    return ""
 
 
 def stage5_member_progress_marks(

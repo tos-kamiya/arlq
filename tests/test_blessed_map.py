@@ -195,6 +195,26 @@ def test_checkpoint_on_stairs_priority_in_terminal(stage_num, show_checkpoint, w
     assert (marker in output) == show_checkpoint
 
 
+def test_stage7_shard_count_precedes_party_and_message_in_terminal():
+    from arlq import defs as d
+    from arlq.blessed_funcs import BlessedUI
+
+    term = TerminalStub()
+    term.truncate = lambda text, width: text[:width]
+    ui = BlessedUI.__new__(BlessedUI)
+    ui.term, ui.wide = term, False
+    ui._style = lambda text, *args, **kwargs: text
+    player = d.Player(2, 2, 1, 100)
+    player.core_shards_needed, player.core_shards = 6, 3
+    player.core_shards_since_escape = 2
+    player.last_encounter_party = "a b"
+    output = ui._draw_status_bar(player, 0, stage_num=7, message="Found")
+    assert "(*): 3/6" in output
+    assert f"<0,{d.FIELD_HEIGHT + 1}>[(*)x2]  " in output
+    assert f"<9,{d.FIELD_HEIGHT + 1}>[a b]  " in output
+    assert f"<16,{d.FIELD_HEIGHT + 1}>Found" in output
+
+
 @pytest.mark.parametrize("wide", [False, True])
 @pytest.mark.parametrize("dots", [False, True])
 def test_terminal_stair_glyphs(wide, dots):

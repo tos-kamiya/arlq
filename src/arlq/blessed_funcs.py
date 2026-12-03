@@ -616,6 +616,10 @@ class BlessedUI(BlessedSettingsMixin):
 
         dialogue = message if isinstance(message, TrialDialogue) else None
         party = "" if dialogue else player.last_encounter_party
+        shard_label = ui_display.expedition_shard_label(player, stage_num)
+        if shard_label:
+            available = max(0, self.term.width - x - 1)
+            add(self.term.truncate(shard_label + "  ", available), color="cyan")
         if party:
             party_panel = f"[{party}]  "
             available = max(0, self.term.width - x - 1)

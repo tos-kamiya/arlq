@@ -1992,6 +1992,17 @@ class PygletUI(PygletSettingsMixin):
         dialogue = message if isinstance(message, TrialDialogue) else None
         party = "" if dialogue else player.last_encounter_party
         message_x_offset = 0
+        shard_label = ui_display.expedition_shard_label(player, stage_num)
+        if shard_label:
+            shard_prefix = shard_label + "  "
+            self._draw_text(
+                (0, self.field_height), shard_prefix, COLOR_MAP[CI_CYAN],
+                size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE,
+                y_offset=bottom_row_y_offset,
+            )
+            message_x_offset = self._text_width(
+                shard_prefix, size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE
+            )
         if party:
             party_prefix = f"[{party}]  "
             party_width = self._text_width(
@@ -2001,10 +2012,11 @@ class PygletUI(PygletSettingsMixin):
                 (0, self.field_height),
                 party_prefix,
                 COLOR_MAP[CI_CYAN],
+                x_offset=message_x_offset,
                 size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE,
                 y_offset=bottom_row_y_offset,
             )
-            message_x_offset = party_width
+            message_x_offset += party_width
         if message and dialogue is None:
             self._draw_text(
                 (0, self.field_height), message, COLOR_MAP[CI_YELLOW],
