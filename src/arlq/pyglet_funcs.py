@@ -2531,9 +2531,9 @@ class PygletUI(PygletSettingsMixin):
             tr("Gamepad floor inspection: unavailable (button unassigned)")
             if self.gamepad_preview_button is None
             else tr(
-                "Hold {button} + Up/Down: view another floor (Stages 3–6)"
+                "Hold {button} + Up/Down: view another floor (Stages 3–7)"
                 if self.gamepad_preview_mode == "hold"
-                else "Toggle {button}, then Up/Down: view another floor (Stages 3–6)"
+                else "Toggle {button}, then Up/Down: view another floor (Stages 3–7)"
             ).format(button=_gamepad_button_label(self.gamepad_preview_button))
         )
         controls = (
@@ -2542,7 +2542,7 @@ class PygletUI(PygletSettingsMixin):
             ("F: toggle reachable-area preview", False),
             (preview_line, preview_changed),
             ("M: enter map and entity display mode (cannot be undone)", False),
-            ("Shift + Up/Down: view another floor (Stages 3–6)", False),
+            ("Shift + Up/Down: view another floor (Stages 3–7)", False),
             (floor_line, preview_changed),
             ("S: show the seed", False),
             ("Q / Esc: quit the stage", False),

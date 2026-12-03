@@ -470,3 +470,23 @@ def test_stage7_status_line_shows_shards_between_turn_and_level():
     assert "TURN: 0  (*): 0+0 of 6  LVL:" in display.status_prefix(player, 7, 0)
     player.core_shards, player.core_shards_since_escape = 3, 1
     assert "(*): 2+1 of 6" in display.status_prefix(player, 7, 0)
+
+
+def test_stage7_floor_preview_changes_view_without_moving_player():
+    from types import SimpleNamespace
+
+    draws = []
+    moves = iter([(0, 1), (0, -1), None])
+    ui = SimpleNamespace(
+        draw_stage=lambda **view: draws.append(view),
+        input_direction=moves.__next__,
+        shift_direction=True,
+        map_mode=False,
+    )
+    game_engine.run_game(ui, "stage7-floor-preview", stage_num=7)
+
+    assert [view["floor_label"] for view in draws] == [f"1/{d.STAGE7_FLOORS}", f"2/{d.STAGE7_FLOORS}",
+                                                        f"1/{d.STAGE7_FLOORS}"]
+    assert [view["floor_view"] for view in draws] == [False, True, False]
+    assert all(view["player"].current_floor == 0 for view in draws)
+    assert not any(map(any, draws[1]["cur_torched"]))
