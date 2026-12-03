@@ -1113,9 +1113,9 @@ class PygletUI(PygletSettingsMixin):
         center_x = self._field_col_x(x) + self._field_col_width(x) / 2
         center_y = self.window_height - (y + 0.5) * self.cell_size_y
         radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
-        color = self._display_color(COLOR_MAP[CI_CYAN])
-        if dim:
-            color = self._dim_color(color)
+        color = self._display_color(
+            self._dim_color(COLOR_MAP[CI_CYAN]) if dim else COLOR_MAP[CI_CYAN]
+        )
         group = self._loop_trail_group(y)
         self._draw_object(
             ('loop_trail', center_x, center_y, radius, color, id(group)),
@@ -1681,7 +1681,7 @@ class PygletUI(PygletSettingsMixin):
                 0 <= y < len(field)
                 and 0 <= x < len(field[y])
                 and torched[y][x]
-                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
+                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING, *d.STAIR_CHARS)
                 and (floor_view or (x, y) != (px, py))
             ):
                 if (x, y) in (dim_trail_markers or set()):
@@ -2218,7 +2218,7 @@ class PygletUI(PygletSettingsMixin):
             if (event[0] if isinstance(event, tuple) else event) != symbol
         ]
 
-    def input_direction(self) -> Optional[tuple[int, int]]:
+    def input_direction(self) -> tuple[int, int] | str | None:
         self._stage_input_active = True
         try:
             return self._input_direction()
@@ -2233,7 +2233,7 @@ class PygletUI(PygletSettingsMixin):
         if self.gamepad_previous_direction not in (None, (0, 0)):
             self._next_gamepad_repeat_at = float("inf")
 
-    def _input_direction(self) -> Optional[tuple[int, int]]:
+    def _input_direction(self) -> tuple[int, int] | str | None:
         """
         Waits for a directional input.
         Returns a tuple (dx, dy) if an arrow key, WASD key, controller D-pad,
@@ -2275,6 +2275,8 @@ class PygletUI(PygletSettingsMixin):
                     self._keyboard_farthest_preview = not self._keyboard_farthest_preview
                     self.escape_check_requested = True
                     return (0, 0)
+                if symbol == pgkey.B:
+                    return "b"
                 if symbol == pgkey.M:
                     self.map_mode = True
                     return (0, 0)
@@ -2562,6 +2564,7 @@ class PygletUI(PygletSettingsMixin):
             ("Arrow keys / WASD / Gamepad D-pad / left stick: move; button 0 confirm", False),
             (help_line, help_changed),
             ("F: toggle reachable-area preview", False),
+            ("B: step toward the bridgehead along your trail (Stage 7)", False),
             (preview_line, preview_changed),
             ("M: enter map and entity display mode (cannot be undone)", False),
             ("Shift + Up/Down: view another floor (Stages 3–7)", False),

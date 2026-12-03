@@ -445,8 +445,8 @@ line means two have been collected since the last emergency return.
 From floor 4 onward, short walls extend into some rooms.
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
-The outward route is dimmed up to the last visit to a point farthest from the bridgehead;
-the return route is bright and takes precedence where the routes overlap.
+The trail is dim cyan up to and including the last visit to the point farthest from the bridgehead. The rest is bright cyan and takes precedence where the trail overlaps.
+On a trail cell, press **B** to take one step along a shortest route to the bridgehead, using the trail cells. If no connected route reaches the bridgehead, **B** does not move you.
 
 Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
 

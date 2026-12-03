@@ -48,6 +48,12 @@ class FloorChanged(GameEvent):
 
 
 @dataclass
+class PlayerRespawned(GameEvent):
+    origin: Point
+    destination: Point
+
+
+@dataclass
 class IrisRation(GameEvent):
     # Where Iris stands as she hands over her ration.
     at: Point

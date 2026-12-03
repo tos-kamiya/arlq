@@ -3,7 +3,7 @@ from collections import Counter, deque
 from arlq import defs as d
 from arlq import game_engine
 from arlq.display import iris_rations_left
-from arlq.game_events import IrisRation
+from arlq.game_events import IrisRation, PlayerRespawned
 from arlq.game_session import GameSession
 
 _PASSABLE = (d.CHAR_FLOOR, d.CHAR_BARRIER, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
@@ -611,35 +611,105 @@ def test_stage7_loop_trail_does_not_replace_last_expedition():
     assert session.view()["loop_trail_markers"] == {(3, 3)}
 
 
-def test_stage7_outbound_and_return_trails_use_farthest_point_and_return_priority():
+def test_stage7_colour_switches_after_last_visit_to_farthest_point():
     session = GameSession(7)
-    _recruit_iris(session)
-    move = _open_move(session)
-    session.step(move)
-    near = (session.player.x, session.player.y)
-    second_move = _open_move(session)
-    session.step(second_move)
-    far = (session.player.x, session.player.y)
-    session.step((-second_move[0], -second_move[1]))
-    session.step((-move[0], -move[1]))
+    x, y = session.floors[0].bridgehead
+    near, far = (x, y + 1), (x, y + 2)
+    session.bridgehead_path = [(0, point) for point in (near, far, near, far, near)]
+    session._finish_expedition()
     assert session.last_expedition_path == {0: {near, far}}
     assert session.view()["dim_trail_markers"] == {far}
 
 
-def test_stage7_last_visit_to_farthest_point_is_the_midpoint():
+def test_stage7_return_uses_adjacent_history_cells_and_requires_a_complete_route():
     session = GameSession(7)
-    _recruit_iris(session)
+    floor = session.floors[0]
+    x, y = floor.bridgehead
+    near, start, detour = (x, y + 1), (x, y + 2), (x + 1, y + 2)
+    for px, py in (near, start, detour):
+        floor.field[py][px] = d.CHAR_FLOOR
+    # Consecutive entries jump over a square, but both squares of the
+    # shorter connected walk occur in the expedition's history.
+    session.bridgehead_path = [(0, point) for point in (near, detour, start, detour)]
+    session._finish_expedition()
+    session.player.x, session.player.y = start
+    assert session.return_direction() == (0, -1)
+    session.last_expedition_path[0].remove(near)
+    assert session.return_direction() is None
+
+
+def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatch):
+    session = GameSession(7)
+    iris = _recruit_iris(session)
+    home = session.floors[0].bridgehead
     move = _open_move(session)
     session.step(move)
     near = (session.player.x, session.player.y)
-    second_move = _open_move(session)
-    session.step(second_move)
-    far = (session.player.x, session.player.y)
-    session.step((-second_move[0], -second_move[1]))
-    session.step(second_move)
-    session.step((-second_move[0], -second_move[1]))
-    session.step((-move[0], -move[1]))
-    assert session.view()["dim_trail_markers"] == {far}
+    target_move = _open_move(session)
+    target = (near[0] + target_move[0], near[1] + target_move[1])
+    landing = (near[0], near[1] + 2)
+
+    def respawn(move, floors, player, floor, *args, events, **kwargs):
+        player.x, player.y = landing
+        events.append(PlayerRespawned(floor[0], target, landing))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(game_engine, "_process_multi_floor_turn", respawn)
+        session.step(target_move, collect_events=False)
+        iris.rations = 0
+        session.player.core_shards_since_escape = 1
+        session.player.lp = 1
+        patch.setattr(game_engine, "_process_multi_floor_turn", lambda *a, **kw: None)
+        session.step((1, 0))
+
+    assert session.last_expedition_path == {0: {near, target, landing}}
+    session.player.x, session.player.y = target
+    assert session.return_direction() == (-target_move[0], -target_move[1])
+
+
+def test_stage7_return_walk_crosses_seam_stairs():
+    session = GameSession(7)
+    x, wall_y = _stand_above_south_wall(session)
+    home = (x, wall_y - 1)
+    session.floors[0].bridgehead = home
+    session.step((0, 1))
+    assert session.floor[0] == 1
+    session.step((0, -1))
+    session.step((0, -1))
+    assert session.floor[0] == 0
+    assert session.last_expedition_path
+    session.step((0, 1))
+    for destination in ((0, (x, wall_y)), (0, home)):
+        move = session.return_direction()
+        assert move == (0, -1)
+        assert session.step(move).consumed
+        assert (session.floor[0], (session.player.x, session.player.y)) == destination
+
+
+def test_stage7_return_key_runs_through_the_normal_game_loop(monkeypatch):
+    from types import SimpleNamespace
+
+    session = GameSession(7)
+    _recruit_iris(session)
+    floor = session.floors[0]
+    x, y = floor.bridgehead
+    expected, start = (x, y + 1), (x, y + 2)
+    for px, py in (expected, start):
+        floor.field[py][px] = d.CHAR_FLOOR
+    session.last_expedition_path = {0: {expected, start}}
+    session.player.x, session.player.y = start
+    before = session.turn
+
+    import arlq.game_session
+    monkeypatch.setattr(arlq.game_session, "GameSession", lambda *args, **kwargs: session)
+    keys = iter(["b", None])
+    ui = SimpleNamespace(
+        draw_stage=lambda **view: None,
+        input_direction=keys.__next__,
+    )
+    game_engine.run_game(ui, "stage7-return", stage_num=7)
+    assert (session.player.x, session.player.y) == expected
+    assert session.turn == before + 1
 
 
 def test_stage7_iris_v2_speaks_only_at_key_moments(monkeypatch):

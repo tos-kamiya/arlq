@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import copy
+from collections import deque
 from dataclasses import dataclass, field
 
 from . import defs as d
 from . import game_engine as engine
 from .arlq import GameConfig
-from .game_events import GameEvent, IrisRation, Rewound, _emit
+from .game_events import FloorChanged, GameEvent, IrisRation, PlayerRespawned, Rewound, _emit
 from .iris_dialogue import IrisChatter
 from .display import stage_target_floors
 from .pathfinding import is_route_floor
 from .utils import rand, zip_strict
+
+
+Location = tuple[int, d.Point]
 
 
 @dataclass
@@ -97,9 +101,9 @@ class GameSession:
         ]
         self.loop_trail_by_floor: dict[int, set[d.Point]] = {}
         self.loop_trail_expires_at = 0
-        self.bridgehead_path: list[tuple[int, d.Point]] = []
+        self.bridgehead_path: list[Location] = []
         self.last_expedition_path: dict[int, set[d.Point]] = {}
-        self.last_expedition_outbound: dict[int, set[d.Point]] = {}
+        self.last_expedition_dark: dict[int, set[d.Point]] = {}
         if self.trace is not None:
             self.trace.set_start_state(self.player, self.floor[0])
         self.trace_seen_recorded = (
@@ -205,12 +209,9 @@ class GameSession:
             ),
             **stage_draw_options,
         )
-        outbound = self.last_expedition_outbound.get(view_floor, set())
-        if outbound:
-            options["dim_trail_markers"] = outbound - (
-                self.loop_trail_by_floor.get(view_floor, set())
-                if self.turn < self.loop_trail_expires_at else set()
-            )
+        dark = self.last_expedition_dark.get(view_floor)
+        if dark:
+            options["dim_trail_markers"] = dark
         if self.phase == "game_over":
             options["extra_keys"] = True
             options["floor_view"] = floor_view
@@ -237,6 +238,91 @@ class GameSession:
             if core is not None:
                 self.core_ran_wild = True
                 return (core.x, core.y), self.view(index)
+        return None
+
+    def _at_bridgehead(self, location: Location) -> bool:
+        floor, point = location
+        return engine.bridgehead.in_bridgehead(self.floors[floor], point)
+
+    def _record_expedition_point(self, location: Location) -> None:
+        if not self.bridgehead_path or self.bridgehead_path[-1] != location:
+            self.bridgehead_path.append(location)
+
+    def _finish_expedition(self) -> None:
+        points = [
+            location for location in self.bridgehead_path if not self._at_bridgehead(location)
+        ]
+        self.bridgehead_path = []
+        if not points:
+            return
+        bx, by = self.floors[0].bridgehead
+        height = len(self.floors[0].field) - 1
+        midpoint = max(range(len(points)), key=lambda i: (
+            abs(points[i][1][0] - bx) + abs(points[i][1][1] + points[i][0] * height - by),
+            i,
+        ))
+        outbound: dict[int, set[d.Point]] = {}
+        returning: dict[int, set[d.Point]] = {}
+        for index, (floor, point) in enumerate(points):
+            target = outbound if index <= midpoint else returning
+            target.setdefault(floor, set()).add(point)
+        self.last_expedition_path = {
+            floor: outbound.get(floor, set()) | returning.get(floor, set())
+            for floor in outbound.keys() | returning.keys()
+        }
+        self.last_expedition_dark = {
+            floor: points - returning.get(floor, set())
+            for floor, points in outbound.items()
+        }
+
+    def return_direction(self) -> d.Point | None:
+        """Find the first step of a shortest walk over the last expedition's cells."""
+        start = (self.floor[0], (self.player.x, self.player.y))
+        if self.stage_num != 7 or start[1] not in self.last_expedition_path.get(start[0], ()):
+            return None
+        pending = deque([(start, None)])
+        visited = {start}
+        while pending:
+            location, first_move = pending.popleft()
+            for move in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+                destination = self._expedition_neighbor(location, move)
+                if destination is None or destination in visited:
+                    continue
+                if self._at_bridgehead(destination):
+                    return first_move or move
+                visited.add(destination)
+                pending.append((destination, first_move or move))
+        return None
+
+    def _expedition_neighbor(self, location: Location, move: d.Point) -> Location | None:
+        floor, (x, y) = location
+        dx, dy = move
+        current = self.floors[floor]
+        if engine.stage7.pushes_across_seam(current, (x, y), move):
+            nx, ny = x, y
+        else:
+            nx, ny = x + dx, y + dy
+            if not (0 <= ny < len(current.field) and 0 <= nx < len(current.field[ny])):
+                return None
+            cell = current.field[ny][nx]
+            if cell not in engine.PLAYER_PASSABLE_CELLS or (
+                cell == d.CHAR_D_GATE and not d.has_member(self.player, d.MEMBER_DUNGEON_EXPLORER)
+            ):
+                return None
+            point = (nx, ny)
+            if (
+                point not in self.last_expedition_path.get(floor, ())
+                and not self._at_bridgehead((floor, point))
+            ):
+                return None
+        if engine.stage7.pushes_across_seam(current, (nx, ny), move):
+            floor += dy
+            if not 0 <= floor < len(self.floors):
+                return None
+            ny = 0 if dy > 0 else engine.stage7.south_edge_y(self.floors[floor])
+        point = (nx, ny)
+        if self._at_bridgehead((floor, point)) or point in self.last_expedition_path.get(floor, ()):
+            return floor, point
         return None
 
     def step(
@@ -370,10 +456,17 @@ class GameSession:
             stop_repeat = True
         if self.replay_context is not None:
             self.operation_path.append((self.floor[0], (self.player.x, self.player.y)))
-        if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
-            self.floors[self.floor[0]], (self.player.x, self.player.y)
-        ):
-            self.bridgehead_path.append((self.floor[0], (self.player.x, self.player.y)))
+        if self.stage_num == 7:
+            landed = (self.floor[0], (self.player.x, self.player.y))
+            respawned = any(isinstance(event, PlayerRespawned) for event in iris_events)
+            if self.bridgehead_path or respawned or not self._at_bridgehead(landed):
+                for event in iris_events:
+                    if isinstance(event, FloorChanged) and event.exit_point is not None:
+                        self._record_expedition_point((event.floor, event.exit_point))
+                    elif isinstance(event, PlayerRespawned):
+                        self._record_expedition_point((event.floor, event.origin))
+                        self._record_expedition_point((event.floor, event.destination))
+                self._record_expedition_point(landed)
         if repeat_stop_reasons and (
             repeat_stop_enabled or "member_dialogue" in repeat_stop_reasons
         ):
@@ -409,10 +502,10 @@ class GameSession:
                 self.floor[0],
                 (self.player.x, self.player.y),
             )
-            if self.stage_num == 7 and not engine.bridgehead.in_bridgehead(
-                self.floors[self.floor[0]], (self.player.x, self.player.y)
-            ):
-                self.bridgehead_path.append((self.floor[0], (self.player.x, self.player.y)))
+            if self.stage_num == 7 and self.bridgehead_path:
+                self._record_expedition_point(
+                    (self.floor[0], (self.player.x, self.player.y))
+                )
             # Rewind contacts still reach the normal turn-end LP decrement.
             self.player.lp += d.movement_lp_cost(self.player)
             self.replay_context.anchor_loop_rewind(rewind_turn)
@@ -500,30 +593,10 @@ class GameSession:
                 self.mission_dismissed = True
             else:
                 self.message = (engine.MESSAGE_TICKS, engine.iris_v2.line("escape"))
-        if (self.stage_num == 7 and self.bridgehead_path
-                and engine.bridgehead.in_bridgehead(
-                    self.floors[self.floor[0]], (self.player.x, self.player.y))):
-            bx, by = self.floors[0].bridgehead
-            height = len(self.floors[0].field) - 1
-            midpoint = max(range(len(self.bridgehead_path)), key=lambda i: (
-                abs(self.bridgehead_path[i][1][0] - bx)
-                + abs(self.bridgehead_path[i][1][1] + self.bridgehead_path[i][0] * height - by),
-                i,
-            ))
-            outbound: dict[int, set[d.Point]] = {}
-            returning: dict[int, set[d.Point]] = {}
-            for i, (path_floor, point) in enumerate(self.bridgehead_path):
-                target = outbound if i <= midpoint else returning
-                target.setdefault(path_floor, set()).add(point)
-            self.last_expedition_path = {
-                floor: outbound.get(floor, set()) | returning.get(floor, set())
-                for floor in outbound.keys() | returning.keys()
-            }
-            self.last_expedition_outbound = {
-                floor: points - returning.get(floor, set())
-                for floor, points in outbound.items()
-            }
-            self.bridgehead_path = []
+        if self.stage_num == 7 and self.bridgehead_path and self._at_bridgehead(
+            (self.floor[0], (self.player.x, self.player.y))
+        ):
+            self._finish_expedition()
         if self.trace is not None:
             self.trace.set_turn_end_lp(self.player.lp)
             self.trace.commit_turn()

@@ -34,6 +34,7 @@ from .game_events import (
     EntityRef,
     FloorChanged,
     GameEvent,
+    PlayerRespawned,
     WallEvent,
     _emit,
 )
@@ -1875,6 +1876,7 @@ def _process_multi_floor_turn(
                 [previous, *((member.x, member.y) for member in player.members)],
             )
             _emit(events, combat_event)
+        contact_origin = (player.x, player.y)
         contact = _resolve_contact(
             hit,
             current,
@@ -1886,6 +1888,8 @@ def _process_multi_floor_turn(
             trace=trace,
             stage_num=stage_num,
         )
+        if stage_num == 7 and current.player_respawn_glow is not None:
+            _emit(events, PlayerRespawned(floor[0], contact_origin, (player.x, player.y)))
         if mouse_move and player.lp < contact_lp and repeat_stop_reasons is not None:
             repeat_stop_reasons.add("damage")
         if combat_event is not None:
@@ -2143,6 +2147,11 @@ def run_game(
             )
         )
         move = ui.input_direction()
+        using_return_key = move == "b"
+        if using_return_key:
+            move = session.return_direction()
+            if move is None:
+                continue
         if move is None:
             session.quit(unfinished=getattr(ui, "ran_dry", False))
             return
@@ -2164,7 +2173,7 @@ def run_game(
             continue
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False
-        if getattr(ui, "shift_direction", False):
+        if not using_return_key and getattr(ui, "shift_direction", False):
             view_floor = max(0, min(len(session.floors) - 1, view_floor + move[1]))
             continue
         result = session.step(

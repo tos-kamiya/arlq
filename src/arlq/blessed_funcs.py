@@ -363,15 +363,16 @@ class BlessedUI(BlessedSettingsMixin):
                 0 <= y < len(field)
                 and 0 <= x < len(field[y])
                 and torched[y][x]
-                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)
+                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING, *d.STAIR_CHARS)
                 and (floor_view or (x, y) != (px, py))
             ):
+                dark = (x, y) in (dim_trail_markers or set())
                 put(
                     x,
                     y,
                     "・" if getattr(self, "wide", False) else ".",
                     "cyan",
-                    dim=(x, y) in (dim_trail_markers or set()),
+                    dim=dark,
                     bg=cell_background(x, y),
                 )
 
@@ -791,10 +792,12 @@ class BlessedUI(BlessedSettingsMixin):
         print(self._map.rewind_transition(message, d.FIELD_WIDTH, d.FIELD_HEIGHT),
               end="", flush=True)
 
-    def input_direction(self) -> Optional[d.Point]:
+    def input_direction(self) -> d.Point | str | None:
         self.shift_direction = False
         while True:
             key = self._read_key()
+            if str(key).lower() == "b":
+                return "b"
             if key.code == self.term.KEY_ESCAPE or str(key).lower() == "q":
                 return None
             key_name = key.name or str(key)
