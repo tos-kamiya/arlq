@@ -439,6 +439,7 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 ### Stage 7: Trial Dungeon
 
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
+Each floor also contains one Golem (`g`).
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
 

@@ -285,8 +285,8 @@ def _shuffled(items):
 
 def _maybe_pair(roster):
     """Turn a lone monster into a pair of itself at STAGE7_PAIR_PERCENT.
-    Buffalo and special-effect monsters (including V') stay alone."""
-    if len(roster) != 1 or roster[0][0] == "B":
+    Buffalo, Golem and special-effect monsters (including V') stay alone."""
+    if len(roster) != 1 or roster[0][0] in ("B", "g"):
         return roster
     char, rank = roster[0]
     if stage56.special_monster(d.Monster(0, 0, d.CHAR_TO_MONSTER_TRIBE[char], rank)):
