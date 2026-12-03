@@ -157,7 +157,7 @@
     "Gamepad help button: unassigned": "ゲームパッド: 操作方法ボタンは割り当てなし",
     "Gamepad range/floor button: unassigned": "ゲームパッド: 範囲・別フロア表示ボタンは割り当てなし",
     "Gamepad floor inspection: unavailable (button unassigned)": "ゲームパッド: 別フロア表示ボタンは割り当てなし",
-    "B: step toward the bridgehead along your trail (Stage 7)": "B: 足跡に沿って拠点へ一歩進む（ステージ7）",
+    "B / Left shoulder: follow your trail one step toward base (Stage 7)": "B / 左ショルダー: 足跡に沿って拠点へ一歩進む（ステージ7）",
     "F: toggle reachable-area preview": "F: LPで到達できる範囲の表示切替",
     "M: enter map and entity display mode (cannot be undone)": "M: マップとエンティティを表示するモードに移行（元に戻せません）",
     "Shift + Up/Down: view another floor (Stages 3–7)": "Shift + 上/下: 別フロアを表示（ステージ3～7）",

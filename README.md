@@ -446,7 +446,7 @@ From floor 4 onward, short walls extend into some rooms.
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
 The trail is dim cyan up to and including the last visit to the point farthest from the bridgehead. The rest is bright cyan and takes precedence where the trail overlaps.
-On a trail cell, press **B** to take one step along a shortest route to the bridgehead, using the trail cells. If no connected route reaches the bridgehead, **B** does not move you.
+On a trail cell, press **B** or the gamepad **left shoulder button** (button 4) to take one step along a shortest route to the bridgehead. If no connected route reaches the bridgehead, you stay in place. A custom help or preview binding takes precedence if it uses the left shoulder button.
 
 Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
 

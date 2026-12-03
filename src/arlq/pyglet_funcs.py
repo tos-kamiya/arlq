@@ -207,6 +207,7 @@ GAMEPAD_CONTROLLER_ATTRIBUTES = (
     "lefttrigger",
     "righttrigger",
 )
+GAMEPAD_TRAIL_RETURN_BUTTON = 4  # Left shoulder
 GAMEPAD_TRIGGER_BUTTONS = (11, 12)
 GAMEPAD_TRIGGER_PRESS_THRESHOLD = 0.5
 
@@ -2259,6 +2260,14 @@ class PygletUI(PygletSettingsMixin):
                 self._gamepad_preview_changed = False
                 return (0, 0)
 
+            if (
+                GAMEPAD_TRAIL_RETURN_BUTTON in self._gamepad_pressed_buttons
+                and self._path_stage_draw
+                and self._path_stage_draw["stage_num"] == 7
+            ):
+                self._cancel_mouse_move()
+                return "b"
+
             while self._key_queue:
                 event = self._next_key_event()
                 if event is None:
@@ -2564,7 +2573,7 @@ class PygletUI(PygletSettingsMixin):
             ("Arrow keys / WASD / Gamepad D-pad / left stick: move; button 0 confirm", False),
             (help_line, help_changed),
             ("F: toggle reachable-area preview", False),
-            ("B: step toward the bridgehead along your trail (Stage 7)", False),
+            ("B / Left shoulder: follow your trail one step toward base (Stage 7)", False),
             (preview_line, preview_changed),
             ("M: enter map and entity display mode (cannot be undone)", False),
             ("Shift + Up/Down: view another floor (Stages 3–7)", False),
