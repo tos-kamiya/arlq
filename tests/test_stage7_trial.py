@@ -371,7 +371,7 @@ def _special(char, rank):
 
 
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
-    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 3, ("c", 1): 2,
+    lineup = Counter({("a", 1): 6, ("A", 1): 1, ("b", 1): 3, ("B", 1): 1, ("c", 1): 2,
                       ("k", 1): 2, ("E", 1): 1, ("d", 1): 3})
     for _ in range(5):
         session = GameSession(7)
@@ -389,7 +389,7 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
                 assert count == 1 if _special(*key) else count in (1, 2)
                 scattered.append(key)
             for key, count in base.items():
-                if index == 0 or key in (("a", 1),) or _special(*key):
+                if index == 0 or key in (("a", 1), ("B", 1)) or _special(*key):
                     assert monsters[key] == count
                 else:
                     assert count <= monsters[key] <= 2 * count

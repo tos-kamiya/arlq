@@ -438,6 +438,8 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 
 ### Stage 7: Trial Dungeon
 
+Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
+
 Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
 
 Stairs between floors sit side by side in the wall row the two floors share. Step onto one from above or below to change floors; stepping sideways from one stair to the next keeps you on the same floor. While standing on a stair, pushing out past the edge (north on an up stair, south on a down stair) takes you to the matching stair on the other floor.

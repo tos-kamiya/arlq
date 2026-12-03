@@ -294,6 +294,7 @@ STAGE7_IRIS_ESCAPES = 1
 _STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     *((("a", 1), ("a", 1)),) * 3,
     (("A", 1),),
+    (("B", 1),),
     *((("b", 1),),) * 3,
     *((("k", 1),),) * 2,
     (("E", 1),),
@@ -312,7 +313,7 @@ STAGE7_SCATTERED_MONSTERS: tuple[tuple[str, int], ...] = (
     ("e", 1), ("f", 1), ("X", 1), ("i", 1), ("m", 1), ("V", 2),
 )
 # From floor 2 on, each lone monster becomes a pair of itself at this
-# chance. Special-effect monsters (E, m, V' and the like) never pair.
+# chance. Buffalo and special-effect monsters (E, m, V' and the like) never pair.
 STAGE7_PAIR_PERCENT = 50
 # These pair up diagonally instead: the second one stands on a free cell
 # diagonal to the first, so the two are not a party.
