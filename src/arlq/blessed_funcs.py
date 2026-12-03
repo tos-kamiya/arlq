@@ -377,7 +377,7 @@ class BlessedUI(BlessedSettingsMixin):
             not floor_view
             and checkpoint is not None
             and checkpoint != (px, py)
-            and field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS
+            and (stage_num == 7 or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
         ):
             put(
                 checkpoint[0],

@@ -175,6 +175,26 @@ def test_wide_ui_draws_map_sidebar_dialogue_and_status(monkeypatch):
     assert not ui._terminal_is_large_enough()
 
 
+@pytest.mark.parametrize("stage_num, show_checkpoint", [(6, False), (7, True)])
+@pytest.mark.parametrize("wide", [False, True])
+def test_checkpoint_on_stairs_priority_in_terminal(stage_num, show_checkpoint, wide):
+    from arlq import defs as d
+    from arlq.blessed_funcs import BlessedUI
+
+    term = TerminalStub()
+    term.home = term.clear = term.normal = ""
+    ui = BlessedUI.__new__(BlessedUI)
+    ui.term, ui.wide, ui.dots = term, wide, False
+    ui._style = lambda text, *args, **kwargs: text
+    field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
+    field[2][3] = d.CHAR_STAIRS_UP
+    seen = [[1] * d.FIELD_WIDTH for _ in field]
+    output = ui._draw_stage([d.Player(2, 2, 1, 100)], field, seen, seen, set(),
+                            stage_num=stage_num, stage_roster=[], checkpoint=(3, 2))
+    marker = f"<{3 * (2 if wide else 1)},2>" + ("＋" if wide else "+")
+    assert (marker in output) == show_checkpoint
+
+
 @pytest.mark.parametrize("wide", [False, True])
 @pytest.mark.parametrize("dots", [False, True])
 def test_terminal_stair_glyphs(wide, dots):

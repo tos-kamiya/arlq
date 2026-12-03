@@ -666,6 +666,37 @@ def test_gui_draws_trail_at_player_coordinates_on_another_floor():
                       loop_trail_markers={(0, 0)})
 
 
+@pytest.mark.parametrize("stage_num, expected", [
+    (6, [("stairs", (1, 0))]), (7, [("checkpoint", (1, 0))]),
+])
+def test_gui_checkpoint_on_stairs_priority(stage_num, expected):
+    from arlq import defs as d
+    ui = PygletUI.__new__(PygletUI)
+    ui._initialize_state()
+    ui.map_mode = False
+    ui._clear_drawables = lambda: None
+    ui._field_draw_columns = lambda width: range(width)
+    ui._draw_tile = lambda *args: None
+    ui._draw_visibility_boundary = lambda *args: None
+    drawn = []
+    ui._draw_stairs = lambda pos, char: drawn.append(("stairs", pos))
+    ui._draw_field_text = lambda pos, char, color, bold=False: drawn.append(("checkpoint", pos))
+
+    class PlayerDrawn(Exception):
+        pass
+
+    def draw_player(*args):
+        raise PlayerDrawn
+
+    ui._draw_player = draw_player
+    with pytest.raises(PlayerDrawn):
+        ui.draw_stage(turn=0, player=d.Player(0, 0, 1, 100), entities=[],
+                      field=[[d.CHAR_FLOOR, d.CHAR_STAIRS_UP]],
+                      cur_torched=[[1, 1]], torched=[[1, 1]], known_types=set(),
+                      show_entities=False, stage_num=stage_num, checkpoint=(1, 0))
+    assert drawn == expected
+
+
 @pytest.mark.parametrize('dots', [False, True])
 @pytest.mark.parametrize('protection,expected', [
     ('none', ('black', False, 'red')),

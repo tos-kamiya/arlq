@@ -1644,7 +1644,9 @@ class PygletUI(PygletSettingsMixin):
                 self._draw_tile(x, y, tile_color, field, discovered_at)
 
                 if discovered and cell in d.STAIR_CHARS:
-                    self._draw_stairs((x, y), cell)
+                    if not (stage_num == 7 and not floor_view
+                            and checkpoint == (x, y) and checkpoint != (px, py)):
+                        self._draw_stairs((x, y), cell)
                 elif discovered and cell == d.CHAR_GOLEM_WALL:
                     self._draw_golem_rubble((x, y), bool(cur_torched[y][x]))
                 elif discovered and cell == d.CHAR_BARRIER:
@@ -1697,7 +1699,9 @@ class PygletUI(PygletSettingsMixin):
         if not floor_view:
             self._draw_visibility_boundary(cur_torched)
 
-        if not floor_view and checkpoint is not None and checkpoint != (px, py):
+        if (not floor_view and checkpoint is not None and checkpoint != (px, py)
+                and (stage_num == 7
+                     or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)):
             self._draw_field_text(checkpoint, "+", COLOR_MAP[CI_YELLOW], bold=True)
 
         if not floor_view:
