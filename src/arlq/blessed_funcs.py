@@ -801,6 +801,9 @@ class BlessedUI(BlessedSettingsMixin):
                 return (0, 0)
             shift_names = {
                 "KEY_SLEFT": (-1, 0), "KEY_SRIGHT": (1, 0),
+                "KEY_SUP": (0, -1), "KEY_SDOWN": (0, 1),
+                "KEY_SHIFT_UP": (0, -1), "KEY_SHIFT_DOWN": (0, 1),
+                "KEY_SHIFT_LEFT": (-1, 0), "KEY_SHIFT_RIGHT": (1, 0),
             }
             direction = shift_names.get(key_name)
             if direction is not None:

@@ -249,7 +249,7 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
   | Feature | Description |
   | --- | --- |
   | Movement repeat | Holding a direction repeats movement when enabled. Automatic stopping is on by default before known hazards and visible entities, and after some special movement; release and press the direction again to resume. Change it in `Settings`, or with `--auto-repeat-stop off` for one run. |
-  | Reachable area preview | Press `F` to highlight explored cells reachable with your remaining LP. A gamepad button can show the preview while held or toggle it. While viewing the preview, Up or Down inspects another floor in Stages 3 and 4; moving closes the keyboard preview. Unexplored cells and routes remain hidden. The estimate avoids displayed entities and stairs, does not break walls or count LP recovery, and excludes Marksman and Ivy damage, so actual reach may differ. |
+  | Reachable area preview | Press `F` to highlight explored cells reachable with your remaining LP. A gamepad button can show the preview while held or toggle it. While viewing the preview, Up or Down inspects another floor in Stages 3–6; moving closes the keyboard preview. Unexplored cells and routes remain hidden. The estimate avoids displayed entities and stairs, does not break walls or count LP recovery, and excludes Marksman and Ivy damage, so actual reach may differ. |
 
 * **Monsters**
 
@@ -334,7 +334,7 @@ appear.
 The HUD shows the current floor and the stage's progress marks (see
 "Reading the stage progress marks" under "Screen and controls").
 Use Shift+Up/Down in the GUI
-or Shift+W/S in `arlq-cli` to inspect another floor. Unexplored areas remain
+or Shift+W/S in `arlq-cli` to inspect another floor (also available in Stages 4–6). Unexplored areas remain
 hidden; moving returns the display to the player's floor.
 
 #### Monsters

@@ -176,3 +176,14 @@ def test_terminal_settings_show_overrides_but_save_only_changes(monkeypatch, tmp
 
     assert json.loads(path.read_text()) == {"scale": 1.25}
     assert ui.combat_effect_seconds == 0.0
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("KEY_SUP", (0, -1)), ("KEY_SDOWN", (0, 1)),
+    ("KEY_SHIFT_UP", (0, -1)), ("KEY_SHIFT_DOWN", (0, 1)),
+    ("W", (0, -1)), ("S", (0, 1)),
+])
+def test_shifted_floor_preview_input(monkeypatch, tmp_path, name, expected):
+    ui, _ = _terminal_ui(monkeypatch, tmp_path, [Keystroke(name, name=name)])
+    assert ui.input_direction() == expected
+    assert ui.shift_direction
