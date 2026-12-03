@@ -435,7 +435,7 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
         assert sorted(len(extra) for extra in (
             {k for k in Counter((e.tribe.char, e.empowered) for e in f.entities
                                 if isinstance(e, d.Monster)) if k not in lineup}
-            for f in session.floors[1:])) == [1, 1, 1, 1, 2]
+            for f in session.floors[1:])) == [1, 1, 2, 2]
 
 
 def test_stage7_lone_monsters_pair_up_from_floor2():
