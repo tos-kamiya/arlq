@@ -608,6 +608,15 @@ def buffalo(x, y):
          [0.04, 0.03, 0.06], hide, sides=6)
 
 
+# How far the Hurlhorn's head tilts down, snout first, against its body;
+# negative raises it, so the face looks up from the lowered body.
+HURLHORN_HEAD_TILT = math.radians(-8)
+# How far its body tilts forward about the haunches, lowering its front.
+HURLHORN_BODY_TILT = math.radians(14)
+# How far each hind foot steps back (screen left) or forward (screen right).
+HURLHORN_HIND_STRIDE = 0.12
+
+
 def hurlhorn(x, y):
     """Stage 7 Hurlhorn (h): a wild boar with one great horn that sweeps
     forward and up from its brow like a scoop, to toss the player over
@@ -624,6 +633,10 @@ def hurlhorn(x, y):
                      rim=(1.0, 0.7, 0.6), rim_strength=0.4)
     eye = material('Hurlhorn yellow-green eyes', (0.75, 1.0, 0.2), emission=(0.7, 1.0, 0.15),
                    strength=20.0)
+    start = set(bpy.data.objects)
+    # The whole body (all but the legs) tilts forward about the haunches.
+    hips = Matrix.Translation((x, y + 0.42, 0.62))
+    body_tilt = hips @ Matrix.Rotation(HURLHORN_BODY_TILT, 4, 'X') @ hips.inverted()
     # Wedge body: high, broad shoulders sloping down to a narrow rump,
     # raised (`lift`) on thick legs that show below it, unlike the bison's
     # and buffalo's hooves tucked under their bellies.
@@ -700,27 +713,68 @@ def hurlhorn(x, y):
              (x + side * 0.30, y - 0.46, 0.86 + lift), 0.07, 0.0, hide, vertices=8)
         sphere('Hurlhorn eye', (x + side * 0.17, y - 0.84, 0.52 + lift), (0.05, 0.035, 0.035),
                eye, 16)
+        # Heavy brows slanting down toward the middle, for a scowl.
+        block('Hurlhorn brow', (x + side * 0.15, y - 0.85, 0.59 + lift), (0.15, 0.07, 0.045),
+              crest, 0.015, rotation=(0, -side * 0.45, 0))
         # Muscular legs: a heavy shoulder or haunch swelling out of the body,
-        # a bulging forearm or thigh, then a slim shank above the hoof.
-        # Forelegs stand straight; the hind legs bend back at the hock.
-        for dy, hind in ((-0.30, False), (0.40, True)):
+        # a bulging forearm or thigh, then a slimmer shank above the hoof,
+        # melted together as metaballs so the knee does not pinch in.
+        # The hind legs bend back at the hock; the forelegs reach forward
+        # from the lowered shoulders, braced for a charge.
+        for dy, hind in ((-0.32, False), (0.40, True)):
             # Set out past the narrow body's sides, so the muscles bulge from it.
             lx = side * 0.29
-            sphere('Hurlhorn haunch' if hind else 'Hurlhorn shoulder',
-                   (x + lx, y + dy + (0.02 if hind else -0.02), 0.62),
+            muscle = Vector((x + lx, y + dy + (0.02 if hind else -0.02), 0.62))
+            sphere('Hurlhorn haunch' if hind else 'Hurlhorn shoulder', muscle,
                    (0.15, 0.24 if hind else 0.21, 0.24), hide, 24)
-            path = ([(0.62, 0.00, 0.15), (0.46, 0.05, 0.14), (0.32, 0.08, 0.085),
-                     (0.24, 0.03, 0.06), (0.12, -0.01, 0.055)] if hind else
-                    [(0.62, 0.00, 0.14), (0.46, -0.02, 0.13), (0.32, -0.01, 0.075),
-                     (0.22, 0.00, 0.058), (0.12, 0.00, 0.055)])
-            tube('Hurlhorn leg', [(x + lx + side * 0.01, y + dy + py, pz) for pz, py, _ in path],
-                 [r for _, _, r in path], hide, sides=10, smooth=True)
-            block('Hurlhorn hoof', (x + lx + side * 0.01, y + dy - 0.02, 0.06),
+            if hind:
+                # Staggered, ready to spring: the hind leg at screen left
+                # steps back and the one at screen right forward, each angled
+                # more toward its foot.
+                top = Vector((x + lx, y + dy, 0.62))
+                stride = -side * HURLHORN_HIND_STRIDE
+                path = [(pz, py + stride * (0.62 - pz) / 0.5, r) for pz, py, r in
+                        [(0.62, 0.00, 0.15), (0.46, 0.05, 0.14), (0.32, 0.08, 0.085),
+                         (0.24, 0.03, 0.06), (0.12, -0.01, 0.055)]]
+                foot = -0.02 + stride
+            else:
+                # From where the shoulder ends up once the body tilts.
+                top = body_tilt @ muscle
+                path = [(top.z, 0.00, 0.15), (top.z - 0.12, -0.04, 0.13), (0.34, -0.09, 0.10),
+                        (0.24, -0.13, 0.075), (0.12, -0.15, 0.06)]
+                foot = -0.17
+            points = [Vector((x + lx + side * 0.01, top.y + py, pz)) for pz, py, _ in path]
+            radii = [r for _, _, r in path]
+            balls = []
+            for i in range(len(points) - 1):
+                steps = max(2, round((points[i + 1] - points[i]).length / 0.025))
+                for k in range(steps):
+                    t = k / steps
+                    # Ease the radius between points, so no step shows.
+                    ease = t * t * (3 - 2 * t)
+                    balls.append((points[i].lerp(points[i + 1], t),
+                                  (radii[i] + (radii[i + 1] - radii[i]) * ease) / 0.6))
+            balls.append((points[-1], radii[-1] / 0.6))
+            metaball_mesh('Hurlhorn leg', balls, hide)
+            block('Hurlhorn hoof', (x + lx + side * 0.01, top.y + foot, 0.06),
                   (0.13, 0.16, 0.12), obsidian, 0.035)
     # A thin tail ending in a tuft.
     tube('Hurlhorn tail', [(x, y + 0.64, 0.52 + lift), (x + 0.04, y + 0.76, 0.44 + lift),
                            (x + 0.06, y + 0.80, 0.30 + lift)],
          [0.03, 0.022, 0.05], crest, sides=6)
+    # Turn the head (with its horn, tusks, eyes, brows and ears) about the
+    # neck, so the boar glares up at the player from under its brows.
+    head_parts = ('Hurlhorn head', 'Hurlhorn nose', 'Hurlhorn nostril', 'Hurlhorn horn',
+                  'Hurlhorn tusk', 'Hurlhorn ear', 'Hurlhorn eye', 'Hurlhorn brow')
+    neck = Matrix.Translation((x, y - 0.50, 0.55 + lift))
+    tilt = neck @ Matrix.Rotation(HURLHORN_HEAD_TILT, 4, 'X') @ neck.inverted()
+    for obj in set(bpy.data.objects) - start:
+        if obj.name.startswith(head_parts):
+            obj.matrix_world = tilt @ obj.matrix_world
+    # Then lower the front of the body, head and all, for a fighting stance.
+    for obj in set(bpy.data.objects) - start:
+        if not obj.name.startswith(('Hurlhorn leg', 'Hurlhorn hoof')):
+            obj.matrix_world = body_tilt @ obj.matrix_world
 
 def amphibian_skin(name, color, spot, spots=6.0, transmission=0.15, rim=None,
                    rim_strength=0.0):
