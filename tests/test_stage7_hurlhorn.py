@@ -1,5 +1,6 @@
 from arlq import defs as d
 from arlq import stage7
+from arlq.game_events import Hurled
 from arlq.game_session import GameSession
 from arlq.trace import TraceRecorder
 
@@ -58,6 +59,21 @@ def test_losing_to_a_hurlhorn_throws_the_player_on_past_it():
     assert session.player.item == d.ITEM_SWORD_X1_5
     assert session.checkpoint[0] == checkpoint
     assert current.player_respawn_glow is None
+
+
+def test_a_throw_reports_its_flight_for_the_presentation():
+    session, current = _corridor_session()
+    _hurlhorn(current, 2)
+    result = session.step((1, 0))
+    assert [event for event in result.events if isinstance(event, Hurled)] == [
+        Hurled(1, (1, ROW), (20, ROW))]
+
+
+def test_a_blocked_throw_reports_no_flight():
+    session, current = _corridor_session(length=2)
+    _hurlhorn(current, 2)
+    result = session.step((1, 0))
+    assert not any(isinstance(event, Hurled) for event in result.events)
 
 
 def test_a_strong_enough_player_defeats_the_hurlhorn():

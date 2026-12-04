@@ -68,6 +68,27 @@ VORTEX_RADIUS_RATIO = 1 / 4
 VORTEX_SECONDS_FACTOR = 4 / 3
 
 
+# A Stage 7 Hurlhorn throws the player over itself. Like the stairs, one
+# still frame shows for the floor transition's time (0 skips it): the
+# flight's arc, from the player's cell over the Hurlhorn to the landing
+# cell, with the player at its top, turned 90 degrees clockwise on screen,
+# and a shadow (HURL_SHADOW_ALPHA) on the
+# floor below; then the player stands on the landing cell. The arc runs
+# HURL_ARC_BODY of the player sprite's height above the feet,
+# peaks HURL_ARC_HEIGHT cell heights higher still, plus HURL_ARC_PER_CELL
+# per cell flown, at most HURL_ARC_MAX, and is drawn HURL_ARC_WIDTH sprite
+# units wide at HURL_ARC_ALPHA, a little see-through.
+HURL_ARC_HEIGHT = 0.3
+HURL_ARC_PER_CELL = 0.05
+HURL_ARC_MAX = 0.8
+HURL_ARC_BODY = 0.35
+HURL_ARC_COLOR = (255, 240, 200)
+HURL_ARC_ALPHA = 150
+HURL_ARC_WIDTH = 0.12
+HURL_ARC_SEGMENTS = 32
+HURL_SHADOW_ALPHA = 90
+
+
 # Iris's ration rises glowing above her as she hands it over. The image is
 # picked with Python's random, never the game's.
 IRIS_RATION_SECONDS = 0.7
@@ -810,6 +831,71 @@ class SpriteEffectsMixin:
             return
         self._animate_treasure_glow()
         self._flip()
+
+    def draw_hurl(self, origin, landing, player) -> None:
+        """A Hurlhorn threw the player from origin over itself to landing:
+        hold one frame of the next turn with the player at the top of the
+        flight's arc, like the stairs' moment between floors."""
+        seconds = self.floor_transition_seconds
+        if seconds == 0 or self.map_mode or self._next_view is None:
+            return
+        key = self._player_sprite(player)
+        if key not in self._sprite_images:
+            return
+        picture = self._sprite_images[key]
+        (x0, y0), (x1, y1) = origin, landing
+        cells = max(abs(x1 - x0), abs(y1 - y0))
+        peak = min(HURL_ARC_MAX, HURL_ARC_HEIGHT + HURL_ARC_PER_CELL * cells)
+        self._player_hidden = True
+        try:
+            self.draw_stage(**self._next_view)
+        finally:
+            self._player_hidden = False
+
+        def feet(t):
+            """Window pixel of the player's feet at time t of the flight,
+            and of the floor below them."""
+            ax = self._field_col_x(x0) + self.cell_size_x / 2
+            bx = self._field_col_x(x1) + self.cell_size_x / 2
+            floor = self.window_height - (y0 + (y1 - y0) * t + 0.5) * self.cell_size_y
+            lift = peak * 4 * t * (1 - t) * self.cell_size_y
+            return ax + (bx - ax) * t, floor + lift, floor
+
+        def create():
+            unit = self._sprite_unit()
+            padding = max(1, round(self.scale))
+            scale = 1.8 * max(1, unit - 2 * padding) / SPRITE_REFERENCE_PIXELS
+            body = HURL_ARC_BODY * picture.height * scale
+            color = (*self._display_color(HURL_ARC_COLOR), HURL_ARC_ALPHA)
+            width = max(1.0, HURL_ARC_WIDTH * unit)
+            points = [feet(k / HURL_ARC_SEGMENTS)[:2] for k in range(HURL_ARC_SEGMENTS + 1)]
+            arc_group = pyglet.graphics.Group(order=100000)
+            parts = [pyglet.shapes.Line(sx, sy + body, ex, ey + body, thickness=width,
+                                        color=color, batch=self.batch, group=arc_group)
+                     for (sx, sy), (ex, ey) in zip(points, points[1:])]
+            cx, top, floor = feet(0.5)
+            shadow = pyglet.sprite.Sprite(self._disc_image, batch=self.batch,
+                                          group=pyglet.graphics.Group(order=99999))
+            shadow.color = (0, 0, 0)
+            shadow.opacity = HURL_SHADOW_ALPHA
+            shadow.scale_x = 0.7 * unit / self._disc_image.width
+            shadow.scale_y = 0.35 * unit / self._disc_image.height
+            shadow.x, shadow.y = cx - 0.35 * unit, floor - 0.175 * unit
+            # Turned 90 degrees clockwise on screen, about the image's centre
+            # where it would stand. Pyglet turns a sprite clockwise about its
+            # anchor, the image's lower-left corner, which carries the centre
+            # to (h / 2, -w / 2) from that corner.
+            centre_y = top + SPRITE_GROUND_OFFSET_PIXELS * scale
+            figure = pyglet.sprite.Sprite(
+                picture, x=cx - picture.height * scale / 2,
+                y=centre_y + picture.width * scale / 2,
+                batch=self.batch, group=pyglet.graphics.Group(order=100001))
+            figure.scale = scale
+            figure.rotation = 90
+            figure.color = self._display_color((255, 255, 255))
+            return [shadow, *parts, figure]
+
+        self._play_effect(seconds, create)
 
     def draw_floor_transition(self, kind, player, exit_point=None) -> None:
         """Show the moment between floors: on the landing of the stairs the

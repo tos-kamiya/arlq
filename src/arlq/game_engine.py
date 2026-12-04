@@ -34,6 +34,7 @@ from .game_events import (
     EntityRef,
     FloorChanged,
     GameEvent,
+    Hurled,
     PlayerRespawned,
     WallEvent,
     _emit,
@@ -1798,6 +1799,8 @@ def _process_multi_floor_turn(
     if throw is not None:
         hurlhorn, path = throw
         player.x, player.y = path[-1] if path else previous
+        if path:
+            _emit(events, Hurled(floor[0], previous, path[-1]))
         hurl_lp = player.lp
         player.lp -= d.HURLHORN_LP_DAMAGE
         hurl_damage = hurl_lp - player.lp

@@ -330,6 +330,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _presenting_turn = False
     # The player sinking just before it collapses (see _show_collapse).
     _player_sinking = False
+    # Set while a Hurlhorn's throw draws the next frame without the player.
+    _player_hidden = False
 
     def _initialize_state(self):
         super()._initialize_state()
@@ -951,6 +953,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._player_facing = 'down'
 
     def _draw_player(self, pos, player):
+        if self._player_hidden:
+            return
         if pos == self._won_chest_cell:
             # Made here, before draw_stage shows the frame, so a redraw never
             # shows the final screen without its glow.

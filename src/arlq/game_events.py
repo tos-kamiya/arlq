@@ -54,6 +54,13 @@ class PlayerRespawned(GameEvent):
 
 
 @dataclass
+class Hurled(GameEvent):
+    # A Hurlhorn threw the player from origin, over itself, to landing.
+    origin: Point
+    landing: Point
+
+
+@dataclass
 class IrisRation(GameEvent):
     # Where Iris stands as she hands over her ration.
     at: Point
