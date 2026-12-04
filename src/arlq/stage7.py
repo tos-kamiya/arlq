@@ -119,6 +119,37 @@ def _empty_floor_field(config: GameConfig) -> tuple[list[list[str]], d.Point]:
     return field, start
 
 
+def _fill_rooms(floors: list[Floor], rooms: set[d.Point]) -> None:
+    """Fill random rooms while keeping the remaining room graph connected."""
+    for floor_index, count in ((4, 1), (5, 2)):
+        candidates = _shuffled([(x, floor_index * d.TILE_NUM_Y + y)
+                                for y in range(d.TILE_NUM_Y) for x in range(d.TILE_NUM_X)])
+        filled = 0
+        for room in candidates:
+            remaining = rooms - {room}
+            reached = {next(iter(remaining))}
+            pending = list(reached)
+            while pending:
+                x, y = pending.pop()
+                for neighbor in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if neighbor in remaining and neighbor not in reached:
+                        reached.add(neighbor)
+                        pending.append(neighbor)
+            if reached != remaining:
+                continue
+            rooms.remove(room)
+            tx, gy = room
+            ty = gy % d.TILE_NUM_Y
+            field = floors[floor_index].field
+            for y in range(ty * (d.TILE_HEIGHT + 1) + 1, (ty + 1) * (d.TILE_HEIGHT + 1)):
+                for x in range(d.FIELD_X_MARGIN + tx * (d.TILE_WIDTH + 1) + 1,
+                               d.FIELD_X_MARGIN + (tx + 1) * (d.TILE_WIDTH + 1)):
+                    field[y][x] = d.CHAR_WALL
+            filled += 1
+            if filled == count:
+                break
+
+
 def _open_edge(floors: list[Floor], edge: tuple[d.Point, d.Point], config: GameConfig) -> None:
     (x1, gy1), (x2, gy2) = sorted(edge)
     if gy1 == gy2:
@@ -167,6 +198,7 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
 
     rooms = {(x, y) for y in range(d.TILE_NUM_Y * d.STAGE7_FLOORS)
              for x in range(d.TILE_NUM_X)}
+    _fill_rooms(floors, rooms)
     edges = _spanning_tree(rooms)
     _add_long_loop_edges(edges, rooms, d.STAGE7_EXTRA_CORRIDORS)
     for edge in edges:

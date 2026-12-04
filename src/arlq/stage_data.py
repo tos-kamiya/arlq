@@ -276,7 +276,7 @@ STAGE6_BARRIER_VORTEX_RADIUS_MULTIPLIER = 1.5
 # Elves placed by the multi-floor builder instead of the static floor rosters.
 # Stage 7 trial map: stacked floors that share the row between them. A sword
 # opens a cell of that row as a stair between the two floors.
-STAGE7_FLOORS = 5
+STAGE7_FLOORS = 6
 # Corridors added to the all-floor spanning tree to make loops.
 STAGE7_EXTRA_CORRIDORS = 4
 # The goal: collect this many Dungeon Core shards, each on a random floor.
@@ -308,7 +308,7 @@ STAGE7_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
     _STAGE7_FLOOR_PARTIES + _STAGE7_FLOOR1_EXTRA_PARTIES,
     *(_STAGE7_FLOOR_PARTIES,) * (STAGE7_FLOORS - 1),
 )
-# One of each, shuffled per game and dealt in turn to floors 2 to 5, also
+# One of each, shuffled per game and dealt in turn to floors 2 to 6, also
 # shuffled (starting over once each has one), so floor 1 gets none.
 STAGE7_SCATTERED_MONSTERS: tuple[tuple[str, int], ...] = (
     ("e", 1), ("f", 1), ("X", 1), ("i", 1), ("m", 1), ("V", 2),

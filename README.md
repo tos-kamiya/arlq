@@ -438,6 +438,7 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 
 ### Stage 7: Trial Dungeon
 
+The dungeon has six floors. One room on floor 5 and two rooms on floor 6 are filled with walls.
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
 Each floor also contains one Golem (`g`).
 The status line shows shards collected out of six; `[(*)x2]` on the message

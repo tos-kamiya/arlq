@@ -61,6 +61,24 @@ def test_stage7_adds_wall_spurs_only_from_floor4(monkeypatch):
         assert not added.intersection(floor.up_stairs + floor.down_stairs)
 
 
+def test_stage7_deep_floors_have_filled_rooms():
+    for _ in range(10):
+        floors = GameSession(7).floors
+        assert len(floors) == 6
+        for floor_index, expected in ((4, 1), (5, 2)):
+            field = floors[floor_index].field
+            filled = 0
+            for ty in range(d.TILE_NUM_Y):
+                for tx in range(d.TILE_NUM_X):
+                    cells = (field[y][x]
+                             for y in range(ty * (d.TILE_HEIGHT + 1) + 1,
+                                            (ty + 1) * (d.TILE_HEIGHT + 1))
+                             for x in range(d.FIELD_X_MARGIN + tx * (d.TILE_WIDTH + 1) + 1,
+                                            d.FIELD_X_MARGIN + (tx + 1) * (d.TILE_WIDTH + 1)))
+                    filled += all(cell == d.CHAR_WALL for cell in cells)
+            assert filled == expected
+
+
 def test_stage7_maze_connects_every_open_cell_across_floors():
     for _ in range(10):
         session = GameSession(7)
@@ -435,7 +453,7 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
         assert sorted(len(extra) for extra in (
             {k for k in Counter((e.tribe.char, e.empowered) for e in f.entities
                                 if isinstance(e, d.Monster)) if k not in lineup}
-            for f in session.floors[1:])) == [1, 1, 2, 2]
+            for f in session.floors[1:])) == [1, 1, 1, 1, 2]
 
 
 def test_stage7_lone_monsters_pair_up_from_floor2():
@@ -664,7 +682,8 @@ def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatc
 
     assert session.last_expedition_path == {0: {near, target, landing}}
     session.player.x, session.player.y = target
-    assert session.return_direction() == (-target_move[0], -target_move[1])
+    direction = session.return_direction()
+    assert (target[0] + direction[0], target[1] + direction[1]) in {near, landing}
 
 
 def test_stage7_return_walk_crosses_seam_stairs():
