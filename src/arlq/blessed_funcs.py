@@ -396,6 +396,8 @@ class BlessedUI(BlessedSettingsMixin):
                 continue
             for (x, y), char in entity.arrow_marks:
                 if (show_entities or torched[y][x]) and (x, y) != (px, py):
+                    if char == "|" and getattr(self, "wide", False):
+                        char = "⟊"
                     put(x, y, char, "red", bold=True, bg=cell_background(x, y))
 
         player_attack = d.current_player_attack(player)
