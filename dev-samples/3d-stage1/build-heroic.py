@@ -654,20 +654,47 @@ def hurlhorn(x, y):
                                               rotation=(i * 0.7, i * 1.3, i * 0.4))
         clump = finish(bpy.context.object, crest, False, 'Hurlhorn crest clump')
         clump.scale = (0.6, 1.2, 0.9)
-    # One great horn: out of the middle of the brow, a little forward, then
-    # sweeping steeply up and back, thick at the root and ending in a point.
+    # One great horn: out of the middle of the brow, forward, then curving
+    # up until its point stands nearly upright, thick at the root.
     # Heights shrink to half in the 60-degree view, so it rises well above
     # the body to read as a horn.
-    tube('Hurlhorn horn', [(x, y + py, pz + lift) for py, pz in
-                           [(-0.60, 0.70), (-0.80, 0.82), (-0.94, 1.08), (-0.98, 1.40),
-                            (-0.92, 1.72), (-0.80, 1.94)]],
-         [0.15, 0.13, 0.105, 0.08, 0.045, 0], horn, sides=14, smooth=True)
+    # Its curve is drawn long, then shrunk toward the root (`horn_length`).
+    horn_root = Vector((x, y - 0.60, 0.70 + lift))
+    horn_length = 0.4
+    horn_size = 1.2
+    horn_path = [horn_root + (Vector((x, y + py, pz + lift)) - horn_root) * horn_length
+                 for py, pz in [(-0.60, 0.70), (-0.80, 0.82), (-0.96, 1.08), (-1.03, 1.40),
+                                (-1.05, 1.68), (-1.02, 1.92)]]
+    horn_radii = [r * horn_size for r in (0.15, 0.13, 0.105, 0.08, 0.045, 0.02)]
+    tube('Hurlhorn horn', horn_path, horn_radii, horn, sides=14, smooth=True)
+    # A slightly rounded point.
+    sphere('Hurlhorn horn tip', horn_path[-1], (0.025, 0.025, 0.025), horn, 16)
+    # Monstrous magic in the horn, like the golem's rune seams: three thin
+    # glowing lines up its sides, evenly spaced round it (one at the front),
+    # in the eyes' yellow-green.
+    rune = material('Hurlhorn horn runes', (0.75, 1.0, 0.2), emission=(0.7, 1.0, 0.15),
+                    strength=8.0)
+    frames = []
+    for i, point in enumerate(horn_path[:-1]):
+        ahead = (horn_path[i + 1] - horn_path[max(i - 1, 0)]).normalized()
+        normal = ahead.cross(Vector((1, 0, 0))).normalized()
+        if normal.y > 0:
+            normal = -normal
+        frames.append((point, normal, normal.cross(ahead).normalized()))
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        line = [point + (normal * math.cos(a) + across * math.sin(a)) * radius * 0.98
+                for (point, normal, across), radius in zip(frames, horn_radii)]
+        tube('Hurlhorn horn rune line', line, [0.014] * (len(line) - 1) + [0], rune,
+             sides=6, smooth=True)
     for side in (-1, 1):
         # Small tusks from the lower jaw, curving up at the mouth's corners.
-        tube('Hurlhorn tusk', [(x + side * px, y + py, pz + lift) for px, py, pz in
+        tusk_root = Vector((x + side * 0.09, y - 0.92, 0.29 + lift))
+        tube('Hurlhorn tusk', [tusk_root + (Vector((x + side * px, y + py, pz + lift)) - tusk_root) * 0.98
+                               for px, py, pz in
                                [(0.09, -0.92, 0.29), (0.14, -0.98, 0.31),
-                                (0.17, -1.01, 0.38), (0.16, -0.99, 0.46)]],
-             [0.03, 0.025, 0.015, 0], tusk, sides=8, smooth=True)
+                                (0.17, -1.01, 0.38), (0.168, -1.003, 0.46)]],
+             [0.05, 0.042, 0.025, 0], tusk, sides=8, smooth=True)
         # Pointed ears laid back.
         cone('Hurlhorn ear', (x + side * 0.22, y - 0.56, 0.72 + lift),
              (x + side * 0.30, y - 0.46, 0.86 + lift), 0.07, 0.0, hide, vertices=8)
