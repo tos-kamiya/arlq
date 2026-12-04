@@ -98,6 +98,7 @@ SPRITE_FILES = {
     'f': 'flame-cobra.png',
     'g': 'golem.png',
     'k': 'marksman.png',
+    'h': 'hurlhorn.png',
     'V': 'vortex.png',
     'w': 'wyrm.png',
     'W': 'dread-wyrm.png',

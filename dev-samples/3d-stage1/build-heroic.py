@@ -7,6 +7,8 @@ heroic_groups.py) in parallel child processes and renders the group shot from
 them; `-- --save-only` skips the group shot, `-- --group monsters` (or
 `members`, `others`) rebuilds just that one scene, and `-- --preview-only`
 renders the group shot from the saved scenes without rebuilding them.
+`-- --only h` rebuilds just the listed characters (all from one group) inside
+that group's saved scene, leaving the others and the scene setup as they are.
 
 The player (`@` and its sword states, facings and collapsed pose) comes from
 the rigged armor's low head-to-body build (rigged-armor/hero-rig-chibi.blend,
@@ -37,9 +39,22 @@ import robot_iris
 
 OUT = Path(__file__).resolve().parent / 'heroic'
 GROUP = sys.argv[sys.argv.index('--group') + 1] if '--group' in sys.argv else None
+ONLY = sys.argv[sys.argv.index('--only') + 1:] if '--only' in sys.argv else []
+if ONLY:
+    GROUP = group_of(ONLY[0])
+    assert all(group_of(char) == GROUP for char in ONLY), '--only takes one group'
 assert GROUP in (None, *GROUPS)
 OUT.mkdir(parents=True, exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
+if ONLY:
+    # Replace just these characters in the saved scene.
+    bpy.ops.wm.open_mainfile(filepath=str(blend_path(GROUP)))
+    for collection in [c for c in bpy.data.collections
+                       if any(c.name.startswith('Character ' + char + ' ') for char in ONLY)]:
+        for obj in list(collection.objects):
+            bpy.data.objects.remove(obj)
+        bpy.data.collections.remove(collection)
+else:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
@@ -53,10 +68,11 @@ scene.render.resolution_x = 1600
 scene.render.resolution_y = 990
 scene.view_settings.view_transform = 'Standard'
 scene.view_settings.look = 'Medium High Contrast'
-world = bpy.data.worlds.new('Night studio')
-world.use_nodes = True
-world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.018, 0.03, 1)
-scene.world = world
+if not ONLY:
+    world = bpy.data.worlds.new('Night studio')
+    world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.018, 0.03, 1)
+    scene.world = world
 
 # The group shot lays the characters out on the game's own grid. Sprites are
 # exported at 256 px per 2.6 units and drawn so that 186 px span 1.8 times
@@ -69,7 +85,7 @@ scene.world = world
 SCREEN_PIXEL = 186 / 1.8 / 11 * 2.6 / 256
 CELL_W = SCREEN_PIXEL * 15
 CELL_D = SCREEN_PIXEL * 20 / math.sin(math.radians(60))
-GRID_COLS, GRID_ROWS = 14, 7
+GRID_COLS, GRID_ROWS = 14, 8
 # Back to front: the player and its sword variants, Stage 1 monsters and chest;
 # the fairies and elves; monsters in stage order, then the party members in
 # the medium skin tone in the order J, H, R, K, G, D (Explorer), S (Fairy
@@ -91,7 +107,8 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
          ('f', 'FLAME COBRA'), ('B', 'BUFFALO'),
          *[(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
            for job, gender in MEMBER_VARIANTS],
-         ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY')]
+         ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
+         ('h', 'HURLHORN')]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -146,7 +163,7 @@ CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # their sizes, as they looked too large, with their eyes enlarged by as
 # much (BOVINE_EYE) so these stay as large on screen.
 SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
-            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
+            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
          'l': 1.4, 'n': 1.15, 'o': 1.25, 'C': 1.28, 'F': 1.52, "'": 1.7, '"': 1.7,
          'w': 1.52, 'W': 2.2, 'V': 1.4, 'k': 1.4, 'm': 1.35, 'f': 1.25, 'g': 1.3, 'e': 1.71, 'E': 1.98, 'X': 1.35, 'i': 2.1, 'p': 1.3, 'H': 1.8, 'I': 1.6, 'J': 1.6, 'K': 1.6, 'L': 1.7, 'S': 1.6,
          'rock': 2.5,
@@ -589,6 +606,94 @@ def buffalo(x, y):
                   obsidian, 0.04)
     tube('Buffalo tail', [(x, y + 0.66, 0.60), (x + 0.04, y + 0.82, 0.50), (x + 0.07, y + 0.88, 0.32)],
          [0.04, 0.03, 0.06], hide, sides=6)
+
+
+def hurlhorn(x, y):
+    """Stage 7 Hurlhorn (h): a wild boar with one great horn that sweeps
+    forward and up from its brow like a scoop, to toss the player over
+    itself. Grey-brown bristly hide with a dark crest along the spine,
+    unlike the amber bison and the chestnut buffalo; low wedge-shaped body,
+    heavy at the shoulders, on short legs."""
+    hide = animal_hide('Hurlhorn grey bristle hide', (0.24, 0.20, 0.17), (0.85, 0.9, 1.0), 0.5)
+    crest = animal_hide('Hurlhorn dark crest', (0.07, 0.055, 0.045), (0.8, 0.85, 1.0), 0.6,
+                        shaggy=True)
+    horn = material('Hurlhorn bone horn', (0.86, 0.78, 0.60), 0.1, 0.3, coat=0.6,
+                    rim=(1.0, 0.92, 0.75), rim_strength=1.2)
+    tusk = material('Hurlhorn ivory tusk', (0.96, 0.94, 0.88), 0.1, 0.2, coat=0.8)
+    snout = material('Hurlhorn snout', (0.30, 0.17, 0.16), 0.0, 0.45,
+                     rim=(1.0, 0.7, 0.6), rim_strength=0.4)
+    eye = material('Hurlhorn yellow-green eyes', (0.75, 1.0, 0.2), emission=(0.7, 1.0, 0.15),
+                   strength=20.0)
+    # Wedge body: high, broad shoulders sloping down to a narrow rump,
+    # raised (`lift`) on thick legs that show below it, unlike the bison's
+    # and buffalo's hooves tucked under their bellies.
+    lift = 0.14
+    # Narrow body, 0.8 as wide as first built.
+    slim = 0.8
+    soften(loft('Hurlhorn torso', x, y,
+                [(along, w * slim, z + lift, h) for along, w, z, h in
+                 [(-0.44, 0.34, 0.52, 0.30), (-0.20, 0.42, 0.58, 0.38),
+                  (0.10, 0.39, 0.53, 0.33), (0.40, 0.32, 0.47, 0.26),
+                  (0.62, 0.22, 0.45, 0.17)]], hide), 0.09)
+    # Long head tapering to the snout, held low.
+    soften(loft('Hurlhorn head', x, y,
+                [(along, w, z + lift, h) for along, w, z, h in
+                 [(-1.06, 0.12, 0.36, 0.10), (-0.92, 0.17, 0.40, 0.15),
+                  (-0.74, 0.25, 0.48, 0.22), (-0.54, 0.31, 0.55, 0.28)]], hide), 0.04)
+    # The flat disc of the nose.
+    cone('Hurlhorn nose', (x, y - 1.05, 0.36 + lift), (x, y - 1.12, 0.35 + lift), 0.12, 0.11, snout)
+    for side in (-1, 1):
+        sphere('Hurlhorn nostril', (x + side * 0.045, y - 1.125, 0.355 + lift),
+               (0.025, 0.01, 0.03), obsidian, 12)
+    # A dark crest of bristles along the spine, from the brow to mid-back.
+    for i, (dy, z, r) in enumerate([(-0.62, 0.80, 0.13), (-0.44, 0.88, 0.16),
+                                     (-0.24, 0.95, 0.18), (-0.02, 0.89, 0.16),
+                                     (0.20, 0.80, 0.13), (0.38, 0.72, 0.10)]):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r,
+                                              location=(x, y + dy, z + lift),
+                                              rotation=(i * 0.7, i * 1.3, i * 0.4))
+        clump = finish(bpy.context.object, crest, False, 'Hurlhorn crest clump')
+        clump.scale = (0.6, 1.2, 0.9)
+    # One great horn: out of the middle of the brow, a little forward, then
+    # sweeping steeply up and back, thick at the root and ending in a point.
+    # Heights shrink to half in the 60-degree view, so it rises well above
+    # the body to read as a horn.
+    tube('Hurlhorn horn', [(x, y + py, pz + lift) for py, pz in
+                           [(-0.60, 0.70), (-0.80, 0.82), (-0.94, 1.08), (-0.98, 1.40),
+                            (-0.92, 1.72), (-0.80, 1.94)]],
+         [0.15, 0.13, 0.105, 0.08, 0.045, 0], horn, sides=14, smooth=True)
+    for side in (-1, 1):
+        # Small tusks from the lower jaw, curving up at the mouth's corners.
+        tube('Hurlhorn tusk', [(x + side * px, y + py, pz + lift) for px, py, pz in
+                               [(0.09, -0.92, 0.29), (0.14, -0.98, 0.31),
+                                (0.17, -1.01, 0.38), (0.16, -0.99, 0.46)]],
+             [0.03, 0.025, 0.015, 0], tusk, sides=8, smooth=True)
+        # Pointed ears laid back.
+        cone('Hurlhorn ear', (x + side * 0.22, y - 0.56, 0.72 + lift),
+             (x + side * 0.30, y - 0.46, 0.86 + lift), 0.07, 0.0, hide, vertices=8)
+        sphere('Hurlhorn eye', (x + side * 0.17, y - 0.84, 0.52 + lift), (0.05, 0.035, 0.035),
+               eye, 16)
+        # Muscular legs: a heavy shoulder or haunch swelling out of the body,
+        # a bulging forearm or thigh, then a slim shank above the hoof.
+        # Forelegs stand straight; the hind legs bend back at the hock.
+        for dy, hind in ((-0.30, False), (0.40, True)):
+            # Set out past the narrow body's sides, so the muscles bulge from it.
+            lx = side * 0.29
+            sphere('Hurlhorn haunch' if hind else 'Hurlhorn shoulder',
+                   (x + lx, y + dy + (0.02 if hind else -0.02), 0.62),
+                   (0.15, 0.24 if hind else 0.21, 0.24), hide, 24)
+            path = ([(0.62, 0.00, 0.15), (0.46, 0.05, 0.14), (0.32, 0.08, 0.085),
+                     (0.24, 0.03, 0.06), (0.12, -0.01, 0.055)] if hind else
+                    [(0.62, 0.00, 0.14), (0.46, -0.02, 0.13), (0.32, -0.01, 0.075),
+                     (0.22, 0.00, 0.058), (0.12, 0.00, 0.055)])
+            tube('Hurlhorn leg', [(x + lx + side * 0.01, y + dy + py, pz) for pz, py, _ in path],
+                 [r for _, _, r in path], hide, sides=10, smooth=True)
+            block('Hurlhorn hoof', (x + lx + side * 0.01, y + dy - 0.02, 0.06),
+                  (0.13, 0.16, 0.12), obsidian, 0.035)
+    # A thin tail ending in a tuft.
+    tube('Hurlhorn tail', [(x, y + 0.64, 0.52 + lift), (x + 0.04, y + 0.76, 0.44 + lift),
+                           (x + 0.06, y + 0.80, 0.30 + lift)],
+         [0.03, 0.022, 0.05], crest, sides=6)
 
 def amphibian_skin(name, color, spot, spots=6.0, transmission=0.15, rim=None,
                    rim_strength=0.0):
@@ -5064,7 +5169,7 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             '@C': lambda x, y: heroic_player(x, y, 'C'),
             '@K': lambda x, y: heroic_player(x, y, 'blessed'),
             'a': lambda x, y: amoeba(x, y, False),
-            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'd': dragon,
+            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'h': hurlhorn, 'd': dragon,
             'c': chimera, 'T': treasure, 'T-toy': lambda x, y: treasure(x, y, toy=True), 'M': lambda x, y: treasure(x, y, True), 'D': great_dragon, 'l': loop_spiral, 'n': nomicon, 'o': ocular,
             'C': lambda x, y: chimera(x, y, True), 'F': lambda x, y: great_dragon(x, y, True),
             "'": lambda x, y: rank_mark(x, y, 1), '"': lambda x, y: rank_mark(x, y, 2),
@@ -5128,14 +5233,14 @@ if GROUP is None:
         render_group_shot()
     sys.exit(0)
 for char, name, x, y in ROW:
-    if group_of(char) != GROUP:
+    if group_of(char) != GROUP or (ONLY and char not in ONLY):
         continue
     start = set(bpy.data.objects)
     builders[char](x, y)
     character = set(bpy.data.objects) - start
     bpy.context.view_layer.update()
     pivot = Matrix.Translation((x, y, 0))
-    yaw = (MONSTER_YAW if char in (*'aAbBcdDCFfgkmeEXTM', 'T-toy', 'cat') else WYRM_YAW if char in 'wW'
+    yaw = (MONSTER_YAW if char in (*'aAbBcdDCFfghkmeEXTM', 'T-toy', 'cat') else WYRM_YAW if char in 'wW'
            else PEGASUS_YAW if char == 'p' else 0)
     resize = (pivot @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Scale(SIZES[char], 4)
               @ pivot.inverted())
@@ -5160,6 +5265,10 @@ for char, name, x, y in ROW:
         if char in OFF_GRID:
             obj.hide_render = True
 
+if ONLY:
+    scene['sprite_centers'] = {char: list(pos) for char, pos in CENTERS.items()}
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path(GROUP)))
+    sys.exit(0)
 bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, -0.1))
 finish(bpy.context.object, dark, True, 'Backdrop')
 # Floor tiles, one per game cell, in two shades like the game's checkered
