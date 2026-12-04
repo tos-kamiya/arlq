@@ -1912,6 +1912,23 @@ def test_stage6_time_up_uses_kneeling_pose(sprite_ui, monkeypatch):
     assert ui._player_sprite(player) != 'player kneeling'
 
 
+def test_stage7_called_off_search_uses_kneeling_pose(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    monkeypatch.setattr(PygletUI, 'draw_stage', lambda self, **kwargs: None)
+    monkeypatch.setattr(ui, '_update_strength_column_width', lambda: None)
+    ui.window_width, ui.strength_column_width = 400, 0
+    # Called off, the player is back at the bridgehead with LP left.
+    player = d.Player(1, 1, 10, d.BRIDGEHEAD_RECOVERY_LP)
+    ui.draw_stage(player=player, stage_num=7, turn=50, extra_keys=True, floor_view=True)
+    assert ui._player_sprite(player) == 'player kneeling'
+    # Still playing, or collapsed from hunger: no kneeling.
+    ui.draw_stage(player=player, stage_num=7, turn=50, floor_view=True)
+    assert ui._player_sprite(player) != 'player kneeling'
+    player.lp = 0
+    ui.draw_stage(player=player, stage_num=7, turn=50, extra_keys=True, floor_view=True)
+    assert ui._player_sprite(player) == 'player collapsed'
+
+
 def test_sinking_player_is_drawn_lower_without_hopping_and_keeps_its_gauge(bob_ui):
     ui = bob_ui
     ui._display_color = lambda color: color

@@ -352,7 +352,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._switching_fullscreen = False
         self._presenter = Presenter()
         self._player_facing = 'down'
-        self._player_time_up = False
+        self._player_kneeling = False
         # Sprites that hop while waiting for input, as (sprite, base y).
         self._bobbing = []
         self._bob_raised = False
@@ -579,12 +579,16 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
 
     def draw_stage(self, *, decor=None, **kwargs):
         player = kwargs.get('player')
-        self._player_time_up = (
-            kwargs.get('stage_num') == 6
-            and kwargs.get('extra_keys', False)
-            and (kwargs.get('turn') or 0) >= d.STAGE6_TURN_LIMIT
-            and player is not None and not player.stage_won
-            and not player.dungeon_core_destroyed
+        final_loss = (kwargs.get('extra_keys', False)
+                      and player is not None and not player.stage_won)
+        # On the final screen the player kneels when the Stage 6 core ran
+        # wild at the time limit, and when Stage 7's search was called off:
+        # its only loss that leaves LP, back at the bridgehead.
+        self._player_kneeling = final_loss and (
+            (kwargs.get('stage_num') == 6
+             and (kwargs.get('turn') or 0) >= d.STAGE6_TURN_LIMIT
+             and not player.dungeon_core_destroyed)
+            or (kwargs.get('stage_num') == 7 and player.lp > 0)
         )
         self._update_strength_column_width()
         self.field_pixel_width = self.window_width
@@ -1076,7 +1080,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         """The player's image for its sword: a chimera's sword it holds, else
         its own sword, glowing after the Collector Elf's blessing. With no LP
         left, once its last turn has been shown, it lies collapsed."""
-        if (self._player_time_up and not self._presenting_turn
+        if (self._player_kneeling and not self._presenting_turn
                 and 'player kneeling' in self._sprite_images):
             return 'player kneeling'
         if (player.lp <= 0 and not self._presenting_turn
