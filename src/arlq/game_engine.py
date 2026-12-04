@@ -1334,7 +1334,7 @@ def _resolve_contact(
             if trace is not None:
                 trace.record_contact({"type": "member", "id": entity.role, "joined": False})
             return _ContactResult(trp("-- Jester cannot join your party.", 5))
-        departed = (player.members[1] if stage_num == 6
+        departed = (player.members[1] if stage_num in (6, 7)
                     and len(player.members) == d.PARTY_LIMIT else None)
         rejoined = entity.role in player.joined_members
         result = stage56.recruit(current, player, entity)
@@ -1782,11 +1782,11 @@ def _process_multi_floor_turn(
         current = floors[floor[0]]
         collapse_transition = True
         _emit(events, FloorChanged(from_floor, "fall", floor[0], collapse_point))
-        if stage_num == 6:
+        if stage_num in (6, 7):
             stage6.scatter_members_on_new_route(
-                floors, player, from_floor, collapse_point, floor[0]
+                floors, player, from_floor, collapse_point, floor[0], stage_num=stage_num,
             )
-        elif stage_num == 7:
+        if stage_num == 7:
             stage7.return_waiting_iris(floors, player, floor[0])
     # Stepping into a Hurlhorn too strong to defeat throws the player on past
     # it instead of a respawn: 1 LP and the move, nothing else. The rest of
@@ -1968,11 +1968,11 @@ def _process_multi_floor_turn(
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
     if transition_message is not None:
-        if stage_num == 6:
+        if stage_num == 6 or (stage_num == 7 and floor_before != floor[0]):
             stage6.scatter_members_on_new_route(
-                floors, player, floor_before, movement_destination, floor[0]
+                floors, player, floor_before, movement_destination, floor[0], stage_num=stage_num,
             )
-        elif stage_num == 7 and floor_before != floor[0]:
+        if stage_num == 7 and floor_before != floor[0]:
             stage7.return_waiting_iris(floors, player, floor[0])
         transition_kind = floor_transition_kind(
             floors, floor_before, floor[0], (player.x, player.y)
@@ -2161,7 +2161,7 @@ def run_game(
             _stop_movement_repeat(ui)
             session._finish()
             break
-        session.message = tick_message(session.message)
+        session.advance_message()
         ui.draw_stage(
             **session.view(
                 view_floor,

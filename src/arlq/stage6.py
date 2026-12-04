@@ -135,6 +135,7 @@ def _place_party(
     room: Optional[d.Point] = None,
     respect_spawn_blocks: bool = False,
     avoid: Optional[set[d.Point]] = None,
+    required: bool = True,
 ) -> None:
     # Keep parties separate horizontally and vertically. Members of each
     # party are placed vertically; walls and narrow corridors may be blocked.
@@ -210,7 +211,8 @@ def _place_party(
         # This component cannot fit the party; try another without requiring
         # any clearance from walls.
         candidates.difference_update(cells)
-    raise RuntimeError("could not place Stage 6 monster party")
+    if required:
+        raise RuntimeError("could not place Stage 6 monster party")
 
 
 
@@ -737,22 +739,30 @@ def _balance_route_parties(floors, route):
                     entity.x, entity.y = x, y
 
 
-def scatter_members_on_new_route(floors, player, from_floor, from_point, to_floor):
+def scatter_members_on_new_route(floors, player, from_floor, from_point, to_floor, *, stage_num=6):
     route = tuple(sorted(((from_floor, from_point), (to_floor, (player.x, player.y)))))
     if route == player.last_member_scatter_route:
         return
     player.last_member_scatter_route = route
-    scatter_waiting_members(floors, player, to_floor)
+    scatter_waiting_members(floors, player, to_floor, stage_num=stage_num)
 
 
-def scatter_waiting_members(floors, player, player_floor):
+def scatter_waiting_members(floors, player, player_floor, *, stage_num=6):
     waiting = [(index, entity) for index, current in enumerate(floors)
-               for entity in current.entities if isinstance(entity, d.PartyMember)]
+               for entity in current.entities if isinstance(entity, d.PartyMember)
+               and (stage_num != 7 or entity.role != d.MEMBER_IRIS_V2)]
     for old_index, member in waiting:
         options = []
         for index, current in enumerate(floors):
-            reachable = _reachable_floor_points(current, current.up)
             reserved = set(current.up_stairs) | set(current.down_stairs)
+            reachable = set()
+            # Stage 7 can have separate areas entered through different seam stairs.
+            entries = sorted(reserved) if stage_num == 7 else []
+            if stage_num != 7 or index == 0:
+                entries.append(current.up)
+            for entry in entries:
+                if entry not in reachable:
+                    reachable.update(_reachable_floor_points(current, entry))
             points = [point for point in _open_points(current)
                       if point in reachable and point not in reserved
                       and not _in_bridgehead(current, point)

@@ -119,6 +119,13 @@ class GameSession:
             message_ticks,
             engine.trp(start_text, 1) if start_text else "",
         )
+        self._iris_intro_pending = stage_num == 7
+
+    def advance_message(self) -> None:
+        self.message = engine.tick_message(self.message)
+        if self._iris_intro_pending and not self.message[1]:
+            self._iris_intro_pending = False
+            self.message = (engine.MESSAGE_TICKS - 1, engine.iris_v2.line("join"))
 
     @property
     def floor_index(self):

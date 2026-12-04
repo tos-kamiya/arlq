@@ -55,6 +55,9 @@ def test_stage7_adds_wall_spurs_only_from_floor4(monkeypatch):
 
     monkeypatch.setattr(stage7, "_add_wall_spurs", record)
     session = GameSession(7)
+    # Earlier generation attempts can be discarded if they have no hidden passage.
+    final_fields = {id(floor.field) for floor in session.floors}
+    calls = [(field, added) for field, added in calls if id(field) in final_fields]
     assert [field for field, _ in calls] == [floor.field for floor in session.floors[3:]]
     assert any(added for _, added in calls)
     for floor, (_, added) in zip(session.floors[3:], calls):
@@ -101,6 +104,107 @@ def test_stage7_maze_connects_every_open_cell_across_floors():
                     pending.append((nf, nx, ny))
         total = sum(cell in _PASSABLE for f in floors for row in f.field for cell in row)
         assert len(seen) == total
+        assert all((i, e.x, e.y) in seen for i, f in enumerate(floors)
+                   for e in f.entities if isinstance(e, (d.CoreShard, d.PartyMember)))
+
+
+def test_stage7_explorer_joins_near_bridgehead_and_crosses_hidden_passage():
+    session = GameSession(7)
+    passages = [(i, point) for i, current in enumerate(session.floors)
+                for point in current.d_gates]
+    assert passages
+    assert len({i for i, _ in passages}) == len(passages)
+    index, (x, y) = passages[0]
+    current = session.floors[index]
+    home = session.floors[0]
+    (explorer,) = [e for floor in session.floors for e in floor.entities
+                   if isinstance(e, d.PartyMember) and e.role == d.MEMBER_DUNGEON_EXPLORER]
+    assert explorer in home.entities and explorer.origin_floor == 0
+    bx, by = home.bridgehead
+    ex, ey = explorer.x, explorer.y
+    assert abs(ex - bx) + abs(ey - by) <= 7
+    assert max(abs(ex - bx), abs(ey - by)) > 1
+    iris = session.player.iris
+    assert max(abs(ex - iris.x), abs(ey - iris.y)) > 1
+    assert current.field[y][x] == d.CHAR_HIDDEN_D_GATE
+
+    start, step = next(
+        ((ex - dx, ey - dy), (dx, dy))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+        if home.field[ey - dy][ex - dx] in (d.CHAR_FLOOR, d.CHAR_BARRIER)
+    )
+    current.entities.clear()
+    home.entities[:] = [explorer]
+    session.floor[0] = index
+    session.player.x, session.player.y = x - 1, y
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (x - 1, y)
+    assert explorer not in session.player.members
+
+    session.floor[0] = 0
+    session.player.x, session.player.y = start
+    session.step(step)
+    assert explorer in session.player.members
+    session.floor[0] = index
+    session.player.x, session.player.y = x - 1, y
+    session.view()
+    assert current.field[y][x] == d.CHAR_D_GATE
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (x, y)
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (x + 1, y)
+    assert session.floor[0] == index
+
+
+def test_stage7_cat_joins_near_bridgehead_and_replaced_member_can_rejoin():
+    session = GameSession(7)
+    home = session.floors[0]
+    members = {e.role: e for e in home.entities if isinstance(e, d.PartyMember)}
+    iris = session.player.iris
+    explorer = members[d.MEMBER_DUNGEON_EXPLORER]
+    cat = members[d.MEMBER_YAWNING_CAT]
+    bx, by = home.bridgehead
+    assert cat.origin_floor == 0
+    assert abs(cat.x - bx) + abs(cat.y - by) <= 7
+    assert all(max(abs(cat.x - x), abs(cat.y - y)) > 1
+               for x, y in (home.bridgehead, (iris.x, iris.y), (explorer.x, explorer.y)))
+
+    home.entities[:] = list(members.values())
+    for member in (explorer, cat, explorer):
+        x, y = member.x, member.y
+        dx, dy = next((dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                      if home.field[y - dy][x - dx] in (d.CHAR_FLOOR, d.CHAR_BARRIER))
+        session.player.x, session.player.y = x - dx, y - dy
+        session.step((dx, dy))
+        assert member in session.player.members
+        assert member not in home.entities
+
+    assert session.player.members == [iris, explorer]
+    assert cat in home.entities and session.player.known_member_floors[cat.role] == 1
+
+
+def test_stage7_rogue_joins_near_bridgehead_and_breaks_golem_wall():
+    session = GameSession(7)
+    home = session.floors[0]
+    (rogue,) = [e for e in home.entities
+                if isinstance(e, d.PartyMember) and e.role == d.MEMBER_ROGUE]
+    bx, by = home.bridgehead
+    x, y = rogue.x, rogue.y
+    assert rogue.origin_floor == 0
+    assert abs(x - bx) + abs(y - by) <= 7
+    assert not game_engine.bridgehead.in_bridgehead(home, (x, y))
+
+    home.entities[:] = [rogue]
+    dx, dy = next((dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                  if home.field[y - dy][x - dx] in (d.CHAR_FLOOR, d.CHAR_BARRIER))
+    session.player.x, session.player.y = x - dx, y - dy
+    session.step((dx, dy))
+    assert rogue in session.player.members
+
+    home.field[y - dy][x - dx] = d.CHAR_GOLEM_WALL
+    session.step((-dx, -dy))
+    assert (session.player.x, session.player.y) == (x - dx, y - dy)
+    assert home.field[y - dy][x - dx] == d.CHAR_FLOOR
 
 
 def test_stage7_south_wall_blocks_without_sword():
@@ -214,13 +318,10 @@ def test_stage7_pushing_out_from_a_seam_stair_crosses_to_the_other_floor():
     assert (session.player.x, session.player.y) == (x, y - 1)
 
 
-def _recruit_iris(session):
-    home = session.floors[0]
-    iris = next(e for e in home.entities if isinstance(e, d.PartyMember))
-    game_engine.stage56.recruit(home, session.player, iris)
+def _iris_without_monsters(session):
     for current in session.floors:
         current.entities[:] = [e for e in current.entities if not isinstance(e, d.Monster)]
-    return iris
+    return session.player.iris
 
 
 def _open_move(session):
@@ -235,15 +336,17 @@ def _open_move(session):
     raise AssertionError("player is boxed in")
 
 
-def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
+def test_stage7_starts_at_bridgehead_with_iris_in_party():
     session = GameSession(7)
     home = session.floors[0]
     assert home.bridgehead == (session.player.x, session.player.y)
-    iris = [e for e in home.entities if isinstance(e, d.PartyMember)]
-    assert [member.role for member in iris] == [d.MEMBER_IRIS_V2]
-    assert iris[0].rations == d.STAGE7_IRIS_RATIONS
-    assert iris[0].escapes == d.STAGE7_IRIS_ESCAPES
-    assert not session.player.members
+    iris = session.player.iris
+    assert iris.role == d.MEMBER_IRIS_V2 and iris not in home.entities
+    assert (iris.x, iris.y) == home.bridgehead
+    assert iris.role in session.player.joined_members
+    assert iris.rations == d.STAGE7_IRIS_RATIONS
+    assert iris.escapes == d.STAGE7_IRIS_ESCAPES
+    assert session.player.members == [iris]
     for current, parties in zip(session.floors, d.STAGE7_PARTIES):
         monsters = Counter((e.tribe.char, e.empowered) for e in current.entities
                            if isinstance(e, d.Monster))
@@ -256,29 +359,31 @@ def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
     assert session.player.item is None
 
 
-def test_stage7_iris_starts_in_bridgehead_room_across_seeds():
-    from arlq.stage6 import tile_at
-
-    for seed in range(30):
-        session = GameSession(7, seed_str=str(seed))
-        home = session.floors[0]
-        iris = session.player.iris
-        assert tile_at((iris.x, iris.y)) == tile_at(home.bridgehead)
-        assert not game_engine.bridgehead.in_bridgehead(home, (iris.x, iris.y))
-        assert max(abs(iris.x - session.player.x), abs(iris.y - session.player.y)) > 1
-
-
-def test_stage7_floor_transition_returns_waiting_iris_to_bridgehead_room():
-    from arlq.stage6 import tile_at
+def test_stage7_new_floor_route_scatters_waiting_members_except_iris(monkeypatch):
+    from arlq import stage6
 
     session = GameSession(7, seed_str="iris-return")
     home, lower = session.floors[:2]
     iris = session.player.iris
-    home.entities.remove(iris)
+    session.player.members.remove(iris)
     iris.x, iris.y = 2, 2
     iris.origin_floor = 1
     iris.rations = 2
     lower.entities.append(iris)
+    explorer = next(e for e in home.entities
+                    if isinstance(e, d.PartyMember) and e.role == d.MEMBER_DUNGEON_EXPLORER)
+    session.player.known_member_floors[explorer.role] = 1
+    destination = len(session.floors) - 1
+    scatter_floors = []
+
+    def choose(options):
+        if isinstance(options[0][1], list):
+            option = next(entry for entry in options if entry[0] == destination)
+            scatter_floors.append(option[0])
+            return option
+        return options[0]
+
+    monkeypatch.setattr(stage6.rand, "choice", choose)
     x, y = home.down_stairs[0]
     session.player.x, session.player.y = x, y - 1
     home.entities[:] = [entity for entity in home.entities if not isinstance(entity, d.Monster)]
@@ -287,14 +392,22 @@ def test_stage7_floor_transition_returns_waiting_iris_to_bridgehead_room():
 
     assert session.floor[0] == 1
     assert iris in home.entities and iris not in lower.entities
-    assert tile_at((iris.x, iris.y)) == tile_at(home.bridgehead)
+    assert stage6.tile_at((iris.x, iris.y)) == stage6.tile_at(home.bridgehead)
     assert iris.origin_floor == 0 and session.player.known_member_floors[iris.role] == 1
     assert iris.rations == 2
+    assert explorer in session.floors[destination].entities and explorer not in home.entities
+    assert explorer.origin_floor == destination
+    assert explorer.role not in session.player.known_member_floors
+    assert scatter_floors == [destination] * 3
+
+    session.step((0, -1))
+    assert session.floor[0] == 0
+    assert scatter_floors == [destination] * 3
 
 
 def test_stage7_floor_transition_keeps_recruited_iris_in_party():
     session = GameSession(7, seed_str="iris-follows")
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     x, y = session.floors[0].down_stairs[0]
     session.player.x, session.player.y = x, y - 1
     iris.x, iris.y = x, y - 1
@@ -318,7 +431,7 @@ def test_stage7_defeated_monsters_never_queue_a_respawn():
 
 def test_stage7_iris_uses_rations_then_escapes_to_bridgehead():
     session = GameSession(7)
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     for remaining in range(d.STAGE7_IRIS_RATIONS - 1, -1, -1):
         session.player.lp = 1
         result = session.step(_open_move(session))
@@ -349,6 +462,7 @@ def test_stage7_iris_uses_rations_then_escapes_to_bridgehead():
 
 def test_stage7_starving_without_iris_ends_the_game():
     session = GameSession(7)
+    session.player.members.clear()
     for current in session.floors:
         current.entities[:] = [e for e in current.entities if not isinstance(e, d.Monster)]
     session.player.lp = 1
@@ -358,8 +472,7 @@ def test_stage7_starving_without_iris_ends_the_game():
 
 def test_stage7_shows_iris_rations_left_beside_the_lp_gauge():
     session = GameSession(7)
-    assert iris_rations_left(session.player) == 0
-    iris = _recruit_iris(session)
+    iris = session.player.iris
     assert iris_rations_left(session.player) == d.STAGE7_IRIS_RATIONS
     iris.rations = 2
     assert iris_rations_left(session.player) == 2
@@ -377,7 +490,7 @@ def test_stage7_low_lp_is_not_flagged_under_the_player_while_rations_remain():
     from arlq.display import player_appearance
 
     session = GameSession(7)
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     for lp in (d.LP_WARNING_THRESHOLD, d.LP_LOW_THRESHOLD, 1):
         session.player.lp = lp
         assert player_appearance(session.player)[1] is None
@@ -392,7 +505,7 @@ def test_stage7_lp_gauge_stays_white_while_rations_remain():
     from arlq.display import lp_gauge_tone
 
     session = GameSession(7)
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     session.player.lp = d.LP_LOW_THRESHOLD
     assert lp_gauge_tone(session.player) is None
     iris.rations = 0
@@ -429,7 +542,7 @@ def test_stage7_strength_gauge_matches_all_placed_monster_variants():
 
 def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
     lineup = Counter({("a", 1): 8, ("A", 1): 1, ("b", 1): 4, ("B", 1): 1, ("c", 1): 3,
-                      ("k", 1): 2, ("E", 1): 1, ("d", 1): 4, ("g", 1): 1})
+                      ("k", 1): 2, ("E", 1): 2, ("d", 1): 4, ("g", 1): 2})
     for _ in range(5):
         session = GameSession(7)
         scattered = []
@@ -447,7 +560,9 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
                 assert count == 1 if _special(*key) else count in (1, 2)
                 scattered.append(key)
             for key, count in base.items():
-                if (index == 0 or key in (("a", 1), ("B", 1), ("g", 1), ("h", 2))
+                if key == ("k", 1):
+                    assert 3 <= monsters[key] <= (3 if index == 0 else 4)
+                elif (index == 0 or key in (("a", 1), ("B", 1), ("E", 1), ("g", 1), ("h", 2))
                         or _special(*key)):
                     assert monsters[key] == count
                 else:
@@ -493,13 +608,32 @@ def test_stage7_marksmen_pair_diagonally_instead_of_forming_parties():
         for index, current in enumerate(session.floors):
             marksmen = [e for e in current.entities
                         if isinstance(e, d.Monster) and e.tribe.char == "k"]
-            assert 2 <= len(marksmen) <= (2 if index == 0 else 4)
+            assert 3 <= len(marksmen) <= (3 if index == 0 else 4)
             for k in marksmen:
                 assert len(stage56.monster_party(current, k)) == 1
             diagonal_pairs += sum(
                 abs(a.x - b.x) == 1 and abs(a.y - b.y) == 1
                 for i, a in enumerate(marksmen) for b in marksmen[i + 1:])
     assert diagonal_pairs
+
+
+def test_stage7_skips_extra_marksman_when_no_cell_is_available(monkeypatch):
+    from arlq import stage7
+
+    place_party = stage7._place_party
+
+    def block_optional_placement(current, roster, **kwargs):
+        if kwargs.get("required") is False:
+            kwargs["avoid"] = {(x, y) for y, row in enumerate(current.field)
+                               for x in range(len(row))}
+        place_party(current, roster, **kwargs)
+
+    monkeypatch.setattr(stage7, "_place_party", block_optional_placement)
+    monkeypatch.setattr(stage7, "_maybe_pair", lambda roster: roster)
+    session = GameSession(7)
+    for current in session.floors:
+        assert sum(isinstance(e, d.Monster) and e.tribe.char == "k"
+                   for e in current.entities) == 2
 
 
 def _shards(session):
@@ -554,7 +688,7 @@ def test_stage7_collecting_every_shard_wins():
 
 def test_stage7_escape_without_a_new_shard_ends_the_mission():
     session = GameSession(7)
-    _recruit_iris(session)
+    _iris_without_monsters(session)
     iris = session.player.members[0]
     iris.rations = 0
     session.step(_open_move(session))
@@ -576,7 +710,7 @@ def test_stage7_escape_without_a_new_shard_ends_the_mission():
 
 def test_stage7_escape_after_a_new_shard_resets_the_count():
     session = GameSession(7)
-    _recruit_iris(session)
+    _iris_without_monsters(session)
     iris = session.player.members[0]
     session.player.core_shards = session.player.core_shards_since_escape = 1
     iris.rations = 0
@@ -595,7 +729,7 @@ def test_stage7_escape_after_a_new_shard_resets_the_count():
 
 def test_stage7_expedition_trail_persists_and_is_replaced_on_return():
     session = GameSession(7)
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     session.player.core_shards = session.player.core_shards_since_escape = 1
     move = _open_move(session)
     session.step(move)
@@ -688,7 +822,7 @@ def _steps_to_cell_off_bridgehead_edge(session):
 
 def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatch):
     session = GameSession(7)
-    iris = _recruit_iris(session)
+    iris = _iris_without_monsters(session)
     move, target_move = _steps_to_cell_off_bridgehead_edge(session)
     session.step(move)
     near = (session.player.x, session.player.y)
@@ -737,7 +871,7 @@ def test_stage7_return_key_runs_through_the_normal_game_loop(monkeypatch):
     from types import SimpleNamespace
 
     session = GameSession(7)
-    _recruit_iris(session)
+    _iris_without_monsters(session)
     floor = session.floors[0]
     x, y = floor.bridgehead
     expected, start = (x, y + 1), (x, y + 2)
@@ -767,13 +901,14 @@ def test_stage7_iris_v2_speaks_only_at_key_moments(monkeypatch):
     monkeypatch.setattr(iris_v2, "line", lambda category, rng=None: (
         spoken.append(category), original(category, rng))[1])
     session = GameSession(7)
-    home = session.floors[0]
-    iris = next(e for e in home.entities if isinstance(e, d.PartyMember))
-    session.player.x, session.player.y = iris.x - 1, iris.y
-    home.field[iris.y][iris.x - 1] = d.CHAR_FLOOR
-    for current in session.floors:
-        current.entities[:] = [e for e in current.entities if not isinstance(e, d.Monster)]
-    session.step((1, 0))
+    _iris_without_monsters(session)
+    ticks, objective = d.STAGE_START_MESSAGES[7]
+    objective = game_engine.trp(objective, 1)
+    for _ in range(ticks):
+        session.advance_message()
+        assert session.view()["message"] == objective
+    assert not spoken
+    session.advance_message()
     assert spoken == ["join"]
     assert any(text in session.message[1]
                for lines in iris_v2.LINES.values() for text in lines["join"])

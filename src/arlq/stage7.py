@@ -20,12 +20,11 @@ from . import defs as d
 from . import stage56
 from .arlq import GameConfig, create_field
 from .bridgehead import in_bridgehead, place_bridgehead
-from .stage6 import _place_party
-from .stage6 import tile_at
-from .stage_maze import _add_long_loop_edges
-from .stage_world import _add_wall_spurs
 from .i18n import trp
+from .stage6 import _candidate_near_bridgehead, _place_party, tile_at
+from .stage_maze import _add_long_loop_edges
 from .stage_types import Floor
+from .stage_world import _add_wall_spurs
 from .utils import player_spawn_exclusion, rand
 
 # Never reachable: the margin corner. Stage 7 floors have no fixed stairs, and
@@ -179,10 +178,63 @@ def _open_edge(floors: list[Floor], edge: tuple[d.Point, d.Point], config: GameC
         lower.field[1][x] = d.CHAR_FLOOR
 
 
-def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
-    config = config or GameConfig()
+def _room_distances(
+    start: d.Point, neighbors: dict[d.Point, set[d.Point]], *, same_floor: bool = False,
+) -> dict[d.Point, int]:
+    distances = {start: 0}
+    pending = [start]
+    for room in pending:
+        for neighbor in neighbors[room]:
+            if neighbor in distances:
+                continue
+            if same_floor and neighbor[1] // d.TILE_NUM_Y != start[1] // d.TILE_NUM_Y:
+                continue
+            distances[neighbor] = distances[room] + 1
+            pending.append(neighbor)
+    return distances
+
+
+def _place_hidden_passages(
+    floors: list[Floor], neighbors: dict[d.Point, set[d.Point]],
+) -> bool:
+    """Join two same-floor components with the longest available room detour."""
+    placed = False
+    for index, current in enumerate(floors):
+        rooms = {room for room in neighbors if room[1] // d.TILE_NUM_Y == index}
+        first = _room_distances(min(rooms), neighbors, same_floor=True)
+        other_rooms = rooms.difference(first)
+        if (not other_rooms
+                or _room_distances(min(other_rooms), neighbors, same_floor=True).keys()
+                != other_rooms):
+            continue
+
+        candidates = []
+        for left in sorted(rooms):
+            tx, gy = left
+            right = (tx + 1, gy)
+            if right not in rooms or (left in first) == (right in first):
+                continue
+            x = d.FIELD_X_MARGIN + (tx + 1) * (d.TILE_WIDTH + 1)
+            top = (gy % d.TILE_NUM_Y) * (d.TILE_HEIGHT + 1) + 1
+            rows = sorted(range(top, top + d.TILE_HEIGHT),
+                          key=lambda y: abs(y - (top + d.TILE_HEIGHT // 2)))
+            for y in rows:
+                row = current.field[y]
+                if row[x] == d.CHAR_WALL and row[x - 1] == row[x + 1] == d.CHAR_FLOOR:
+                    candidates.append((_room_distances(left, neighbors)[right], (x, y)))
+                    break
+        if candidates:
+            _, (x, y) = max(candidates, key=lambda candidate: candidate[0])
+            current.field[y][x] = d.CHAR_HIDDEN_D_GATE
+            placed = True
+    return placed
+
+
+def _build_maze(
+    config: GameConfig,
+) -> tuple[list[Floor], d.Point, dict[d.Point, set[d.Point]]]:
     floors = []
-    start = None
+    start = _NO_STAIR
     for index in range(d.STAGE7_FLOORS):
         field, floor_cell = _empty_floor_field(config)
         if index == 0:
@@ -191,7 +243,7 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
             field=field,
             entities=[],
             seen=[[0] * len(field[0]) for _ in field],
-            up=start if index == 0 else _NO_STAIR,
+            up=floor_cell if index == 0 else _NO_STAIR,
             down=_NO_STAIR,
             island=None,
         ))
@@ -201,11 +253,24 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     _fill_rooms(floors, rooms)
     edges = _spanning_tree(rooms)
     _add_long_loop_edges(edges, rooms, d.STAGE7_EXTRA_CORRIDORS)
-    for edge in edges:
-        _open_edge(floors, edge, config)
+    neighbors: dict[d.Point, set[d.Point]] = {room: set() for room in rooms}
+    for left, right in edges:
+        _open_edge(floors, (left, right), config)
+        neighbors[left].add(right)
+        neighbors[right].add(left)
 
     for current in floors[3:]:
         _add_wall_spurs(current.field, _NO_STAIR, _NO_STAIR, None, set())
+
+    return floors, start, neighbors
+
+
+def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
+    config = config or GameConfig()
+    while True:
+        floors, start, neighbors = _build_maze(config)
+        if _place_hidden_passages(floors, neighbors):
+            break
 
     home = floors[0]
     bx, by = place_bridgehead(home, start)
@@ -215,12 +280,18 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
     player.rescue_stage = True
     player.stage6_candidates = True
     player.core_shards_needed = d.STAGE7_CORE_SHARDS
+
     _place_core_shards(floors, start)
 
-    iris = d.PartyMember(*_iris_home_point(home, start),
-                         d.MEMBER_IRIS_V2, origin_floor=0)
-    home.entities.append(iris)
+    iris = d.PartyMember(*start, d.MEMBER_IRIS_V2, origin_floor=0)
     player.iris = iris
+    player.members.append(iris)
+    player.joined_members.add(iris.role)
+    player.seen_members.add(iris.role)
+    player.known_member_floors[iris.role] = 1
+    for role in (d.MEMBER_DUNGEON_EXPLORER, d.MEMBER_YAWNING_CAT, d.MEMBER_ROGUE):
+        point = _candidate_near_bridgehead(home, start, avoid_neighbors=True)
+        home.entities.append(d.PartyMember(*point, role, origin_floor=0))
 
     scattered: list[list[tuple[str, int]]] = [[] for _ in floors]
     floor_order = _shuffled(range(1, len(floors)))
@@ -238,6 +309,11 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
                          avoid=avoid, respect_spawn_blocks=True)
             if diagonal:
                 _place_diagonal_twin(current, current.entities[-1], avoid)
+        marksmen = sum(isinstance(e, d.Monster) and e.tribe.char == "k"
+                       for e in current.entities)
+        if marksmen <= d.STAGE7_MARKSMAN_EXTRA_THRESHOLD:
+            _place_party(current, [("k", 1)], avoid=avoid, respect_spawn_blocks=True,
+                         required=False)
         stage56.initialize_monster_barriers(current)
         _place_hurlhorns(current, d.STAGE7_HURLHORNS_PER_FLOOR, avoid)
     return floors, player

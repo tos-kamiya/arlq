@@ -441,7 +441,7 @@ def test_stage6_scatter_when_route_differs_from_previous(monkeypatch):
     floor_index = [0]
     calls = []
     monkeypatch.setattr(stage6, "scatter_waiting_members",
-                        lambda floors, player, index: calls.append(index))
+                        lambda floors, player, index, **kwargs: calls.append(index))
 
     engine._process_multi_floor_turn((1, 0), [upper, lower], player, floor_index, [(2, 2)], Counter(), 1, stage_num=6)
     assert floor_index == [1] and calls == [1]
@@ -471,7 +471,7 @@ def test_stage6_new_route_scatter_including_pit_climb(monkeypatch):
     floor_index = [1]
     calls = []
     monkeypatch.setattr(stage6, "scatter_waiting_members",
-                        lambda floors, player, index: calls.append(index))
+                        lambda floors, player, index, **kwargs: calls.append(index))
     engine._process_multi_floor_turn((0, -1), [upper, lower], player, floor_index, [(5, 6)], Counter(), 1, stage_num=6)
     assert floor_index == [0] and calls == [0]
     player.x, player.y = 5, 4
@@ -1827,7 +1827,7 @@ def test_stage6_uses_centered_narrow_sections_without_changing_field_size():
             assert stage6.tile_at(point) == (x, 0)
 
 
-@pytest.mark.parametrize("stage_num", [5, 6])
+@pytest.mark.parametrize("stage_num", [5, 6, 7])
 def test_cat_explores_after_twenty_turns_without_identifying_or_stopping(monkeypatch, stage_num):
     monkeypatch.setattr(stage6, "advance_spawns", lambda *_args: None)
     current, player = state((d.MEMBER_YAWNING_CAT,))

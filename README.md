@@ -440,7 +440,8 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 
 The dungeon has six floors. One room on floor 5 and two rooms on floor 6 are filled with walls.
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
-Each floor also contains one Golem (`g`).
+Each floor also contains two Golems (`g`) and two Rare Erebus (`E`).
+Each floor starts with two Marksmen (`k`). On floor 2 and below, each can gain a diagonally adjacent companion. If a floor has three or fewer Marksmen after that, one more is placed on its own if a suitable cell is available.
 Each floor has three Hurlhorns (`h'`), standing where a straight vertical flight can carry you far. Stepping into one while your attack is too low throws you on past it in the direction you moved, instead of a respawn, for 1 LP. You fly until just before the first wall, door, barrier, stair, pit, or other character; caltrops and shards on the way are flown over, and only the landing cell's effects apply. If the cell beyond it is blocked, you lose 1 LP and stay where you are. You keep your item and checkpoint, and the expedition trail breaks as it does on a respawn. With enough attack, you defeat it as usual.
 The status line shows shards collected out of six; `[(*)x2]` on the message
 line means two have been collected since the last emergency return.
@@ -450,7 +451,13 @@ visible until the next return, including when Iris.v2 casts her return spell.
 The trail is dim cyan up to and including the last visit to the point farthest from the bridgehead. The rest is bright cyan and takes precedence where the trail overlaps.
 On a trail cell, press **B** or the gamepad **left shoulder button** (button 4) to take one step along a shortest route to the bridgehead. If no connected route reaches the bridgehead, you stay in place. A custom help or preview binding takes precedence if it uses the left shoulder button.
 
-Iris.v2 starts in the bridgehead's room. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead, preferably in the same room.
+Iris.v2 is in your party from the start. She introduces herself after the mission objective is displayed. If she is waiting outside the party when you change floors, she returns near the first-floor bridgehead. Other waiting party members scatter to random locations across the dungeon when you take a different route between floors from the last one used.
+
+The Dungeon Explorer (`D`) waits near the first-floor bridgehead. When a floor is split into two areas that share a wall, a hidden passage can connect them and save a detour via the stairs. At least one such passage appears in every dungeon. With `D` in the party, you can spot and use these passages. All shards are reachable via the regular routes.
+
+The Yawning Cat (`Y`) also waits near the first-floor bridgehead. While in the party, it periodically reveals a small patch of unexplored map. If a new recruit replaces a party member, the member who leaves returns to the bridgehead area and can rejoin later.
+
+The Rogue (`R`) waits near the first-floor bridgehead as well. While in the party, the Rogue identifies visible trap monsters, breaks Golem walls, and negates each Marksman's odd-numbered shots.
 
 Stairs between floors sit side by side in the wall row the two floors share. Step onto one from above or below to change floors; stepping sideways from one stair to the next keeps you on the same floor. While standing on a stair, pushing out past the edge (north on an up stair, south on a down stair) takes you to the matching stair on the other floor.
 

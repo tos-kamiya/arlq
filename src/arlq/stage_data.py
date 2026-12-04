@@ -295,10 +295,10 @@ _STAGE7_FLOOR_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
     *((("a", 1), ("a", 1)),) * 4,
     (("A", 1),),
     (("B", 1),),
-    (("g", 1),),
+    *((("g", 1),),) * 2,
     *((("b", 1),),) * 4,
     *((("k", 1),),) * 2,
-    (("E", 1),),
+    *((("E", 1),),) * 2,
     *((("d", 1),),) * 4,
 )
 _STAGE7_FLOOR1_EXTRA_PARTIES: tuple[tuple[tuple[str, int], ...], ...] = (
@@ -319,6 +319,7 @@ STAGE7_PAIR_PERCENT = 50
 # These pair up diagonally instead: the second one stands on a free cell
 # diagonal to the first, so the two are not a party.
 STAGE7_DIAGONAL_PAIR_CHARS: tuple[str, ...] = ("k",)
+STAGE7_MARKSMAN_EXTRA_THRESHOLD = 3
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
 STAGE7_SWORD_CARRIERS_PER_FLOOR = 3
 # Hurlhorns (h', rank 2 only) on every floor. Each prefers a spot where a
