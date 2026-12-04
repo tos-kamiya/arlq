@@ -620,14 +620,20 @@ HURLHORN_HIND_STRIDE = 0.12
 def hurlhorn(x, y):
     """Stage 7 Hurlhorn (h): a wild boar with one great horn that sweeps
     forward and up from its brow like a scoop, to toss the player over
-    itself. Grey-brown bristly hide with a dark crest along the spine,
-    unlike the amber bison and the chestnut buffalo; low wedge-shaped body,
-    heavy at the shoulders, on short legs."""
-    hide = animal_hide('Hurlhorn grey bristle hide', (0.24, 0.20, 0.17), (0.85, 0.9, 1.0), 0.5)
-    crest = animal_hide('Hurlhorn dark crest', (0.07, 0.055, 0.045), (0.8, 0.85, 1.0), 0.6,
-                        shaggy=True)
-    horn = material('Hurlhorn bone horn', (0.86, 0.78, 0.60), 0.1, 0.3, coat=0.6,
-                    rim=(1.0, 0.92, 0.75), rim_strength=1.2)
+    itself. Near-black charcoal hide with a blue crest along the spine and a
+    horn glowing yellow-green, so that even small and over the red strength
+    disc it is not taken for the amber bison or the chestnut buffalo; low
+    wedge-shaped body, heavy at the shoulders, on short legs."""
+    hide = animal_hide('Hurlhorn charcoal bristle hide', (0.075, 0.075, 0.085),
+                       (0.55, 0.7, 1.0), 0.7)
+    crest = animal_hide('Hurlhorn blue crest', (0.06, 0.16, 0.55), (0.4, 0.65, 1.0), 0.9,
+                        shaggy=True, light=1.4)
+    brow_mat = animal_hide('Hurlhorn dark brows', (0.03, 0.03, 0.035), (0.55, 0.7, 1.0), 0.5,
+                           shaggy=True)
+    # The horn itself glows faintly yellow-green, its rune lines brighter.
+    horn = material('Hurlhorn glowing horn', (0.80, 0.90, 0.55), 0.1, 0.3, coat=0.6,
+                    emission=(0.6, 1.0, 0.2), strength=1.2,
+                    rim=(0.85, 1.0, 0.6), rim_strength=1.5)
     tusk = material('Hurlhorn ivory tusk', (0.96, 0.94, 0.88), 0.1, 0.2, coat=0.8)
     snout = material('Hurlhorn snout', (0.30, 0.17, 0.16), 0.0, 0.45,
                      rim=(1.0, 0.7, 0.6), rim_strength=0.4)
@@ -686,7 +692,7 @@ def hurlhorn(x, y):
     # glowing lines up its sides, evenly spaced round it (one at the front),
     # in the eyes' yellow-green.
     rune = material('Hurlhorn horn runes', (0.75, 1.0, 0.2), emission=(0.7, 1.0, 0.15),
-                    strength=8.0)
+                    strength=16.0)
     frames = []
     for i, point in enumerate(horn_path[:-1]):
         ahead = (horn_path[i + 1] - horn_path[max(i - 1, 0)]).normalized()
@@ -698,7 +704,7 @@ def hurlhorn(x, y):
         a = 2 * math.pi * k / 3
         line = [point + (normal * math.cos(a) + across * math.sin(a)) * radius * 0.98
                 for (point, normal, across), radius in zip(frames, horn_radii)]
-        tube('Hurlhorn horn rune line', line, [0.014] * (len(line) - 1) + [0], rune,
+        tube('Hurlhorn horn rune line', line, [0.026] * (len(line) - 1) + [0], rune,
              sides=6, smooth=True)
     for side in (-1, 1):
         # Small tusks from the lower jaw, curving up at the mouth's corners.
@@ -715,7 +721,7 @@ def hurlhorn(x, y):
                eye, 16)
         # Heavy brows slanting down toward the middle, for a scowl.
         block('Hurlhorn brow', (x + side * 0.15, y - 0.85, 0.59 + lift), (0.15, 0.07, 0.045),
-              crest, 0.015, rotation=(0, -side * 0.45, 0))
+              brow_mat, 0.015, rotation=(0, -side * 0.45, 0))
         # Muscular legs: a heavy shoulder or haunch swelling out of the body,
         # a bulging forearm or thigh, then a slimmer shank above the hoof,
         # melted together as metaballs so the knee does not pinch in.
