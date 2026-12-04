@@ -108,7 +108,8 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
          *[(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
            for job, gender in MEMBER_VARIANTS],
          ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
-         ('h', 'HURLHORN'), ('shard', 'CORE SHARD')]
+         ('h', 'HURLHORN'), ('shard', 'CORE SHARD'),
+         *[(f'shard{k}', f'CORE SHARD {k + 1}') for k in range(1, 6)]]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -163,7 +164,7 @@ CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # their sizes, as they looked too large, with their eyes enlarged by as
 # much (BOVINE_EYE) so these stay as large on screen.
 SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
-            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'shard': 1.6, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
+            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'shard': 1.6, **{f'shard{k}': 1.6 for k in range(1, 6)}, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
          'l': 1.4, 'n': 1.15, 'o': 1.25, 'C': 1.28, 'F': 1.52, "'": 1.7, '"': 1.7,
          'w': 1.52, 'W': 2.2, 'V': 1.4, 'k': 1.4, 'm': 1.35, 'f': 1.25, 'g': 1.3, 'e': 1.71, 'E': 1.98, 'X': 1.35, 'i': 2.1, 'p': 1.3, 'H': 1.8, 'I': 1.6, 'J': 1.6, 'K': 1.6, 'L': 1.7, 'S': 1.6,
          'rock': 2.5,
@@ -614,6 +615,10 @@ SHARD_CUT = 0.6
 SHARD_EDGE_STEPS = 3
 # Which way its point lies.
 SHARD_POINTING = (0.9, 0.35, -0.12)
+# Each variant's fracture face, (direction of its slant in degrees, the
+# slant, the centre's dent); the first is the original, flat face.
+SHARD_FRACTURES = ((0, 0.0, 0.06), (40, 0.35, 0.02), (150, 0.3, 0.1),
+                   (250, 0.4, -0.02), (320, 0.25, 0.12), (290, 0.3, 0.04))
 # Small chips round it: position from its centre and size, before scaling.
 SHARD_CHIPS = ((-0.44, -0.10, 0.11), (-0.30, -0.33, 0.08), (0.06, -0.36, 0.095),
                (0.40, -0.24, 0.075), (-0.50, 0.18, 0.07))
@@ -791,17 +796,23 @@ def hurlhorn(x, y):
         if not obj.name.startswith(('Hurlhorn leg', 'Hurlhorn hoof')):
             obj.matrix_world = body_tilt @ obj.matrix_world
 
-def core_shard(x, y):
+def core_shard(x, y, variant=0):
     """Stage 7 Dungeon Core shard: one of the six tips of the Stage 6 core's
     violet octahedron (build-dungeon-core.py), broken off as a square pyramid
     lying tilted on the floor, so that six of them would make the core
     again. Cloudy, nearly opaque violet without the core's glow; only its
-    rough fracture face keeps a faint violet light. No pillars, eye or rays."""
+    rough fracture face keeps a faint violet light. No pillars, eye or rays.
+
+    The six variants differ in their fracture face (SHARD_FRACTURES: its
+    roughness, slant and dent) and in where their chips lie."""
     crystal = material('Shard cloudy violet', (0.22, 0.08, 0.42), 0.15, 0.25, coat=0.8,
                        rim=(0.6, 0.35, 1.0), rim_strength=0.35)
     fracture = material('Shard fracture face', (0.30, 0.15, 0.48), 0.0, 0.7,
                         emission=(0.55, 0.2, 1.0), strength=0.25)
-    rng = random.Random(7)
+    rng = random.Random(7 + variant)
+    slant_angle, slant, dent = SHARD_FRACTURES[variant]
+    slant_x = math.cos(math.radians(slant_angle)) * slant
+    slant_y = math.sin(math.radians(slant_angle)) * slant
     # The tip of a regular octahedron as wide as the core's crystal (half
     # width 0.62; the core's own is taller, but its sharp tip looked too
     # pointed here), broken off SHARD_CUT of the way from its point, apex
@@ -812,9 +823,10 @@ def core_shard(x, y):
     for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
         for k in range(SHARD_EDGE_STEPS):
             t = k / SHARD_EDGE_STEPS
-            rim.append((ax + (bx - ax) * t, ay + (by - ay) * t, rng.uniform(-0.05, 0.05)))
-    # The fracture face: a jagged fan round a dented centre.
-    vertices = rim + [(0.0, 0.0, length), (rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), 0.06)]
+            px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+            rim.append((px, py, rng.uniform(-0.05, 0.05) + slant_x * px + slant_y * py))
+    # The fracture face: a jagged fan round a dented centre, slanted.
+    vertices = rim + [(0.0, 0.0, length), (rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), dent)]
     apex, centre = len(rim), len(rim) + 1
     n = len(rim)
     faces = [(i, (i + 1) % n, apex) for i in range(n)]
@@ -835,7 +847,12 @@ def core_shard(x, y):
         face.material_index = 1 if centre in face.vertices else 0
     # A few small chips of the same crystal scattered round it, mostly in
     # front of the fracture face: uneven tetrahedra lying on the floor.
+    scatter = random.Random(variant)
     for cx, cy, size in SHARD_CHIPS:
+        if variant:
+            cx += scatter.uniform(-0.12, 0.12)
+            cy += scatter.uniform(-0.1, 0.1)
+            size *= scatter.uniform(0.8, 1.2)
         chip = [Vector((-0.8, -0.5, 0)), Vector((0.9, -0.4, 0)), Vector((0, 0.9, 0)),
                 Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0.7, 1.1)))]
         chip = [Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, 'Z') @ v for v in chip]
@@ -5318,7 +5335,8 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             '@C': lambda x, y: heroic_player(x, y, 'C'),
             '@K': lambda x, y: heroic_player(x, y, 'blessed'),
             'a': lambda x, y: amoeba(x, y, False),
-            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'h': hurlhorn, 'shard': core_shard, 'd': dragon,
+            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'h': hurlhorn, 'shard': core_shard,
+            **{f'shard{k}': (lambda k: lambda x, y: core_shard(x, y, k))(k) for k in range(1, 6)}, 'd': dragon,
             'c': chimera, 'T': treasure, 'T-toy': lambda x, y: treasure(x, y, toy=True), 'M': lambda x, y: treasure(x, y, True), 'D': great_dragon, 'l': loop_spiral, 'n': nomicon, 'o': ocular,
             'C': lambda x, y: chimera(x, y, True), 'F': lambda x, y: great_dragon(x, y, True),
             "'": lambda x, y: rank_mark(x, y, 1), '"': lambda x, y: rank_mark(x, y, 2),

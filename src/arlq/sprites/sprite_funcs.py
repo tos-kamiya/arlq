@@ -99,8 +99,10 @@ SPRITE_FILES = {
     'g': 'golem.png',
     'k': 'marksman.png',
     'h': 'hurlhorn.png',
-    # Stage 7 Dungeon Core shard (drawn for the "*" of its "(*)").
+    # Stage 7 Dungeon Core shard (drawn for the "*" of its "(*)"), in
+    # variants with differently broken fracture faces (see SHARD_VARIANTS).
     'shard': 'core-shard.png',
+    **{f'shard{k}': f'core-shard-{k}.png' for k in range(1, 6)},
     'V': 'vortex.png',
     'w': 'wyrm.png',
     'W': 'dread-wyrm.png',
@@ -153,6 +155,8 @@ MEMBER_SPRITES = {'J': ('jester-n',), 'H': ('healer-f', 'healer-m'),
                   'S': ('seer-f', 'seer-m')}
 CAT_SPRITE = 'yawning-cat'
 SPRITE_FILES[CAT_SPRITE] = 'yawning-cat.png'
+# Dungeon Core shard sprites: 'shard' and 'shard1' to 'shard5'.
+SHARD_VARIANTS = 6
 IRIS_SPRITE = 'robot-iris'
 SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # The player's images facing up, left and right; facing down (the camera) is
@@ -199,6 +203,7 @@ SPRITE_NAMES.update({f'{name}-{skin}': role
                      for role, char in d.MEMBER_GLYPHS.items()
                      for name in MEMBER_SPRITES.get(char, ())
                      for skin in MEMBER_SKINS})
+SPRITE_NAMES.update({f'shard{k}': SPRITE_NAMES['shard'] for k in range(1, SHARD_VARIANTS)})
 SPRITE_NAMES[CAT_SPRITE] = d.MEMBER_YAWNING_CAT
 SPRITE_NAMES[IRIS_SPRITE] = d.MEMBER_IRIS
 # The camera turns to a Dungeon Core running wild only so far that it is in
@@ -1799,7 +1804,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if 'shard' not in self._sprite_images:
             return False
         if glyph.char == d.CHAR_DUNGEON_CORE:
-            self._draw_sprite((glyph.x, glyph.y), 'shard',
+            # The shards are made one after another, so their uids pick
+            # different variants.
+            variant = entity.uid % SHARD_VARIANTS
+            key = f'shard{variant}' if variant else 'shard'
+            if key not in self._sprite_images:
+                key = 'shard'
+            self._draw_sprite((glyph.x, glyph.y), key,
                               self._tone_color(glyph.tone, glyph.dim))
         return True
 
