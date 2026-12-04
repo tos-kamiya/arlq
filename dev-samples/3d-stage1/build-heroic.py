@@ -613,8 +613,11 @@ def buffalo(x, y):
 # point, with this many uneven steps along each edge of its fracture face.
 SHARD_CUT = 0.6
 SHARD_EDGE_STEPS = 3
-# Which way its point lies.
-SHARD_POINTING = (0.9, 0.35, -0.12)
+# Which way each variant's point lies, a little down: mostly away from the
+# camera (positive y) so the fracture face turns toward it; the last points
+# toward the camera, its point to the fore.
+SHARD_POINTING = ((0.9, 0.35, -0.12), (0.55, 0.8, -0.15), (-0.9, 0.35, -0.12),
+                  (0.9, 0.35, -0.12), (-0.55, 0.8, -0.15), (-0.75, -0.55, -0.1))
 # Each variant's fracture face, (direction of its slant in degrees, the
 # slant, the centre's dent); the first is the original, flat face.
 SHARD_FRACTURES = ((0, 0.0, 0.06), (40, 0.35, 0.02), (150, 0.3, 0.1),
@@ -831,10 +834,11 @@ def core_shard(x, y, variant=0):
     n = len(rim)
     faces = [(i, (i + 1) % n, apex) for i in range(n)]
     faces += [(centre, (i + 1) % n, i) for i in range(n)]
-    # Fallen on its side, the point toward screen right and a little back
-    # and down, so the fracture face turns toward the camera at the left.
+    # Fallen on its side, the point away from the camera (toward screen
+    # right, left or the back) and a little down, so the fracture face
+    # turns toward the camera.
     turn = Vector((0, 0, 1)).rotation_difference(
-        Vector(SHARD_POINTING).normalized()).to_matrix().to_4x4()
+        Vector(SHARD_POINTING[variant]).normalized()).to_matrix().to_4x4()
     placed = [turn @ Vector(v) for v in vertices]
     # Centred on the cell, resting on the floor.
     mid = Vector(((min(v.x for v in placed) + max(v.x for v in placed)) / 2,
