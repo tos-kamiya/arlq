@@ -214,6 +214,11 @@ class Parts:
         self.ring_core = light_glow('Iris hover ring core', 3.0, 0.9, 0.6)
         self.ring_halo = light_glow('Iris hover ring halo', 1.5, 0.45, 2.5)
         self.pool = floor_pool('Iris floor glow')
+        # Iris.v2's bandolier: dark leather, and olive tin ration cases.
+        self.belt = material('Iris.v2 leather belt', (.07, .045, .03), .6, rim=(.8, .7, .6),
+                             rim_strength=.15)
+        self.tin = material('Iris.v2 olive tin case', (.20, .25, .10), .45, .5, rim=(.8, .9, .7),
+                            rim_strength=.2)
 
 
 P = None    # the Parts of the robot being built
@@ -338,10 +343,11 @@ def build_antenna():
     mic.scale = (1, 1, 0.85)
 
 
-def curved_panel(name, half_width, z0, z1, corner, d0, d1, mat):
+def curved_panel(name, half_width, z0, z1, corner, d0, d1, mat, angle=0.0):
     """A rounded rectangle bent round the body: built flat with u (arc
     length across the front) and d (height off the body surface), cut into
-    narrow strips, then wrapped so u follows the body's curve."""
+    narrow strips, then wrapped so u follows the body's curve, centred at
+    angle (on_surface())."""
     bm = bmesh.new()
     outline = []
     for cu, cz, start in ((half_width - corner, z1 - corner, 0), (-half_width + corner, z1 - corner, 90),
@@ -363,7 +369,8 @@ def curved_panel(name, half_width, z0, z1, corner, d0, d1, mat):
     for v in bm.verts:
         u, d, z = v.co
         r = BODY_R + d
-        v.co = (r * math.sin(u / BODY_R), -r * math.cos(u / BODY_R), z)
+        a = angle + u / BODY_R
+        v.co = (r * math.sin(a), -r * math.cos(a), z)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -374,21 +381,84 @@ def curved_panel(name, half_width, z0, z1, corner, d0, d1, mat):
     return bevel(obj, 0.003, 2)
 
 
-def build_door():
-    # The ration locker door on the front of the body, always closed: tall
-    # enough to take rations out of, curved with the body, set in a dark
-    # gap, with two hinges on its left edge and a latch on its right.
-    z0, z1, half = FLOAT + 0.10, FLOAT + 0.58, 0.12
-    curved_panel('Iris locker gap', half + 0.012, z0 - 0.012, z1 + 0.012, 0.05, -0.006, 0.003, P.dark)
-    curved_panel('Iris locker door', half, z0, z1, 0.04, 0.0, 0.012, P.ceramic)
-    for z in (z0 + 0.09, z1 - 0.09):
+def build_door(z0=FLOAT + 0.10, z1=FLOAT + 0.58, half=0.12, centre=0.0):
+    # The ration locker door on the body, always closed: tall enough to
+    # take rations out of, curved with the body, set in a dark gap, with two
+    # hinges on its left edge and a latch on its right. centre is its angle
+    # round the body (on_surface()).
+    curved_panel('Iris locker gap', half + 0.012, z0 - 0.012, z1 + 0.012, 0.05, -0.006, 0.003, P.dark,
+                 centre)
+    curved_panel('Iris locker door', half, z0, z1, 0.04, 0.0, 0.012, P.ceramic, centre)
+    inset = min(0.09, (z1 - z0) / 4)
+    for z in (z0 + inset, z1 - inset):
         u = -half - 0.004
-        angle = u / BODY_R
+        angle = centre + u / BODY_R
         block('Iris locker hinge', on_surface(BODY_R, angle, z, 0.012), (0.02, 0.02, 0.06),
               P.brass, 0.004, rotation=(0, 0, angle))
-    angle = (half - 0.035) / BODY_R
+    angle = centre + (half - 0.035) / BODY_R
     block('Iris locker latch', on_surface(BODY_R, angle, (z0 + z1) / 2, 0.018), (0.018, 0.014, 0.07),
           P.brass, 0.004, rotation=(0, 0, angle))
+
+
+# Iris.v2 (Stage 7) wears a bandolier of ration cases over her body, high on
+# her left (screen left) and low on her right, like a cartridge belt: four
+# cases always hang on it, empty or not, and a fifth ration rides in a small
+# locker above the belt on her right. The belt's centre line is the plane
+# z = BELT_MID - BELT_SLOPE * x, BELT_HALF high either side of it.
+BELT_MID = FLOAT + 0.40
+BELT_SLOPE = 1.0
+BELT_HALF = 0.08
+BELT_OUT = (0.004, 0.018)   # from and to this far off the body surface
+CASE_ANGLES = (-58, -20, 20, 58)  # degrees round the body (on_surface())
+CASE_R = 0.081
+CASE_LEN = 0.306
+
+
+def belt_z(x):
+    return BELT_MID - BELT_SLOPE * x
+
+
+def build_bandolier():
+    """The belt round the body and its four ration cases, each held across
+    the belt by a loop, with brass caps on both ends."""
+    steps = 96
+    bm = bmesh.new()
+    rings = []
+    for k in range(steps):
+        a = 2 * math.pi * k / steps
+        sa, ca = math.sin(a), math.cos(a)
+        ring = []
+        for out, dz in ((BELT_OUT[0], -BELT_HALF), (BELT_OUT[1], -BELT_HALF),
+                        (BELT_OUT[1], BELT_HALF), (BELT_OUT[0], BELT_HALF)):
+            r = BODY_R + out
+            ring.append(bm.verts.new((r * sa, -r * ca, belt_z(BODY_R * sa) + dz)))
+        rings.append(ring)
+    for k in range(steps):
+        a, b = rings[k], rings[(k + 1) % steps]
+        for i in range(4):
+            bm.faces.new((a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new('Iris.v2 bandolier')
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new('Iris.v2 bandolier', mesh)
+    bpy.context.collection.objects.link(obj)
+    place(obj, P.belt, name='Iris.v2 bandolier')
+    for degrees in CASE_ANGLES:
+        a = math.radians(degrees)
+        normal = Vector((math.sin(a), -math.cos(a), 0))
+        along = Vector((math.cos(a), math.sin(a), -BELT_SLOPE * math.cos(a))).normalized()
+        axis = normal.cross(along).normalized()
+        centre = Vector(on_surface(BODY_R, a, belt_z(BODY_R * math.sin(a)),
+                                   BELT_OUT[1] + CASE_R - 0.004))
+        half = axis * (CASE_LEN / 2)
+        bevel(rod('Iris.v2 ration case', centre - half, centre + half, CASE_R, P.tin, 24), 0.006)
+        for end in (-1, 1):
+            tip = centre + half * end
+            bevel(rod('Iris.v2 ration case cap', tip - axis * 0.020 * end, tip + axis * 0.006 * end,
+                      CASE_R + 0.006, P.brass, 24), 0.004)
+        bevel(rod('Iris.v2 ration case loop', centre - axis * BELT_HALF * 0.8,
+                  centre + axis * BELT_HALF * 0.8, CASE_R + 0.008, P.belt, 24), 0.006)
 
 
 def build_arm(side):
@@ -575,12 +645,21 @@ def eye_polygon_mesh(name, polygons, rim):
     return obj
 
 
-def build_eyes():
-    """Both eyes in every expression, each tagged with its expression."""
+# Iris.v2 lost much of her emotional display along with her small talk:
+# her eyes are this fraction of Iris's size, and closer together by the
+# same fraction so the gap between them keeps its proportion.
+V2_EYE_SIZE = 0.6
+
+
+def build_eyes(size=1.0):
+    """Both eyes in every expression, each tagged with its expression, their
+    outlines scaled by size (the bright edge keeps most of its width)."""
     for expr, (left, right, (out, up), rim) in EXPRESSIONS.items():
         for side, polygons in ((-1, left), (1, right)):
-            obj = eye_polygon_mesh(f'Iris eye {expr} {"L" if side < 0 else "R"}', polygons, rim)
-            obj.location = (side * (EYE_SPACING + out * R), -(LID_R + EYE_GAP), EYE_Z + up * R)
+            polygons = [[(x * size, y * size) for x, y in outline] for outline in polygons]
+            obj = eye_polygon_mesh(f'Iris eye {expr} {"L" if side < 0 else "R"}', polygons,
+                                   rim * max(size, 0.75))
+            obj.location = (side * (EYE_SPACING + out * R) * size, -(LID_R + EYE_GAP), EYE_Z + up * R)
             obj['iris_expression'] = expr
 
 
@@ -591,21 +670,27 @@ def show_expression(objects, name):
             obj.hide_render = obj['iris_expression'] != name
 
 
-def build(x=0.0, y=0.0, body_col=None, glow_col=None):
+def build(x=0.0, y=0.0, body_col=None, glow_col=None, v2=False):
     """Build Iris standing at (x, y) and return its objects. Its parts go
     into body_col and its glowing parts into glow_col (the scene's own
-    collection by default); only the neutral eyes render."""
+    collection by default); only the neutral eyes render. With v2, build
+    Iris.v2 instead: the bandolier of ration cases, a small locker for
+    one more ration above it in place of the tall door, and smaller eyes."""
     global P
     scene_col = bpy.context.scene.collection
     P = Parts(body_col or scene_col, glow_col or scene_col)
     start = set(bpy.data.objects)
     build_canister()
     build_antenna()
-    build_door()
+    if v2:
+        build_bandolier()
+        build_door(FLOAT + 0.545, FLOAT + 0.67, 0.065, math.radians(18))
+    else:
+        build_door()
     build_arm(-1)
     build_arm(1)
     floor = build_hover()
-    build_eyes()
+    build_eyes(V2_EYE_SIZE if v2 else 1.0)
     objects = set(bpy.data.objects) - start
     # Shrink everything to SCALE, lift it to HOVER_Z, lean it back by
     # FACE_TILT and move it to (x, y); the floor glow stays on the floor.

@@ -24,7 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import robot_iris
 from robot_iris import EXPRESSIONS, FACE_HEIGHT, HOVER_Z, show_expression
 
-OUT = Path(__file__).resolve().parent / 'robot-iris'
+# `-- --v2` builds Iris.v2 (Stage 7) instead and renders only its neutral
+# eyes; `-- --out DIR` writes the images to DIR.
+ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+V2 = '--v2' in ARGS
+OUT = (Path(ARGS[ARGS.index('--out') + 1]).resolve() if '--out' in ARGS
+       else Path(__file__).resolve().parent / ('robot-iris-v2' if V2 else 'robot-iris'))
 OUT.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -48,7 +53,7 @@ body_col = bpy.data.collections.new('Iris body')
 glow_col = bpy.data.collections.new('Iris glow')
 scene.collection.children.link(body_col)
 scene.collection.children.link(glow_col)
-iris = robot_iris.build(0, 0, body_col, glow_col)
+iris = robot_iris.build(0, 0, body_col, glow_col, v2=V2)
 
 # Lights and camera as in the heroic scenes and export-sprites.py.
 for name, pos, power, size, color in [
@@ -140,7 +145,7 @@ def front_camera(target, ortho):
 EXPR_OUT = OUT / 'expr'
 EXPR_OUT.mkdir(exist_ok=True)
 face = Vector((0, 0, FACE_HEIGHT - 0.02))
-for name in EXPRESSIONS:
+for name in () if V2 else EXPRESSIONS:
     show_expression(iris, name)
     frame(0.35, 4.6, round(256 * 4.6 / 2.6))
     path = EXPR_OUT / f'iris-{name}.png'

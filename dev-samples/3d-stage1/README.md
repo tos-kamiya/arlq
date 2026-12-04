@@ -318,6 +318,13 @@ Rogue の服とズボンは青みのある黒に近い色にし、縁の光で�
 - `export-sprites.py` は、通常の目を `robot-iris.png`、ほかの表情を `robot-iris-<表情>.png` に書き出す（`-- --only iris iris-joy` のように指定できる）。
 - `build-robot-iris.py` は、同じモデルを単体で置き、全部の表情をゲームと同じ角度と正面から描いて `robot-iris/expr/` に書き出し、通常の目の拡大画像（ゲームと同じ角度・斜め横・正面）を `robot-iris/` に書き出す。`robot-iris/preview-expressions.sh` は全部の表情を1枚に並べた `robot-iris/preview-expressions.png` を、`robot-iris/preview-with-player.sh` はプレイヤーと並べた画像を作る。これらの画像は確認用で、リポジトリには置かない。
 
+ステージ7の Iris.v2 は、同じ `build()` に `v2=True` を渡して作る（遠征用の強化型。おしゃべり機能とともに感情の表出機能も減らされた設定）。
+
+- 兵糧のケース4本を差した革のベルトを、画面の左上から右下へ、弾帯のように斜めにかける（`build_bandolier()`）。ケースは緑がかった金属の円筒で、両端に真鍮のフタ、中央に革の留め輪。中身の有無にかかわらず、常に4本かけている。
+- 5つ目の兵糧は本体に収める。縦長の扉の代わりに、ベルトの上の右側に兵糧1つ分の小さい扉を付ける。
+- 目は Iris の0.6倍の大きさで、間隔も同じ割合で詰める（`V2_EYE_SIZE`）。
+- `build-robot-iris.py` に `-- --v2` を付けると Iris.v2 を作り、通常の目だけを描く。`-- --out DIR` で書き出し先を変えられる。
+
 ```bash
 # ゲーム用の画像（メンバーのシーンから。手順は「キャラクター素材の再生成」）
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --group members
