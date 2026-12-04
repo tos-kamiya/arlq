@@ -7,7 +7,9 @@ bridgehead (build-bridgehead.py) and the Stage 6 Dungeon Core at each of its
 four growth stages (build-dungeon-core.py). The bridgehead and Dungeon Core
 images are centred over their two and three cells here, at the game's
 scale, placed by their JSON (the bridgehead's may reach past its cells'
-sides).
+sides). A third row has Stage 7's up and down stairs through the outer wall
+row two floors share (the seam stairs, here between short walls) and a
+Dungeon Core shard.
 
     PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-terrain.py [--stage N]
 
@@ -44,7 +46,12 @@ ROWS = [
          ('FALLEN ROCKS', 23, 23)]),
     (7, [('BARRIER', 2, 3), ('BARRIER (GUARDIAN)', 6, 7), ('BRIDGEHEAD', 10, 11)]
      + [('CORE ' + growth.upper(), column, column + 2) for growth, column in CORES]),
+    (10, [('STAIRS UP (STAGE 7)', 3, 3), ('STAIRS DOWN (STAGE 7)', 9, 9),
+          ('CORE SHARD', 14, 14)]),
 ]
+# The game draws seam stairs only in the field's top (up) and bottom (down)
+# rows; here they stand in row 10.
+SEAM_STAIRS = {(3, 10): 'seam-up', (9, 10): 'seam-down'}
 LEFT, RIGHT = 1, CORES[-1][1] + 3
 # Barrier cells drawn as when Guardian reduces their damage near the player.
 REDUCED_BARRIERS = {(6, 7), (7, 7)}
@@ -66,11 +73,22 @@ field[4][20] = d.CHAR_COLLAPSE
 decor[4][23] = d.DECOR_FALLEN_ROCKS
 for x in (2, 3, 6, 7):
     field[7][x] = d.CHAR_BARRIER
+for (x, y), seam in SEAM_STAIRS.items():
+    field[y][x] = d.CHAR_STAIRS_UP if seam == 'seam-up' else d.CHAR_STAIRS_DOWN
+    for wall in (x - 2, x - 1, x + 1, x + 2):
+        field[y][wall] = d.CHAR_WALL
+draw_terrain = ui._draw_terrain
+ui._draw_terrain = lambda pos, char, layer, tint=None: draw_terrain(
+    pos, SEAM_STAIRS.get(tuple(pos), char) if char in (d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
+    else char, layer, tint)
+# One shard, in its first variant (core-shard.png).
+shard = d.CoreShard(14, 10)
+shard.uid = 0
 ui._barrier_look = lambda x, y: 'reduced' if (x, y) in REDUCED_BARRIERS else 'light'
 seen = [[1] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
 # The player stands outside the cropped area.
 player = d.Player(2, d.FIELD_HEIGHT - 2, level=8, lp=d.LP_INIT)
-ui.draw_stage(turn=0, player=player, entities=[], field=field, cur_torched=seen,
+ui.draw_stage(turn=0, player=player, entities=[shard], field=field, cur_torched=seen,
               torched=seen, known_types=set(), show_entities=False, stage_num=STAGE or 1,
               message='', decor=decor)
 ui.window.switch_to()

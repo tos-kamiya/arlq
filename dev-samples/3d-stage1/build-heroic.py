@@ -91,7 +91,8 @@ GRID_COLS, GRID_ROWS = 14, 8
 # the medium skin tone in the order J, H, R, K, G, D (Explorer), S (Fairy
 # Seer), Y (female and male for the Healer and Fairy Seer, whose hair
 # shows; the Dungeon Explorer, a dragon, has one build), the Stage 6 yawning cat and robot
-# Iris, the Stage 5 toy chest, and last the Stage 6 ivy.
+# Iris, the Stage 5 toy chest, and the Stage 6 ivy; a last row for Stage 7's
+# Iris.v2 and hurlhorn.
 MEMBER_LABELS = {'jester': 'JESTER', 'healer': 'HEALER', 'rogue': 'ROGUE', 'knight': 'KNIGHT',
                  'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER'}
 GENDER_LABELS = {'f': ' FEMALE', 'm': ' MALE', 'n': ''}
@@ -108,8 +109,8 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
          *[(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
            for job, gender in MEMBER_VARIANTS],
          ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
-         ('h', 'HURLHORN'), ('shard', 'CORE SHARD'),
-         *[(f'shard{k}', f'CORE SHARD {k + 1}') for k in range(1, 6)]]
+         # Stage 7: Iris.v2 and the hurlhorn start the last row.
+         ('iris2', 'ROBOT IRIS.V2'), ('h', 'HURLHORN')]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -146,10 +147,12 @@ PLAYER_TURNS = [(char + suffix, name + ' ' + label)
 ROW += [(char, name, 300 + 5 * k, 0) for k, (char, name) in enumerate(PLAYER_TURNS)]
 # The player collapsed from hunger, face down without a sword (player-collapsed.png).
 ROW += [('@_', 'PLAYER COLLAPSED', 400, 0)]
-# The Stage 7 Iris.v2 (robot_iris.py, v2), for sprite export only: the grid is full.
-ROW += [('iris2', 'ROBOT IRIS.V2', 450, 0)]
+# The Stage 7 Dungeon Core shards, for sprite export only (preview-terrain.py
+# shows the first).
+SHARDS = [('shard', 'CORE SHARD'), *[(f'shard{k}', f'CORE SHARD {k + 1}') for k in range(1, 6)]]
+ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
-            *(char for char, _ in PLAYER_TURNS), '@_', 'iris2')
+            *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS))
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -5454,7 +5457,7 @@ for row in range(GRID_ROWS):
         cx, cy = cell_centre(col, row)
         block('Floor tile', (cx, cy, -0.05), (CELL_W - 0.04, CELL_D - 0.04, 0.1),
               tile if (col + row) % 2 == 0 else tile_dark, 0.02)
-label('ARLQ / STAGE 1-6 / HEROIC RESIN', (0, CELL_D / 2 + 0.5, 0.0), 0.2)
+label('ARLQ / STAGE 1-7 / HEROIC RESIN', (0, CELL_D / 2 + 0.5, 0.0), 0.2)
 # Warm key, cool fill, strong back rim lights for glossy edges.
 for name, pos, power, size, color in [
         ('Key', (-4, -6, 8), 1000, 5, (1.0, 0.93, 0.85)),
