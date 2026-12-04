@@ -957,6 +957,11 @@ class PygletUI(PygletSettingsMixin):
             tile_color,
         )
 
+    def _draw_core_shard(self, entity: d.CoreShard, glyph) -> bool:
+        """Draw a Dungeon Core shard's glyph another way; True if done, so
+        the glyph is not painted as text. Text frontends keep "(*)"."""
+        return False
+
     def _draw_player(self, pos: d.Point, player: d.Player):
         """'@' in its foreground tone over a low/warning LP background cell."""
         foreground, background = ui_display.player_appearance(player)
@@ -1786,6 +1791,8 @@ class PygletUI(PygletSettingsMixin):
                 if (not bracket_over_wall
                         and not ui_display.core_bracket_is_clear(glyph, field, occupied, decor)):
                     continue
+            if isinstance(entity, d.CoreShard) and self._draw_core_shard(entity, glyph):
+                continue
             paint(glyph)
 
         if not floor_view:

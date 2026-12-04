@@ -108,7 +108,7 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
          *[(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
            for job, gender in MEMBER_VARIANTS],
          ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
-         ('h', 'HURLHORN')]
+         ('h', 'HURLHORN'), ('shard', 'CORE SHARD')]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -163,7 +163,7 @@ CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # their sizes, as they looked too large, with their eyes enlarged by as
 # much (BOVINE_EYE) so these stay as large on screen.
 SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
-            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
+            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'shard': 1.6, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
          'l': 1.4, 'n': 1.15, 'o': 1.25, 'C': 1.28, 'F': 1.52, "'": 1.7, '"': 1.7,
          'w': 1.52, 'W': 2.2, 'V': 1.4, 'k': 1.4, 'm': 1.35, 'f': 1.25, 'g': 1.3, 'e': 1.71, 'E': 1.98, 'X': 1.35, 'i': 2.1, 'p': 1.3, 'H': 1.8, 'I': 1.6, 'J': 1.6, 'K': 1.6, 'L': 1.7, 'S': 1.6,
          'rock': 2.5,
@@ -608,6 +608,15 @@ def buffalo(x, y):
          [0.04, 0.03, 0.06], hide, sides=6)
 
 
+# A Dungeon Core shard is the core crystal's tip cut this far from its
+# point, with this many uneven steps along each edge of its fracture face.
+SHARD_CUT = 0.6
+SHARD_EDGE_STEPS = 3
+# Which way its point lies.
+SHARD_POINTING = (0.9, 0.35, -0.12)
+# Small chips round it: position from its centre and size, before scaling.
+SHARD_CHIPS = ((-0.44, -0.10, 0.11), (-0.30, -0.33, 0.08), (0.06, -0.36, 0.095),
+               (0.40, -0.24, 0.075), (-0.50, 0.18, 0.07))
 # How far the Hurlhorn's head tilts down, snout first, against its body;
 # negative raises it, so the face looks up from the lowered body.
 HURLHORN_HEAD_TILT = math.radians(-8)
@@ -781,6 +790,59 @@ def hurlhorn(x, y):
     for obj in set(bpy.data.objects) - start:
         if not obj.name.startswith(('Hurlhorn leg', 'Hurlhorn hoof')):
             obj.matrix_world = body_tilt @ obj.matrix_world
+
+def core_shard(x, y):
+    """Stage 7 Dungeon Core shard: one of the six tips of the Stage 6 core's
+    violet octahedron (build-dungeon-core.py), broken off as a square pyramid
+    lying tilted on the floor, so that six of them would make the core
+    again. Cloudy, nearly opaque violet without the core's glow; only its
+    rough fracture face keeps a faint violet light. No pillars, eye or rays."""
+    crystal = material('Shard cloudy violet', (0.22, 0.08, 0.42), 0.15, 0.25, coat=0.8,
+                       rim=(0.6, 0.35, 1.0), rim_strength=0.35)
+    fracture = material('Shard fracture face', (0.30, 0.15, 0.48), 0.0, 0.7,
+                        emission=(0.55, 0.2, 1.0), strength=0.25)
+    rng = random.Random(7)
+    # The tip of a regular octahedron as wide as the core's crystal (half
+    # width 0.62; the core's own is taller, but its sharp tip looked too
+    # pointed here), broken off SHARD_CUT of the way from its point, apex
+    # along +z.
+    length = half = 0.62 * SHARD_CUT
+    corners = [(half, 0), (0, half), (-half, 0), (0, -half)]
+    rim = []
+    for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+        for k in range(SHARD_EDGE_STEPS):
+            t = k / SHARD_EDGE_STEPS
+            rim.append((ax + (bx - ax) * t, ay + (by - ay) * t, rng.uniform(-0.05, 0.05)))
+    # The fracture face: a jagged fan round a dented centre.
+    vertices = rim + [(0.0, 0.0, length), (rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), 0.06)]
+    apex, centre = len(rim), len(rim) + 1
+    n = len(rim)
+    faces = [(i, (i + 1) % n, apex) for i in range(n)]
+    faces += [(centre, (i + 1) % n, i) for i in range(n)]
+    # Fallen on its side, the point toward screen right and a little back
+    # and down, so the fracture face turns toward the camera at the left.
+    turn = Vector((0, 0, 1)).rotation_difference(
+        Vector(SHARD_POINTING).normalized()).to_matrix().to_4x4()
+    placed = [turn @ Vector(v) for v in vertices]
+    # Centred on the cell, resting on the floor.
+    mid = Vector(((min(v.x for v in placed) + max(v.x for v in placed)) / 2,
+                  (min(v.y for v in placed) + max(v.y for v in placed)) / 2,
+                  min(v.z for v in placed)))
+    placed = [(x + v.x - mid.x, y + v.y - mid.y, v.z - mid.z) for v in placed]
+    obj = mesh_object('Core shard', placed, faces, crystal, False)
+    obj.data.materials.append(fracture)
+    for face in obj.data.polygons:
+        face.material_index = 1 if centre in face.vertices else 0
+    # A few small chips of the same crystal scattered round it, mostly in
+    # front of the fracture face: uneven tetrahedra lying on the floor.
+    for cx, cy, size in SHARD_CHIPS:
+        chip = [Vector((-0.8, -0.5, 0)), Vector((0.9, -0.4, 0)), Vector((0, 0.9, 0)),
+                Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0.7, 1.1)))]
+        chip = [Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, 'Z') @ v for v in chip]
+        mesh_object('Core shard chip', [(x + cx + v.x * size, y + cy + v.y * size, v.z * size)
+                                        for v in chip],
+                    [(0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)], crystal, False)
+
 
 def amphibian_skin(name, color, spot, spots=6.0, transmission=0.15, rim=None,
                    rim_strength=0.0):
@@ -5256,7 +5318,7 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             '@C': lambda x, y: heroic_player(x, y, 'C'),
             '@K': lambda x, y: heroic_player(x, y, 'blessed'),
             'a': lambda x, y: amoeba(x, y, False),
-            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'h': hurlhorn, 'd': dragon,
+            'A': lambda x, y: amoeba(x, y, True), 'b': bison, 'B': buffalo, 'h': hurlhorn, 'shard': core_shard, 'd': dragon,
             'c': chimera, 'T': treasure, 'T-toy': lambda x, y: treasure(x, y, toy=True), 'M': lambda x, y: treasure(x, y, True), 'D': great_dragon, 'l': loop_spiral, 'n': nomicon, 'o': ocular,
             'C': lambda x, y: chimera(x, y, True), 'F': lambda x, y: great_dragon(x, y, True),
             "'": lambda x, y: rank_mark(x, y, 1), '"': lambda x, y: rank_mark(x, y, 2),

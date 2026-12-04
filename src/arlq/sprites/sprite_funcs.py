@@ -99,6 +99,8 @@ SPRITE_FILES = {
     'g': 'golem.png',
     'k': 'marksman.png',
     'h': 'hurlhorn.png',
+    # Stage 7 Dungeon Core shard (drawn for the "*" of its "(*)").
+    'shard': 'core-shard.png',
     'V': 'vortex.png',
     'w': 'wyrm.png',
     'W': 'dread-wyrm.png',
@@ -178,7 +180,8 @@ SPRITE_NAMES = {
     'B': 'Buffalo', 'c': 'Chimera', 'C': 'Rare Chimera', 'd': 'Komodo Dragon',
     'D': 'Dragon', 'T': 'Treasure', 'M': 'Mimic', 'l': 'Loop Fairy',
     'n': 'Nomicon', 'o': 'Ocular', 'F': 'Fire Drake', 'f': 'Flame Cobra',
-    'g': 'Golem', 'i': 'Ivy', 'k': 'Marksman', 'V': 'Vortex', 'w': 'Wyrm',
+    'g': 'Golem', 'i': 'Ivy', 'k': 'Marksman', 'h': 'Hurlhorn',
+    'shard': 'Dungeon Core Shard', 'V': 'Vortex', 'w': 'Wyrm',
     'W': 'Dread Wyrm', 'm': 'Spore', 'e': 'Erebus', 'E': 'Rare Erebus',
     'X': 'Caltrop Plant', 'p': 'Pegasus', 'H': 'High Elf', 'I': 'Isolated Elf',
     'J': 'Javelin Elf', 'K': 'Collector Elf', 'L': 'Lifebringer Elf',
@@ -1789,6 +1792,16 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         finally:
             self._horizontal_scroll_px = scroll
             self._camera_follow_player = follow
+
+    def _draw_core_shard(self, entity, glyph):
+        """A shard is its own sprite on the cell of its "*"; its brackets
+        are not drawn."""
+        if 'shard' not in self._sprite_images:
+            return False
+        if glyph.char == d.CHAR_DUNGEON_CORE:
+            self._draw_sprite((glyph.x, glyph.y), 'shard',
+                              self._tone_color(glyph.tone, glyph.dim))
+        return True
 
     def _draw_dungeon_core(self, pos):
         x, y = pos
