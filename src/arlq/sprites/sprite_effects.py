@@ -89,6 +89,22 @@ HURL_ARC_SEGMENTS = 32
 HURL_SHADOW_ALPHA = 90
 
 
+# Taking a Stage 7 seam stair has no dark screen: over the first half of
+# floor_transition_seconds the player walks SEAM_LEAVE cells from where it
+# was last drawn toward and over the stair, the way off the old floor,
+# fading out over the last SEAM_FADE of the half; over the second half it
+# walks SEAM_ARRIVE cells onto where it lands on the new floor, fading in.
+# The walk need not reach the screen's edge: the halves just end.
+# SEAM_STEPS_PER_HALF steps a half. Where the walk goes through a down
+# stair's dark opening (leaving down, arriving up), the figure is also
+# darkened toward SEAM_DARK there.
+SEAM_LEAVE = 1.0
+SEAM_ARRIVE = 1 / 3
+SEAM_DARK = 0.15
+SEAM_FADE = 0.6
+SEAM_STEPS_PER_HALF = 3
+
+
 # A picked-up Dungeon Core shard flares violet for a moment, then rises
 # above the player and fades, over SHARD_PICKUP_SECONDS (skipped when the
 # combat effect is off). Kept short and plain: shards are picked up often.
@@ -980,6 +996,9 @@ class SpriteEffectsMixin:
         seconds = self.floor_transition_seconds
         if seconds == 0 or '@' not in self._sprite_images:
             return
+        if self._seam_crossing(kind, exit_point):
+            self._draw_seam_transition(kind, player, exit_point)
+            return
         revealed = []
 
         def update(progress):
@@ -994,6 +1013,91 @@ class SpriteEffectsMixin:
         self._play_effect(
             seconds, lambda: self._create_floor_transition(kind, player, exit_point), update,
         )
+
+    def _seam_crossing(self, kind, exit_point):
+        """Whether the player took a Stage 7 stair in the edge row two floors
+        share: up in the top row, down in the bottom one."""
+        if (not self._seam_stairs or kind not in ('down', 'up') or exit_point is None
+                or self._next_view is None or self._last_stage_draw is None
+                or self.map_mode):
+            return False
+        field = self._last_stage_draw[1].get('field')
+        y = exit_point[1]
+        return bool(field) and y == (0 if kind == 'up' else len(field) - 1)
+
+    def _draw_seam_transition(self, kind, player, exit_point):
+        """The player walks off the old floor's edge down (or up) the seam
+        stair, and in over the new floor's opposite edge, with no dark screen
+        between."""
+        old_decor, old_view = self._last_stage_draw
+        new_view = self._next_view
+        new_player = new_view['player']
+        # Screen direction of the walk, in rows: down the screen going down.
+        way = 1 if kind == 'down' else -1
+        facing = 'down' if kind == 'down' else 'up'
+        # Where the player was last drawn: the cell before the stair, or the
+        # stair itself when it pushed on past the edge from there.
+        last = self._last_camera_player_pos
+        start = exit_point
+        if (last is not None and last[0] == exit_point[0]
+                and abs(last[1] - exit_point[1]) <= 1):
+            start = last[:2]
+        land = (new_player.x, new_player.y)
+        shown = []
+        parts = {}
+
+        def show(view, decor=None):
+            # The next view carries its own decor; the last drawn one keeps
+            # it apart, in _last_stage_draw.
+            self._player_hidden = True
+            try:
+                self.draw_stage(**{'decor': decor, **view})
+            finally:
+                self._player_hidden = False
+
+        def create():
+            unit = self._sprite_unit()
+            padding = max(1, round(self.scale))
+            parts['scale'] = 1.8 * max(1, unit - 2 * padding) / SPRITE_REFERENCE_PIXELS
+            picture = self._sprite_images[self._player_pose_sprite(player, facing, 'walk-right')]
+            figure = pyglet.sprite.Sprite(picture, batch=self.batch,
+                                          group=pyglet.graphics.Group(order=100000))
+            figure.scale = parts['scale']
+            parts['figure'] = figure
+            return [figure]
+
+        def update(progress):
+            second = progress >= 0.5
+            if len(shown) < 1 + second:
+                if second:
+                    show(new_view)
+                else:
+                    show(old_view, old_decor)
+                shown.append(True)
+            half = (progress - 0.5 if second else progress) * 2
+            if second:
+                (x, y), offset = land, -way * SEAM_ARRIVE * (1 - half)
+                alpha = min(1.0, half / SEAM_FADE)
+                # Coming up out of the opening of the floor above.
+                dark = kind == 'up'
+            else:
+                (x, y), offset = start, way * SEAM_LEAVE * half
+                alpha = min(1.0, (1 - half) / SEAM_FADE)
+                dark = kind == 'down'
+            shade = SEAM_DARK + (1 - SEAM_DARK) * alpha if dark else 1.0
+            step = int(half * SEAM_STEPS_PER_HALF) % 2
+            pose = 'walk-right' if step == 0 else 'walk-left'
+            picture = self._sprite_images[self._player_pose_sprite(player, facing, pose)]
+            figure, scale = parts['figure'], parts['scale']
+            if figure.image is not picture:
+                figure.image = picture
+            feet = self.window_height - (y + offset + 0.5) * self.cell_size_y
+            figure.x = self._field_col_x(x) + self.cell_size_x / 2 - picture.width * scale / 2
+            figure.y = feet - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale
+            figure.opacity = round(255 * alpha)
+            figure.color = self._display_color((round(255 * shade),) * 3)
+
+        self._play_effect(self.floor_transition_seconds, create, update)
 
     def _animate_floor_transition(self, kind, progress, fade_out):
         parts = self._transition_parts
