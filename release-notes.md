@@ -1,5 +1,26 @@
 # ARLQ Release Notes
 
+## 6.11.0 - 2026-12-05
+
+- Develop Stage 7, the Trial Dungeon (still a development stage, started
+  with `--stage 7`): one maze across six floors joined by stairs in the
+  edge rows they share, which the sword can also open; a bridgehead where
+  Iris.v2 brings rations and a return spell; collecting the six Dungeon
+  Core shards as the goal; outbound and return trails; and monsters
+  including the Hurlhorn, which throws a weaker player on past itself.
+- In `arlq-sprites`, add Stage 7 graphics and effects: the Hurlhorn and
+  its throw, Dungeon Core shards in six shapes with a pickup effect,
+  straight stairs through the outer walls that the player walks through
+  without a dark screen, the respawn mark drawn over those stairs,
+  Iris.v2's return spell, and the player kneeling when the shard search
+  is called off.
+- In `arlq-sprites`, the Stage 6 Dungeon Core and the Stage 7 shards stand
+  on violet light instead of yellow, so they no longer look like
+  unidentified monsters.
+- Show rewind trails in floor previews, accept shifted arrow keys in the
+  terminal floor preview, and refine the wall and vertical Marksman arrow
+  symbols in `arlq-cli --wide`.
+
 ## 6.10.14 - 2026-11-25
 
 - Show the F11 fullscreen shortcut on the `arlq-sprites` stage selection screen.
