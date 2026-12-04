@@ -1,6 +1,6 @@
 from arlq import defs as d
 from arlq import stage7
-from arlq.game_events import Hurled
+from arlq.game_events import Hurled, ShardCollected
 from arlq.game_session import GameSession
 from arlq.trace import TraceRecorder
 
@@ -185,3 +185,13 @@ def test_throw_breaks_the_expedition_trail_like_a_respawn():
     session.step((1, 0))
     # Only the cell stepped from and the landing cell: nothing in between.
     assert session.bridgehead_path[-2:] == [(1, (2, ROW)), (1, (20, ROW))]
+
+
+def test_picking_up_a_shard_reports_it_for_the_presentation():
+    session, current = _corridor_session()
+    shard = d.CoreShard(2, ROW)
+    current.entities.append(shard)
+    result = session.step((1, 0))
+    assert shard not in current.entities
+    assert [event for event in result.events if isinstance(event, ShardCollected)] == [
+        ShardCollected(1, (2, ROW), shard.uid)]

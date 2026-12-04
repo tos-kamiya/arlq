@@ -3,7 +3,7 @@
 from dataclasses import replace
 from time import monotonic
 
-from ..game_events import BarrierHit, Combat, FloorChanged, Hurled, Rewound
+from ..game_events import BarrierHit, Combat, FloorChanged, Hurled, Rewound, ShardCollected
 from ..presentation import play_turn_events
 
 
@@ -65,6 +65,9 @@ class Presenter:
                 events.append(event)
                 floor = result.floor_after
             elif isinstance(event, BarrierHit):
+                if visible(event.at):
+                    events.append(event)
+            elif isinstance(event, ShardCollected):
                 if visible(event.at):
                     events.append(event)
             elif isinstance(event, Hurled):

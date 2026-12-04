@@ -157,6 +157,9 @@ CAT_SPRITE = 'yawning-cat'
 SPRITE_FILES[CAT_SPRITE] = 'yawning-cat.png'
 # Dungeon Core shard sprites: 'shard' and 'shard1' to 'shard5'.
 SHARD_VARIANTS = 6
+# A shard's ground disc is the core's violet, not the text's yellow, which
+# is the unidentified monsters' "?" disc color.
+SHARD_DISC_COLOR = (150, 95, 235)
 IRIS_SPRITE = 'robot-iris'
 SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # The player's images facing up, left and right; facing down (the camera) is
@@ -1804,15 +1807,16 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if 'shard' not in self._sprite_images:
             return False
         if glyph.char == d.CHAR_DUNGEON_CORE:
-            # The shards are made one after another, so their uids pick
-            # different variants.
-            variant = entity.uid % SHARD_VARIANTS
-            key = f'shard{variant}' if variant else 'shard'
-            if key not in self._sprite_images:
-                key = 'shard'
-            self._draw_sprite((glyph.x, glyph.y), key,
-                              self._tone_color(glyph.tone, glyph.dim))
+            color = self._dim_color(SHARD_DISC_COLOR) if glyph.dim else SHARD_DISC_COLOR
+            self._draw_sprite((glyph.x, glyph.y), self._shard_sprite(entity.uid), color)
         return True
+
+    def _shard_sprite(self, uid):
+        """The shard's sprite key. The shards are made one after another,
+        so their uids pick different variants."""
+        variant = uid % SHARD_VARIANTS
+        key = f'shard{variant}' if variant else 'shard'
+        return key if key in self._sprite_images else 'shard'
 
     def _draw_dungeon_core(self, pos):
         x, y = pos

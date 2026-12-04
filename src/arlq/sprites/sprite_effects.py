@@ -89,6 +89,21 @@ HURL_ARC_SEGMENTS = 32
 HURL_SHADOW_ALPHA = 90
 
 
+# A picked-up Dungeon Core shard flares violet for a moment, then rises
+# above the player and fades, over SHARD_PICKUP_SECONDS (skipped when the
+# combat effect is off). Kept short and plain: shards are picked up often.
+# The flare is an additive violet copy of the shard, peaking at
+# SHARD_FLARE_PEAK of the time with a soft glow SHARD_GLOW_SIZE sprite units
+# across behind it; the shard rises SHARD_RISE cell heights, fading over
+# the last SHARD_FADE of the time.
+SHARD_PICKUP_SECONDS = 0.6
+SHARD_FLARE_COLOR = (190, 110, 255)
+SHARD_FLARE_PEAK = 0.15
+SHARD_GLOW_SIZE = 1.6
+SHARD_RISE = 1.3
+SHARD_FADE = 0.45
+
+
 # Iris's ration rises glowing above her as she hands it over. The image is
 # picked with Python's random, never the game's.
 IRIS_RATION_SECONDS = 0.7
@@ -896,6 +911,65 @@ class SpriteEffectsMixin:
             return [shadow, *parts, figure]
 
         self._play_effect(seconds, create)
+
+    def draw_shard_pickup(self, pos, uid) -> None:
+        """The picked-up shard flares violet, then rises above the player
+        standing on its cell and fades away."""
+        if self.combat_effect_seconds == 0 or self.map_mode:
+            return
+        key = self._shard_sprite(uid)
+        if key not in self._sprite_images:
+            return
+        picture = self._sprite_images[key]
+        if self._next_view is not None:
+            self.draw_stage(**self._next_view)
+        x, y = pos
+        parts = {}
+        additive = {"blend_src": pyglet.gl.GL_SRC_ALPHA, "blend_dest": pyglet.gl.GL_ONE}
+
+        def create():
+            glow_group = pyglet.graphics.Group(order=100001)
+            shard_group = pyglet.graphics.Group(order=100002)
+            flare_group = pyglet.graphics.Group(order=100003)
+            parts['glow'] = pyglet.sprite.Sprite(self._disc_image, batch=self.batch,
+                                                 group=glow_group, **additive)
+            parts['glow'].color = self._display_color(SHARD_FLARE_COLOR)
+            parts['shard'] = pyglet.sprite.Sprite(picture, batch=self.batch, group=shard_group)
+            parts['shard'].color = self._display_color((255, 255, 255))
+            parts['flare'] = pyglet.sprite.Sprite(picture, batch=self.batch, group=flare_group,
+                                                  **additive)
+            parts['flare'].color = self._display_color(SHARD_FLARE_COLOR)
+            return [parts['glow'], parts['shard'], parts['flare']]
+
+        def update(progress):
+            unit = self._sprite_unit()
+            padding = max(1, round(self.scale))
+            scale = 1.8 * max(1, unit - 2 * padding) / SPRITE_REFERENCE_PIXELS
+            cx = self._field_col_x(x) + self.cell_size_x / 2
+            # Rising faster at first, easing to a stop.
+            rise = 1 - (1 - progress) ** 2
+            feet = (self.window_height - (y + 0.5) * self.cell_size_y
+                    + SHARD_RISE * rise * self.cell_size_y)
+            fade = min(1.0, (1 - progress) / SHARD_FADE)
+            flare = (progress / SHARD_FLARE_PEAK if progress < SHARD_FLARE_PEAK
+                     else max(0.0, 1 - (progress - SHARD_FLARE_PEAK) / 0.35))
+            left = cx - picture.width * scale / 2
+            bottom = feet - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale
+            for name in ('shard', 'flare'):
+                sprite = parts[name]
+                sprite.scale = scale
+                sprite.x, sprite.y = left, bottom
+            parts['shard'].opacity = round(255 * fade)
+            parts['flare'].opacity = round(255 * flare * fade)
+            size = SHARD_GLOW_SIZE * unit
+            glow = parts['glow']
+            glow.scale_x = size / self._disc_image.width
+            glow.scale_y = size / self._disc_image.height
+            glow.x = cx - size / 2
+            glow.y = bottom + picture.height * scale / 2 - size / 2
+            glow.opacity = round(160 * flare * fade)
+
+        self._play_effect(SHARD_PICKUP_SECONDS, create, update)
 
     def draw_floor_transition(self, kind, player, exit_point=None) -> None:
         """Show the moment between floors: on the landing of the stairs the

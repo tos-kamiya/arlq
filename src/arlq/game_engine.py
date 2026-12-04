@@ -36,6 +36,7 @@ from .game_events import (
     GameEvent,
     Hurled,
     PlayerRespawned,
+    ShardCollected,
     WallEvent,
     _emit,
 )
@@ -1902,6 +1903,8 @@ def _process_multi_floor_turn(
                 [previous, *((member.x, member.y) for member in player.members)],
             )
             _emit(events, combat_event)
+        if isinstance(entity, d.CoreShard):
+            _emit(events, ShardCollected(floor[0], (entity.x, entity.y), entity.uid))
         contact_origin = (player.x, player.y)
         contact = _resolve_contact(
             hit,
