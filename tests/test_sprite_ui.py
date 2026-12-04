@@ -55,7 +55,7 @@ def sprite_ui(monkeypatch):
                         lambda x, y, width, height, **kwargs: SimpleNamespace(
                             x=x, y=y, width=width, height=height, **kwargs))
     monkeypatch.setattr(PygletUI, '_draw_field_text',
-                        lambda self, *args: self.text_calls.append(args))
+                        lambda self, *args, **kwargs: self.text_calls.append(args))
     monkeypatch.setattr(ui, '_draw_ground_disc', lambda *args, **kwargs: ui.outlines.append(args))
     monkeypatch.setattr(import_module('pyglet.sprite'), 'Sprite',
                         lambda picture, **kwargs: SimpleNamespace(image=picture, **kwargs))

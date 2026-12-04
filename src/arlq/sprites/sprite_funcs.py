@@ -344,6 +344,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _player_sinking = False
     # Set while a Hurlhorn's throw draws the next frame without the player.
     _player_hidden = False
+    stairs_under_checkpoint = True
     _seam_stairs = False
 
     def _initialize_state(self):
@@ -1727,6 +1728,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                 if not self._intersects_window(left - padding,
                                                self._text_width(text, bold) + 2 * padding):
                     return
+            if text == '+':
+                # The respawn mark stands over a Stage 7 stair drawn on its cell.
+                return super()._draw_field_text((x, y - FIELD_TEXT_RAISE), text, color, bold,
+                                                group=self._row_group(y, 'mark'))
             return super()._draw_field_text((x, y - FIELD_TEXT_RAISE), text, color, bold)
         tribe = d.CHAR_TO_MONSTER_TRIBE.get(text)
         met_elf = tribe is not None and tribe.is_elf and not bold

@@ -298,6 +298,9 @@ class PygletUI(PygletSettingsMixin):
     show_treasure_brackets = True
     show_core_brackets = True
     show_treasure_sparkles = True
+    # A text cell shows one character, so a Stage 7 respawn "+" replaces the
+    # stair under it; the sprite GUI draws the "+" over the stair.
+    stairs_under_checkpoint = False
     dim_protected_hazards = True
     # Whether draw_floor_transition shows a still (and Settings offers its time).
     supports_floor_transition = False
@@ -1108,11 +1111,12 @@ class PygletUI(PygletSettingsMixin):
         """Draws a revealed Collapse pit (`O`)."""
         self._draw_field_text(pos, d.CHAR_COLLAPSE, COLOR_MAP[CI_YELLOW])
 
-    def _draw_field_text(self, pos: d.Point, text: str, color: tuple[int, int, int], bold: bool = False):
+    def _draw_field_text(self, pos: d.Point, text: str, color: tuple[int, int, int],
+                         bold: bool = False, group=None):
         """Draws text at a field grid cell (never an edge column), applying
         the same grid alignment as the other field columns."""
         self._draw_text(pos, text, color, bold=bold,
-                        x_offset=self._field_text_x_offset())
+                        x_offset=self._field_text_x_offset(), group=group)
 
     def _draw_loop_trail(self, pos: d.Point, dim: bool = False):
         x, y = pos
@@ -1651,6 +1655,7 @@ class PygletUI(PygletSettingsMixin):
 
                 if discovered and cell in d.STAIR_CHARS:
                     if not (stage_num == 7 and not floor_view
+                            and not self.stairs_under_checkpoint
                             and checkpoint == (x, y) and checkpoint != (px, py)):
                         self._draw_stairs((x, y), cell)
                 elif discovered and cell == d.CHAR_GOLEM_WALL:
