@@ -1,5 +1,13 @@
 # ARLQ Release Notes
 
+## 6.11.1 - 2026-12-05
+
+- In `arlq-sprites`, give Stage 7's Iris.v2 her own look instead of Iris's:
+  a bandolier of four ration cases across her body, a small locker for one
+  more ration, and smaller eyes.
+- In `arlq-sprites`, narrow the plates of Stage 7's down stairs through the
+  outer walls to the width of the up stairs' plates.
+
 ## 6.11.0 - 2026-12-05
 
 - Develop Stage 7, the Trial Dungeon (still a development stage, started
