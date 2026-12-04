@@ -660,14 +660,38 @@ def test_stage7_return_uses_adjacent_history_cells_and_requires_a_complete_route
     assert session.return_direction() is None
 
 
+def _steps_to_cell_off_bridgehead_edge(session):
+    """Two steps over plain floor outside the bridgehead whose second ends
+    on a cell not touching it, so the return walk from there must go back
+    over the trail instead of straight into the bridgehead."""
+    current = session.floors[session.floor[0]]
+    in_bridgehead = game_engine.bridgehead.in_bridgehead
+    moves = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+    def open_point(point):
+        return (current.field[point[1]][point[0]] == d.CHAR_FLOOR
+                and not in_bridgehead(current, point))
+
+    start = (session.player.x, session.player.y)
+    for first in moves:
+        near = (start[0] + first[0], start[1] + first[1])
+        if not open_point(near):
+            continue
+        for second in moves:
+            target = (near[0] + second[0], near[1] + second[1])
+            if open_point(target) and not any(
+                    in_bridgehead(current, (target[0] + dx, target[1] + dy))
+                    for dx, dy in moves):
+                return first, second
+    raise AssertionError("no cell two steps off the bridgehead's edge")
+
+
 def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatch):
     session = GameSession(7)
     iris = _recruit_iris(session)
-    home = session.floors[0].bridgehead
-    move = _open_move(session)
+    move, target_move = _steps_to_cell_off_bridgehead_edge(session)
     session.step(move)
     near = (session.player.x, session.player.y)
-    target_move = _open_move(session)
     target = (near[0] + target_move[0], near[1] + target_move[1])
     landing = (near[0], near[1] + 2)
 
