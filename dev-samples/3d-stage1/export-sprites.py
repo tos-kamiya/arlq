@@ -65,6 +65,8 @@ models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treas
            *[('iris' if expr == 'neutral' else 'iris-' + expr,
               'robot-iris' if expr == 'neutral' else 'robot-iris-' + expr, (0, 0))
              for expr in IRIS_EXPRESSIONS],
+           # Iris.v2 (Stage 7) in her neutral eyes only.
+           ('iris2', 'robot-iris-v2', (0, 0)),
            ('ration-hyorogan', 'ration-hyorogan', (0, 0)),
            ('ration-hardtack', 'ration-hardtack', (0, 0)),
            ('ration-jerky', 'ration-jerky', (0, 0))]
@@ -87,14 +89,14 @@ for char, name, (x, y) in models:
             obj.data.transform(Matrix.Scale(HEROIC_PLAYER_SIZE, 4))
     else:
         # Iris's expressions are one model with every set of eyes.
-        model = 'iris' if char.startswith('iris') else char
+        model = 'iris' if char.startswith('iris-') else char
         x, y = scene['sprite_centers'][model]
         selected = {obj for obj in scene.objects if obj.get('sprite')
                     and obj.users_collection[0].name.startswith('Character ' + model + ' ')}
     for obj in scene.objects:
         obj.hide_render = obj not in selected and obj.type not in ('LIGHT', 'CAMERA')
-    if char.startswith('iris'):
-        show_expression(selected, char[len('iris-'):] or 'neutral')
+    if char in ('iris', 'iris2') or char.startswith('iris-'):
+        show_expression(selected, char[len('iris-'):] if char.startswith('iris-') else 'neutral')
     camera = scene.camera
     # The lights are aimed at the scene origin; move them with the
     # character so every sprite is lit the same way wherever it stands.

@@ -412,7 +412,8 @@ def preview_entity_glyphs(
         return core_shard_glyphs(entity)
     if isinstance(entity, d.PartyMember):
         return [FieldGlyph(
-            entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True
+            entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True,
+            member_role=entity.role,
         )]
     if isinstance(entity, d.Collapse):
         return [FieldGlyph(entity.x, entity.y, "?", "yellow", bold=True)]
@@ -509,7 +510,8 @@ def revealed_entity_glyphs(
         return core_shard_glyphs(entity)
     if isinstance(entity, d.PartyMember):
         return [FieldGlyph(
-            entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True
+            entity.x, entity.y, d.MEMBER_GLYPHS[entity.role], "member_waiting", bold=True,
+            member_role=entity.role,
         )]
     if isinstance(entity, d.Collapse):
         return [FieldGlyph(entity.x, entity.y, "?", "yellow", bold=True)]

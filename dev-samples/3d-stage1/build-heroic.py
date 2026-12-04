@@ -146,8 +146,10 @@ PLAYER_TURNS = [(char + suffix, name + ' ' + label)
 ROW += [(char, name, 300 + 5 * k, 0) for k, (char, name) in enumerate(PLAYER_TURNS)]
 # The player collapsed from hunger, face down without a sword (player-collapsed.png).
 ROW += [('@_', 'PLAYER COLLAPSED', 400, 0)]
+# The Stage 7 Iris.v2 (robot_iris.py, v2), for sprite export only: the grid is full.
+ROW += [('iris2', 'ROBOT IRIS.V2', 450, 0)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
-            *(char for char, _ in PLAYER_TURNS), '@_')
+            *(char for char, _ in PLAYER_TURNS), '@_', 'iris2')
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -172,7 +174,7 @@ SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
          'ration-hyorogan': 1.4, 'ration-hardtack': 1.3, 'ration-jerky': 1.45,
          'cat': 1.2,
          # Iris is built at its own size, hovering at the player's shoulder height.
-         'iris': 1.0}
+         'iris': 1.0, 'iris2': 1.0}
 # Each party member job is one size for both genders and every skin tone.
 MEMBER_SIZES = {'jester': 1.3, 'healer': 1.4, 'rogue': 1.42, 'knight': 1.79, 'guardian': 1.49,
                 'explorer': 1.49, 'seer': 1.3}
@@ -5351,6 +5353,7 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             'H': high_elf, 'I': isolated_elf, 'J': javelin_elf, 'K': collector_elf,
             'L': lifebringer_elf, 'S': sylvan_elf, 'rock': golem_rock,
             'cat': yawning_cat, 'iris': lambda x, y: robot_iris.build(x, y),
+            'iris2': lambda x, y: robot_iris.build(x, y, v2=True),
             'ration-hyorogan': hyorogan, 'ration-hardtack': hardtack, 'ration-jerky': jerky,
             **{f'{job}-{gender}-{tone}': member_builder(job, gender, tone)
                for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES}}

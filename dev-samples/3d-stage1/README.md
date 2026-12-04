@@ -154,7 +154,7 @@ GUI側の1.8倍表示と強弱・状態の色表示は維持する。
 | シーン | 中身 |
 | --- | --- |
 | `characters-monsters-angle60.blend` | モンスター、宝箱（ミミックと並べるため）、ゴーレムの岩、強化の印 |
-| `characters-members-angle60.blend` | ステージ5のパーティーメンバー（肌の色3種類ずつ）、ステージ6のあくび猫とロボットのアイリス |
+| `characters-members-angle60.blend` | ステージ5のパーティーメンバー（肌の色3種類ずつ）、ステージ6のあくび猫とロボットのアイリス、ステージ7の Iris.v2 |
 | `characters-others-angle60.blend` | プレイヤー、仲間、エルフ |
 
 `build-heroic.py` は3つのシーンを別々のBlenderで同時に作り、そのあと全体プレビューを描く。全体プレビューは、`others` のシーンを開いて、ほかの2つのシーンのキャラクターを読み込んで描く。並び（`ORDER`）は3つのシーンで共通なので、どのシーンでもキャラクターの位置は変わらない。全体プレビューだけを描く方法はなく、描くときは3つのシーンも作り直す。
@@ -324,16 +324,18 @@ Rogue の服とズボンは青みのある黒に近い色にし、縁の光で�
 - 5つ目の兵糧は本体に収める。縦長の扉の代わりに、ベルトの上の右側に兵糧1つ分の小さい扉を付ける。
 - 目は Iris の0.6倍の大きさで、間隔も同じ割合で詰める（`V2_EYE_SIZE`）。
 - `build-robot-iris.py` に `-- --v2` を付けると Iris.v2 を作り、通常の目だけを描く。`-- --out DIR` で書き出し先を変えられる。
+- `build-heroic.py` はメンバーのシーンに `iris2` として置く。全体プレビューのマスは埋まっているので並べない（`OFF_GRID`）。`export-sprites.py` は通常の目だけを `robot-iris-v2.png` に書き出し、スプライトGUIは Iris.v2 をこの画像で描く。
 
 ```bash
 # ゲーム用の画像（メンバーのシーンから。手順は「キャラクター素材の再生成」）
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --group members
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --preview-only
 (cd dev-samples/3d-stage1/heroic && convert preview-angle60.png -quality 90 preview-angle60.jpg && rm preview-angle60.png)
-blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/export-sprites.py -- --only iris iris-joy iris-worry iris-panic iris-surprise iris-curious iris-idle
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/export-sprites.py -- --only iris iris-joy iris-worry iris-panic iris-surprise iris-curious iris-idle iris2
 .venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/characters/robot-iris*.png
 # 確認用の画像（単体のモデルから。約2分）
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-robot-iris.py
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-robot-iris.py -- --v2
 sh dev-samples/3d-stage1/robot-iris/preview-expressions.sh
 sh dev-samples/3d-stage1/robot-iris/preview-with-player.sh
 ```

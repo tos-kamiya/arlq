@@ -195,7 +195,7 @@ MEMBER_YAWNING_CAT = "Yawning Cat"
 MEMBER_FAIRY_SEER = "Fairy Seer"
 MEMBER_IRIS = "Iris"
 # Stage 7's upgraded Iris: more supplies, an escape spell, and few words.
-# It borrows Iris's glyph and sprite for now.
+# It shares Iris's glyph; the sprite GUI draws it with its own sprite.
 MEMBER_IRIS_V2 = "Iris.v2"
 IRIS_ROLES = frozenset({MEMBER_IRIS, MEMBER_IRIS_V2})
 MEMBERS_BLOCKED_BY_BARRIERS = frozenset({MEMBER_FAIRY_SEER, MEMBER_HEALER, MEMBER_JESTER})
