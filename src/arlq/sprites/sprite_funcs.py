@@ -157,9 +157,10 @@ CAT_SPRITE = 'yawning-cat'
 SPRITE_FILES[CAT_SPRITE] = 'yawning-cat.png'
 # Dungeon Core shard sprites: 'shard' and 'shard1' to 'shard5'.
 SHARD_VARIANTS = 6
-# A shard's ground disc is the core's violet, not the text's yellow, which
-# is the unidentified monsters' "?" disc color.
-SHARD_DISC_COLOR = (150, 95, 235)
+# The ground disc of the Stage 6 Dungeon Core and of a Stage 7 shard is the
+# core's violet, not the text's yellow, which is the unidentified monsters'
+# "?" disc color.
+CORE_DISC_COLOR = (150, 95, 235)
 IRIS_SPRITE = 'robot-iris'
 SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # The player's images facing up, left and right; facing down (the camera) is
@@ -1807,7 +1808,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if 'shard' not in self._sprite_images:
             return False
         if glyph.char == d.CHAR_DUNGEON_CORE:
-            color = self._dim_color(SHARD_DISC_COLOR) if glyph.dim else SHARD_DISC_COLOR
+            color = self._dim_color(CORE_DISC_COLOR) if glyph.dim else CORE_DISC_COLOR
             self._draw_sprite((glyph.x, glyph.y), self._shard_sprite(entity.uid), color)
         return True
 
@@ -1824,7 +1825,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cx = self._field_col_x(x) + self.cell_size_x / 2
         cy = (y + 0.5) * self.cell_size_y
         shade = 1.0 if self._cur_torched is not None and self._cur_torched[y][x] else TERRAIN_EXPLORED_SHADE
-        glow = self._display_color(tuple(round(c * shade) for c in COLOR_MAP[CI_YELLOW]))
+        glow = self._display_color(tuple(round(c * shade) for c in CORE_DISC_COLOR))
         self._draw_ground_disc(cx, cy, GROUND_DISC_RADIUS * self._sprite_unit(), glow)
         width, left, bottom, scale_x, scale_y = self._dungeon_core_placement(pos, image)
         light = self._dungeon_core_light_images.get(self._dungeon_core_growth)
