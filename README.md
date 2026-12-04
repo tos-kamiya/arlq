@@ -441,6 +441,7 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 The dungeon has six floors. One room on floor 5 and two rooms on floor 6 are filled with walls.
 Each floor contains one Buffalo (`B`), a powerful source of LP recovery.
 Each floor also contains one Golem (`g`).
+Each floor has three Hurlhorns (`h'`), standing where a straight vertical flight can carry you far. Stepping into one while your attack is too low throws you on past it in the direction you moved, instead of a respawn, for 1 LP. You fly until just before the first wall, door, barrier, stair, pit, or other character; caltrops and shards on the way are flown over, and only the landing cell's effects apply. If the cell beyond it is blocked, you lose 1 LP and stay where you are. You keep your item and checkpoint, and the expedition trail breaks as it does on a respawn. With enough attack, you defeat it as usual.
 The status line shows shards collected out of six; `[(*)x2]` on the message
 line means two have been collected since the last emergency return.
 From floor 4 onward, short walls extend into some rooms.

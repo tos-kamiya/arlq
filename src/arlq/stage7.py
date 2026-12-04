@@ -239,6 +239,7 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
             if diagonal:
                 _place_diagonal_twin(current, current.entities[-1], avoid)
         stage56.initialize_monster_barriers(current)
+        _place_hurlhorns(current, d.STAGE7_HURLHORNS_PER_FLOOR, avoid)
     return floors, player
 
 
@@ -312,6 +313,90 @@ def collect_core_shard(current: Floor, player: d.Player, shard: d.CoreShard) -> 
         return trp("-- You collected every Dungeon Core shard!", 9)
     return trp("-- You picked up a Dungeon Core shard ({n}/{total}).", 7).format(
         n=player.core_shards, total=player.core_shards_needed)
+
+
+_CARDINALS: tuple[d.Point, ...] = ((0, -1), (1, 0), (0, 1), (-1, 0))
+# A thrown player flies over these; anything else ends the flight before it.
+_HURL_FLIGHT_CELLS = (d.CHAR_FLOOR, d.CHAR_CALTROP)
+
+
+def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Point]:
+    """Cells a Hurlhorn's throw carries the player over from start, in order;
+    the last is the landing cell. Walls, doors, barriers, stairs, pits, the
+    map edge and other characters stop the flight. Shards are flown over."""
+    blockers = {(e.x, e.y) for e in current.entities
+                if isinstance(e, (d.Monster, d.Fairy, d.PartyMember))}
+    field = current.field
+    path = []
+    x, y = start
+    while True:
+        x, y = x + direction[0], y + direction[1]
+        if (not (0 <= y < len(field) and 0 <= x < len(field[y]))
+                or field[y][x] not in _HURL_FLIGHT_CELLS or (x, y) in blockers):
+            return path
+        path.append((x, y))
+
+
+def hurlhorn_throw(
+    current: Floor, player: d.Player, previous: d.Point
+) -> Optional[tuple[d.Monster, list[d.Point]]]:
+    """The lone Hurlhorn the player just stepped into, too strong for the
+    player to defeat, with the flight on past it in the step's direction.
+    The path is empty when the cell beyond the Hurlhorn is blocked."""
+    hurlhorn = next(
+        (e for e in current.entities
+         if isinstance(e, d.Monster) and e.active and e.tribe.char == "h"
+         and (e.x, e.y) == (player.x, player.y)),
+        None,
+    )
+    if (hurlhorn is None or (player.x, player.y) == previous
+            or stage56.monster_party(current, hurlhorn) != [hurlhorn]
+            or d.current_player_attack(player) >= d.monster_level(hurlhorn)):
+        return None
+    dx, dy = player.x - previous[0], player.y - previous[1]
+    direction = ((dx > 0) - (dx < 0), (dy > 0) - (dy < 0))
+    return hurlhorn, hurl_path(current, (player.x, player.y), direction)
+
+
+def _hurlhorn_vertical_flights(current: Floor, point: d.Point) -> list[list[d.Point]]:
+    """The throws a Hurlhorn at point gives a player stepping in from above
+    or below."""
+    flights = []
+    for dy in (-1, 1):
+        x, y = point[0], point[1] - dy
+        if current.field[y][x] == d.CHAR_FLOOR:
+            flights.append(hurl_path(current, point, (0, dy)))
+    return flights
+
+
+def _place_hurlhorns(current: Floor, count: int, avoid: set[d.Point]) -> None:
+    """Place lone h' Hurlhorns, preferring spots where a vertical throw is at
+    least STAGE7_HURLHORN_MIN_FLIGHT cells long, off the flights of those
+    already placed."""
+    for _ in range(count):
+        monsters = {(e.x, e.y) for e in current.entities if isinstance(e, d.Monster)}
+        flown = {point for e in current.entities
+                 if isinstance(e, d.Monster) and e.tribe.char == "h"
+                 for flight in _hurlhorn_vertical_flights(current, (e.x, e.y))
+                 for point in flight}
+        candidates = [
+            point for point in stage56._open_points(current)
+            if point not in avoid and point not in flown
+            and tile_at(point) not in current.monster_spawn_blocked_rooms
+            and all((point[0] + dx, point[1] + dy) not in monsters
+                    for dx, dy in _CARDINALS)
+        ]
+        if not candidates:
+            return
+        reach = {point: max(map(len, _hurlhorn_vertical_flights(current, point)), default=0)
+                 for point in candidates}
+        good = [point for point in candidates
+                if reach[point] >= d.STAGE7_HURLHORN_MIN_FLIGHT]
+        if good:
+            x, y = rand.choice(sorted(good))
+        else:
+            x, y = max(sorted(candidates), key=lambda point: reach[point])
+        current.entities.append(d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2))
 
 
 def _shuffled(items):

@@ -1788,6 +1788,29 @@ def _process_multi_floor_turn(
             )
         elif stage_num == 7:
             stage7.return_waiting_iris(floors, player, floor[0])
+    # Stepping into a Hurlhorn too strong to defeat throws the player on past
+    # it instead of a respawn: 1 LP and the move, nothing else. The rest of
+    # the turn then runs at the landing cell.
+    hurl_damage = 0.0
+    throw = None
+    if stage_num == 7 and not (standing_on_collapse or collapse_transition):
+        throw = stage7.hurlhorn_throw(current, player, previous)
+    if throw is not None:
+        hurlhorn, path = throw
+        player.x, player.y = path[-1] if path else previous
+        hurl_lp = player.lp
+        player.lp -= d.HURLHORN_LP_DAMAGE
+        hurl_damage = hurl_lp - player.lp
+        hurlhorn_key = d.monster_type_key(hurlhorn)
+        player.known_monsters.add(hurlhorn_key)
+        player.last_encounter_party = d.monster_variant_label("h", hurlhorn.empowered)
+        player.last_contact_monster = (floor[0], hurlhorn.x, hurlhorn.y)
+        if trace is not None:
+            trace.record_contact({"type": "monster", "id": hurlhorn_key,
+                                  "outcome": "hurled", "to": [player.x, player.y]})
+            trace.record_damage("hurlhorn")
+        if repeat_stop_reasons is not None:
+            repeat_stop_reasons.add("hurled")
     guardian_reduced_hazard = d.has_member(player, d.MEMBER_GUARDIAN) and (
         current.field[player.y][player.x] == d.CHAR_BARRIER
     )
@@ -1816,7 +1839,7 @@ def _process_multi_floor_turn(
     if _ivy_attack(current, player, trace):
         if repeat_stop_reasons is not None:
             repeat_stop_reasons.add("ivy_hit")
-    hazard_damage = max(0, old_hazard_lp - player.lp)
+    hazard_damage = max(0, old_hazard_lp - player.lp) + hurl_damage
     if mouse_move and hazard_damage and repeat_stop_reasons is not None:
         repeat_stop_reasons.add("damage")
     if hazard_damage or player.marksman_damage_prevented:

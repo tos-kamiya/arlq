@@ -141,6 +141,12 @@ from .stage_data import (
     STAGE7_SWORD_CARRIERS_PER_FLOOR as STAGE7_SWORD_CARRIERS_PER_FLOOR,
 )
 from .stage_data import (
+    STAGE7_HURLHORNS_PER_FLOOR as STAGE7_HURLHORNS_PER_FLOOR,
+)
+from .stage_data import (
+    STAGE7_HURLHORN_MIN_FLIGHT as STAGE7_HURLHORN_MIN_FLIGHT,
+)
+from .stage_data import (
     STAGE_BOSSES as STAGE_BOSSES,
 )
 from .stage_data import (
@@ -353,6 +359,7 @@ CALTROP_WIDTH_EXPANSION_RATIO: float = 1.0
 CALTROP_LP_DAMAGE: int = 3
 MARKSMAN_LP_DAMAGE: int = 4
 IVY_LP_DAMAGE: int = 4
+HURLHORN_LP_DAMAGE: int = 1
 BARRIER_LP_DAMAGE: int = 30
 GUARDIAN_BARRIER_LP_DAMAGE: int = 5
 
@@ -883,6 +890,9 @@ MONSTER_TRIBES: list[MonsterTribe] = [
     ),
     _MT("i", 50, MIN_FOOD),  # Ivy
     _MT("k", 80, MIN_FOOD, experience=3),  # Marksman
+    # Hurlhorn: weaker than k, but Stage 7 has only h' (level 160), which
+    # throws a weaker player on past itself instead of defeating them.
+    _MT("h", 50, MIN_FOOD),
     _MT(
         "M",
         1,
@@ -1063,7 +1073,7 @@ MEMBER_STAGE_ROSTER_TRIBES: list[MonsterTribe] = _get_member_stage_roster_tribes
 
 _STAGE7_VARIANTS = {
     member for floor in STAGE7_PARTIES for party in floor for member in party
-} | set(STAGE7_SCATTERED_MONSTERS) | {("c", 1)}
+} | set(STAGE7_SCATTERED_MONSTERS) | {("c", 1), ("h", 2)}
 STAGE7_ROSTER_TRIBES: list[MonsterTribe] = sorted(
     (_empowered_strength_tribe(char, rank) for char, rank in _STAGE7_VARIANTS),
     key=lambda tribe: (-tribe.level, tribe.char),

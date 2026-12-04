@@ -321,6 +321,11 @@ STAGE7_PAIR_PERCENT = 50
 STAGE7_DIAGONAL_PAIR_CHARS: tuple[str, ...] = ("k",)
 # Sword carriers (c) on every floor; a sword opens the walls between floors.
 STAGE7_SWORD_CARRIERS_PER_FLOOR = 3
+# Hurlhorns (h', rank 2 only) on every floor. Each prefers a spot where a
+# vertical throw carries the player at least this many cells: more than a
+# room's height, so the flight goes through a corridor into the next room.
+STAGE7_HURLHORNS_PER_FLOOR = 3
+STAGE7_HURLHORN_MIN_FLIGHT = 7
 
 STAGE_RUNTIME_ELVES: dict[int, tuple[str, ...]] = {
     3: ("C", "I"),

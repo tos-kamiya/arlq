@@ -249,6 +249,7 @@ def test_stage7_starts_at_bridgehead_with_iris_candidate_and_parties():
                            if isinstance(e, d.Monster))
         expected = Counter(member for party in parties for member in party)
         expected[("c", 1)] += d.STAGE7_SWORD_CARRIERS_PER_FLOOR
+        expected[("h", 2)] += d.STAGE7_HURLHORNS_PER_FLOOR
         assert not expected - monsters
         assert {char for char, _ in monsters - expected} <= {
             char for char, _ in expected} | {char for char, _ in d.STAGE7_SCATTERED_MONSTERS}
@@ -421,7 +422,7 @@ def test_stage7_strength_gauge_matches_all_placed_monster_variants():
     for floor_index in range(len(session.floors)):
         roster = session.view(floor_index)["stage_roster"]
         assert {tribe.char for tribe in roster} == actual
-        assert {tribe.char for tribe in roster if "'" in tribe.char or '"' in tribe.char} == {"V'"}
+        assert {tribe.char for tribe in roster if "'" in tribe.char or '"' in tribe.char} == {"V'", "h'"}
         assert [tribe.level for tribe in roster] == sorted(
             (tribe.level for tribe in roster), reverse=True)
 
@@ -435,7 +436,8 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
         for index, current in enumerate(session.floors):
             monsters = Counter((e.tribe.char, e.empowered) for e in current.entities
                                if isinstance(e, d.Monster))
-            base = lineup + (Counter({("a", 1): 4}) if index == 0 else Counter())
+            base = lineup + Counter({("h", 2): d.STAGE7_HURLHORNS_PER_FLOOR}) + (
+                Counter({("a", 1): 4}) if index == 0 else Counter())
             extra = {key: n for key, n in monsters.items() if key not in base}
             if index == 0:
                 assert not extra
@@ -445,14 +447,16 @@ def test_stage7_floors_share_one_monster_lineup_plus_floor1_amoebas():
                 assert count == 1 if _special(*key) else count in (1, 2)
                 scattered.append(key)
             for key, count in base.items():
-                if index == 0 or key in (("a", 1), ("B", 1), ("g", 1)) or _special(*key):
+                if (index == 0 or key in (("a", 1), ("B", 1), ("g", 1), ("h", 2))
+                        or _special(*key)):
                     assert monsters[key] == count
                 else:
                     assert count <= monsters[key] <= 2 * count
         assert sorted(scattered) == sorted(d.STAGE7_SCATTERED_MONSTERS)
         assert sorted(len(extra) for extra in (
             {k for k in Counter((e.tribe.char, e.empowered) for e in f.entities
-                                if isinstance(e, d.Monster)) if k not in lineup}
+                                if isinstance(e, d.Monster))
+             if k not in lineup and k != ("h", 2)}
             for f in session.floors[1:])) == [1, 1, 1, 1, 2]
 
 
