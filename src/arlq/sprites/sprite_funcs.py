@@ -344,6 +344,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _player_sinking = False
     # Set while a Hurlhorn's throw draws the next frame without the player.
     _player_hidden = False
+    _seam_stairs = False
 
     def _initialize_state(self):
         super()._initialize_state()
@@ -599,6 +600,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._standing_turn = None
             # A stage starts with the player facing the camera.
             self._player_facing = 'down'
+        # Stage 7's stairs in the shared edge rows are drawn straight.
+        self._seam_stairs = kwargs.get('stage_num') == 7
         theme = STAGE_TERRAIN_THEMES.get(kwargs.get('stage_num'), 'ruins')
         if theme != self._terrain_theme and theme in self._theme_images:
             self._set_terrain_theme(theme)

@@ -24,6 +24,7 @@ TERRAIN_TINT = (255, 222, 150)
 # cropped away.
 TERRAIN_SIDE = 0.25
 TERRAIN_OVERHANG = {d.CHAR_STAIRS_UP: 0.5, d.CHAR_STAIRS_DOWN: 0.5,
+                    'seam-up': 0.5, 'seam-down': 0.5,
                     d.CHAR_COLLAPSE: 0.25,
                     d.DECOR_FALLEN_ROCKS: 0.25}
 # Image key of the golem's rubble.

@@ -14,6 +14,13 @@ north of it (sprite_funcs.TERRAIN_SIDE, TERRAIN_OVERHANG):
   stairs-landing.png
                    the up flight alone, with no floor and no shadow, for the
                    moment between floors (a dark screen with just the turn)
+  stairs-seam-up.png, stairs-seam-down.png
+                   Stage 7's stairs in the outer wall row two floors share:
+                   a straight flight of floating plates through the gap in
+                   the colonnade, unlike the switchback. Up rises north, toward the floor above, its
+                   steps lighter as they climb; down descends south toward
+                   the viewer and the floor below, darker as it goes, into
+                   the dark past the cell's south edge
 
 Pass part names after `--` to render only those, e.g. `-- landing`.
 The stone is near-white; the GUI tints it gold, darker outside the view.
@@ -59,6 +66,16 @@ PLATE_THICKNESS, PLATE_GAP = 0.06, 0.03
 UP_RISE = 0.15
 DOWN_RISE, DOWN_GAP, DOWN_BRIGHT, DOWN_DARK = 0.1, 0.2, 0.6, 0.06
 KERB_COLOR = (0.12, 0.13, 0.24)
+# Stage 7's straight flights: steps, the width of the flight (east-west),
+# the rise of each step, and how far the way up starts from the cell's
+# south edge and the way down from its north edge. Their steps are the
+# switchback's thin floating plates, with no side walls.
+SEAM_STEPS, SEAM_WIDTH = 5, 0.72
+SEAM_UP_RISE, SEAM_UP_START = 0.15, 0.12
+SEAM_DOWN_RISE, SEAM_DOWN_START = 0.14, 0.12
+SEAM_DOWN_BLACK = 0.85
+# The way up brightens from SEAM_UP_LOW at its foot to 1 at its top.
+SEAM_UP_LOW = 0.3
 
 
 def material(name, color, roughness=0.65, rim_strength=0.0):
@@ -116,6 +133,24 @@ def deepening(name, depth, bright=DOWN_BRIGHT, dark=DOWN_DARK):
     return mat
 
 
+def brightening(name, height, low=SEAM_UP_LOW):
+    """Marble that brightens from z = 0 up to z = height."""
+    mat = deepening(name, height, bright=low, dark=1.0)
+    ramp = next(node for node in mat.node_tree.nodes if node.bl_idname == 'ShaderNodeMapRange')
+    ramp.inputs['From Min'].default_value = 0
+    ramp.inputs['From Max'].default_value = height
+    ramp.inputs['To Min'].default_value = low
+    ramp.inputs['To Max'].default_value = 1.0
+    return mat
+
+
+def matte(mat):
+    """No specular highlight, so the stone's shade follows its color alone."""
+    bsdf = mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Specular IOR Level'].default_value = 0.0
+    return mat
+
+
 def holdout(name):
     """Invisible ground that still hides what lies below the floor."""
     mat = bpy.data.materials.new(name)
@@ -161,7 +196,7 @@ scene.world = world
 marble = material('Marble', (0.92, 0.91, 0.88), rim_strength=0.25)
 void = material('Void', (0.0, 0.0, 0.0), roughness=1.0)
 ground = holdout('Ground')
-parts = {'up': [], 'down': [], 'landing': []}
+parts = {'up': [], 'down': [], 'landing': [], 'seam-up': [], 'seam-down': []}
 
 x0 = -(FLIGHT_STEPS * STEP_RUN + LANDING) / 2
 x1 = x0 + FLIGHT_STEPS * STEP_RUN
@@ -227,6 +262,49 @@ parts['down'].append(box('Abyss', -3, 3, -3, 6, -3.1, -3, void, bevel=0))
 parts['down'] += switchback('Down', -DOWN_RISE, (CENTRE_Y, y1),
                             (CENTRE_Y - FLIGHT_DEPTH, CENTRE_Y),
                             deepening('Deepening marble', (2 * FLIGHT_STEPS + 1) * DOWN_RISE))
+
+# Stage 7, up: plates rising north from near the cell's south edge and on
+# past its north edge, floating over a shadow-catching floor like the way
+# up's.
+sx0, sx1 = -SEAM_WIDTH / 2, SEAM_WIDTH / 2
+run = (DEPTH - SEAM_UP_START) / SEAM_STEPS
+top = SEAM_STEPS * SEAM_UP_RISE
+climb = matte(brightening('Climbing marble', top))
+gap = PLATE_GAP / 2
+for i in range(SEAM_STEPS + 2):
+    z = (i + 1) * SEAM_UP_RISE
+    parts['seam-up'].append(box('Seam up plate', sx0, sx1,
+                                SEAM_UP_START + i * run + gap,
+                                SEAM_UP_START + (i + 1) * run - gap,
+                                z - PLATE_THICKNESS, z, climb))
+seam_floor = box('Seam shadow floor', -3, 3, -3, 6, -0.02, 0, marble, bevel=0)
+seam_floor.is_shadow_catcher = True
+parts['seam-up'].append(seam_floor)
+
+# Stage 7, down: an opening as wide as the whole cell, so stairs side by
+# side make one opening, from near the cell's north edge to past its south
+# edge, its north side kerbed; plates as wide as the cell float down
+# toward the viewer, darker the deeper, over the black drop. A holdout
+# ground hides the opening's sides from outside.
+run = (DEPTH - SEAM_DOWN_START) / SEAM_STEPS
+depth = SEAM_STEPS * SEAM_DOWN_RISE
+# The stone is black by SEAM_DOWN_BLACK of the way down, so the flight's
+# visible foot fades out.
+sink = matte(deepening('Seam deepening marble', depth * SEAM_DOWN_BLACK, dark=0.0))
+north = DEPTH - SEAM_DOWN_START
+for i in range(SEAM_STEPS):
+    z = -(i + 1) * SEAM_DOWN_RISE
+    parts['seam-down'].append(box('Seam down plate', -CELL_W / 2 + gap, CELL_W / 2 - gap,
+                                  north - (i + 1) * run + gap, north - i * run - gap,
+                                  z - PLATE_THICKNESS, z, sink))
+parts['seam-down'].append(box('Seam kerb', -CELL_W / 2, CELL_W / 2,
+                              north, north + kerb, 0, 0.06, kerb_stone))
+for name, bx0, bx1, by0, by1 in (('Seam ground north', -3, 3, north + kerb, 6),
+                                 ('Seam ground west', -3, -CELL_W / 2, -3, 6),
+                                 ('Seam ground east', CELL_W / 2, 3, -3, 6),
+                                 ('Seam ground south', -3, 3, -3, 0)):
+    parts['seam-down'].append(box(name, bx0, bx1, by0, by1, -0.02, 0, ground, bevel=0))
+parts['seam-down'].append(box('Seam abyss', -3, 3, -3, 6, -3.1, -3, void, bevel=0))
 
 # The key light is above and slightly behind the cell, unlike the walls', so
 # the treads are bright and the risers facing the camera read darker. Only

@@ -117,9 +117,13 @@ FALLEN_ROCK_BLOCKERS = (*d.WALL_CHARS, d.CHAR_COLLAPSE,
 # wall part: near-white marble flights (up: rising north; down: descending
 # toward the viewer into a dark opening) and a shapeless hole with rocks lying
 # around it. Ordinary stair flights are gold and darkened outside the current
-# view; Explorer stairs use a colored text marker instead.
+# view; Explorer stairs use a colored text marker instead. Stage 7's stairs
+# in the outer wall row two floors share are straight flights through the
+# wall instead: 'seam-up' rising north, 'seam-down' descending south.
 TERRAIN_FILES = {d.CHAR_STAIRS_UP: 'stairs/stairs-up.png',
                  d.CHAR_STAIRS_DOWN: 'stairs/stairs-down.png',
+                 'seam-up': 'stairs/stairs-seam-up.png',
+                 'seam-down': 'stairs/stairs-seam-down.png',
                  d.CHAR_COLLAPSE: 'pit/pit.png',
                  d.DECOR_FALLEN_ROCKS: 'pit/fallen-rocks.png'}
 TERRAIN_EXPLORED_SHADE = 0.55
@@ -314,9 +318,18 @@ class SpriteTerrainMixin:
                                GROUND_DISC_RADIUS * self._sprite_unit(),
                                tuple(round(c * shade) for c in stair_color),
                                opacity=STAIR_DISC_OPACITY)
+        image = char
+        if self._seam_stairs:
+            field = self._stage_field
+            seam = ('seam-up' if char == d.CHAR_STAIRS_UP and y == 0
+                    else 'seam-down' if (char == d.CHAR_STAIRS_DOWN and field is not None
+                                         and y == len(field) - 1)
+                    else None)
+            if seam in self._terrain_images:
+                image = seam
         # The up flight rises into the cell to the north, like a column.
         self._draw_terrain(
-            pos, char, 'column' if char == d.CHAR_STAIRS_UP else 'wall'
+            pos, image, 'column' if char == d.CHAR_STAIRS_UP else 'wall'
         )
 
     def _draw_bridgehead(self, pos, part, visible):
