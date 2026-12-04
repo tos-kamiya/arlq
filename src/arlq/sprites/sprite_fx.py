@@ -3,7 +3,8 @@
 from dataclasses import replace
 from time import monotonic
 
-from ..game_events import BarrierHit, Combat, FloorChanged, Hurled, Rewound, ShardCollected
+from ..game_events import (BarrierHit, Combat, Escaped, FloorChanged, Hurled, Rewound,
+                           ShardCollected)
 from ..presentation import play_turn_events
 
 
@@ -62,6 +63,10 @@ class Presenter:
                 events.append(event)
                 floor = event.to_floor
             elif isinstance(event, Rewound):
+                events.append(event)
+                floor = result.floor_after
+            elif isinstance(event, Escaped):
+                # The player is always in view where it casts.
                 events.append(event)
                 floor = result.floor_after
             elif isinstance(event, BarrierHit):

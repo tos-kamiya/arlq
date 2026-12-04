@@ -3,7 +3,7 @@ from collections import Counter, deque
 from arlq import defs as d
 from arlq import game_engine
 from arlq.display import iris_rations_left
-from arlq.game_events import IrisRation, PlayerRespawned
+from arlq.game_events import Escaped, IrisRation, PlayerRespawned
 from arlq.game_session import GameSession
 
 _PASSABLE = (d.CHAR_FLOOR, d.CHAR_BARRIER, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
@@ -725,6 +725,22 @@ def test_stage7_escape_after_a_new_shard_resets_the_count():
     session.player.lp = 1
     session.step(_open_move(session))
     assert session.phase == "game_over" and session.mission_dismissed
+
+
+def test_stage7_escape_reports_where_it_was_cast():
+    session = GameSession(7)
+    _iris_without_monsters(session)
+    session.player.core_shards = session.player.core_shards_since_escape = 1
+    session.player.members[0].rations = 0
+    _stand_above_south_wall(session)
+    session.step((0, 1))
+    session.player.lp = 1
+    dx, dy = _open_move(session)
+    cast_at = (session.player.x + dx, session.player.y + dy)
+    result = session.step((dx, dy))
+    assert session.floor[0] == 0
+    assert [event for event in result.events if isinstance(event, Escaped)] == [
+        Escaped(1, cast_at)]
 
 
 def test_stage7_expedition_trail_persists_and_is_replaced_on_return():

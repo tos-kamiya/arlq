@@ -3,8 +3,8 @@
 from typing import TYPE_CHECKING
 
 from . import defs as d
-from .game_events import (BarrierHit, Combat, FloorChanged, Hurled, IrisRation, Rewound,
-                          ShardCollected)
+from .game_events import (BarrierHit, Combat, Escaped, FloorChanged, Hurled, IrisRation,
+                          Rewound, ShardCollected)
 
 if TYPE_CHECKING:
     from .game_session import TurnResult
@@ -44,6 +44,11 @@ def play_turn_events(
             effect = getattr(ui, "draw_hurl", None)
             if effect is not None:
                 effect(event.origin, event.landing, player)
+        elif isinstance(event, Escaped):
+            effect = getattr(ui, "draw_return_spell", None)
+            if effect is not None:
+                effect(event.origin, player)
+            floor = result.floor_after
         elif isinstance(event, Rewound):
             effect = getattr(ui, "draw_rewind_transition", None)
             if effect is not None:

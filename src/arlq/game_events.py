@@ -61,6 +61,12 @@ class Hurled(GameEvent):
 
 
 @dataclass
+class Escaped(GameEvent):
+    # Iris.v2's return spell took the party from origin to the bridgehead.
+    origin: Point
+
+
+@dataclass
 class ShardCollected(GameEvent):
     # The Dungeon Core shard's cell and uid (which picks its sprite).
     at: Point

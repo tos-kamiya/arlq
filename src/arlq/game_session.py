@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from . import defs as d
 from . import game_engine as engine
 from .arlq import GameConfig
-from .game_events import FloorChanged, GameEvent, IrisRation, PlayerRespawned, Rewound, _emit
+from .game_events import (Escaped, FloorChanged, GameEvent, IrisRation, PlayerRespawned, Rewound,
+                          _emit)
 from .iris_dialogue import IrisChatter
 from .display import stage_target_floors
 from .pathfinding import is_route_floor
@@ -574,6 +575,7 @@ class GameSession:
                 floor_before_step,
                 point_before_step,
             )
+        escape_origin = (self.floor[0], (self.player.x, self.player.y))
         if self.stage_num == 7 and engine.stage56.take_iris_ration(self.player):
             # The dots beside the LP gauge count Iris.v2's rations, so she
             # hands one over at once, with no collapse or sparkle.
@@ -592,6 +594,7 @@ class GameSession:
             self.floors, self.player, self.floor, self.checkpoint
         )) is not None:
             stop_repeat = True
+            _emit(events, Escaped(*escape_origin))
             if self.replay_context is not None:
                 self.operation_path[-1] = (self.floor[0], (self.player.x, self.player.y))
             if escape == "dismissed":

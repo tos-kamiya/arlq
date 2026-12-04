@@ -1,5 +1,6 @@
 """Combat and floor transition effects for the sprite frontend."""
 
+import copy
 import math
 import random
 import time
@@ -16,6 +17,12 @@ from .sprite_defs import (
     TERRAIN_OVERHANG,
     TERRAIN_SIDE,
     TERRAIN_TINT,
+)
+from .sprite_images import (
+    GROUND_DISC_FLATTEN,
+    RESPAWN_COLUMN_GAP_SHADE,
+    RESPAWN_COLUMN_HEIGHT,
+    RESPAWN_COLUMN_RADIUS,
 )
 
 # The slash of a won fight, cut the way the player attacked: slash.png is
@@ -103,6 +110,18 @@ SEAM_ARRIVE = 1 / 3
 SEAM_DARK = 0.15
 SEAM_FADE = 0.6
 SEAM_STEPS_PER_HALF = 3
+
+
+# Iris.v2's return spell, over floor_transition_seconds on the floor where
+# it was cast: the respawn's swirled light column in RETURN_SPELL_COLOR
+# rises around the player, who floats up RETURN_RISE cell heights and fades
+# out over the last RETURN_FADE of the time, like a picked-up shard; the
+# column fades in over the first RETURN_COLUMN_IN and out with the player.
+# The party is gone with it at once. Then the bridgehead is drawn.
+RETURN_SPELL_COLOR = (150, 215, 255)
+RETURN_RISE = 0.8
+RETURN_FADE = 0.55
+RETURN_COLUMN_IN = 0.2
 
 
 # A picked-up Dungeon Core shard flares violet for a moment, then rises
@@ -927,6 +946,75 @@ class SpriteEffectsMixin:
             return [shadow, *parts, figure]
 
         self._play_effect(seconds, create)
+
+    def draw_return_spell(self, origin, player) -> None:
+        """Iris.v2's return spell: the player floats up and fades away in a
+        swirled light column on the cell where it was cast."""
+        seconds = self.floor_transition_seconds
+        if seconds == 0 or self.map_mode or self._last_stage_draw is None:
+            return
+        decor, view = self._last_stage_draw
+        # The player has already been carried to the bridgehead; redraw the
+        # floor it left with it, and its party, gone.
+        caster = copy.copy(player)
+        caster.x, caster.y = origin
+        caster.members = []
+        key = self._player_sprite(caster)
+        if key not in self._sprite_images:
+            return
+        picture = self._sprite_images[key]
+        self._player_hidden = True
+        try:
+            self.draw_stage(**{'decor': decor, **view, 'player': caster})
+        finally:
+            self._player_hidden = False
+        x, y = origin
+        parts = {}
+        additive = {"blend_src": pyglet.gl.GL_SRC_ALPHA, "blend_dest": pyglet.gl.GL_ONE}
+        color = RETURN_SPELL_COLOR
+        gap_color = tuple(round(c * RESPAWN_COLUMN_GAP_SHADE) for c in color)
+
+        def create():
+            unit = self._sprite_unit()
+            cx = self._field_col_x(x) + self.cell_size_x / 2
+            ground = self.window_height - (y + 0.5) * self.cell_size_y
+            radius = RESPAWN_COLUMN_RADIUS * unit
+            walls = []
+            for side, order in (('back', 100000), ('front', 100002)):
+                group = pyglet.graphics.Group(order=order)
+                for gaps, tint in ((False, color), (True, gap_color)):
+                    image = self._respawn_column_images[side, gaps]
+                    wall = pyglet.sprite.Sprite(image, x=cx - radius,
+                                                y=ground - radius * GROUND_DISC_FLATTEN,
+                                                batch=self.batch, group=group, **additive)
+                    wall.scale_x = 2 * radius / image.width
+                    wall.scale_y = ((RESPAWN_COLUMN_HEIGHT * unit
+                                     + 2 * radius * GROUND_DISC_FLATTEN) / image.height)
+                    wall.color = self._display_color(tint)
+                    walls.append(wall)
+            padding = max(1, round(self.scale))
+            scale = 1.8 * max(1, unit - 2 * padding) / SPRITE_REFERENCE_PIXELS
+            figure = pyglet.sprite.Sprite(picture, batch=self.batch,
+                                          group=pyglet.graphics.Group(order=100001))
+            figure.scale = scale
+            figure.color = self._display_color((255, 255, 255))
+            parts.update(walls=walls, figure=figure, scale=scale, cx=cx, ground=ground)
+            return [*walls, figure]
+
+        def update(progress):
+            fade = min(1.0, (1 - progress) / RETURN_FADE)
+            glow = min(1.0, progress / RETURN_COLUMN_IN) * fade
+            for wall in parts['walls']:
+                wall.opacity = round(255 * glow)
+            # Rising slowly at first, then faster, as if drawn up.
+            rise = RETURN_RISE * progress ** 2 * self.cell_size_y
+            figure, scale = parts['figure'], parts['scale']
+            figure.x = parts['cx'] - picture.width * scale / 2
+            figure.y = (parts['ground'] + rise
+                        - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale)
+            figure.opacity = round(255 * fade)
+
+        self._play_effect(seconds, create, update)
 
     def draw_shard_pickup(self, pos, uid) -> None:
         """The picked-up shard flares violet, then rises above the player
