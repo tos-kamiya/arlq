@@ -283,8 +283,8 @@ parts['seam-up'].append(seam_floor)
 
 # Stage 7, down: an opening as wide as the whole cell, so stairs side by
 # side make one opening, from near the cell's north edge to past its south
-# edge, its north side kerbed; plates as wide as the cell float down
-# toward the viewer, darker the deeper, over the black drop. A holdout
+# edge, its north side kerbed; plates as wide as the way up's (SEAM_WIDTH)
+# float down toward the viewer, darker the deeper, over the black drop. A holdout
 # ground hides the opening's sides from outside.
 run = (DEPTH - SEAM_DOWN_START) / SEAM_STEPS
 depth = SEAM_STEPS * SEAM_DOWN_RISE
@@ -294,7 +294,7 @@ sink = matte(deepening('Seam deepening marble', depth * SEAM_DOWN_BLACK, dark=0.
 north = DEPTH - SEAM_DOWN_START
 for i in range(SEAM_STEPS):
     z = -(i + 1) * SEAM_DOWN_RISE
-    parts['seam-down'].append(box('Seam down plate', -CELL_W / 2 + gap, CELL_W / 2 - gap,
+    parts['seam-down'].append(box('Seam down plate', sx0, sx1,
                                   north - (i + 1) * run + gap, north - i * run - gap,
                                   z - PLATE_THICKNESS, z, sink))
 parts['seam-down'].append(box('Seam kerb', -CELL_W / 2, CELL_W / 2,
