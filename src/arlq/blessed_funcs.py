@@ -663,6 +663,7 @@ class BlessedUI(BlessedSettingsMixin):
         respawn_glows: Optional[set[d.Point]] = None,
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
+        view_floor: Optional[int] = None,
     ):
         # Respawn glows are not drawn in the terminal.
         self._wait_for_terminal_size()

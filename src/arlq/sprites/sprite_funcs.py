@@ -77,6 +77,7 @@ from .sprite_terrain import (
     WALL_IMAGE_GAIN,
     WALL_PARTS,
     SpriteTerrainMixin,
+    floor_depth_shade,
 )
 
 SPRITE_FILES = {
@@ -328,6 +329,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _terrain_theme = 'ruins'
     _floor_tints = FLOOR_TINTS
     _floor_checker_shade = FLOOR_CHECKER_SHADE
+    # Brightness factor of the floor for the floor depth shown (see floor_depth_shade).
+    _floor_depth_shade = 1.0
     _wall_tints = TERRAIN_THEMES['ruins'][4]
     _respawn_glows = frozenset()
     _bridgehead_light_images = {}
@@ -613,6 +616,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._player_facing = 'down'
         # Stage 7's stairs in the shared edge rows are drawn straight.
         self._seam_stairs = kwargs.get('stage_num') == 7
+        self._floor_depth_shade = floor_depth_shade(kwargs.get('stage_num'), kwargs.get('view_floor'))
         theme = STAGE_TERRAIN_THEMES.get(kwargs.get('stage_num'), 'ruins')
         if theme != self._terrain_theme and theme in self._theme_images:
             self._set_terrain_theme(theme)

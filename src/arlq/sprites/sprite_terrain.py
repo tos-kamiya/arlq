@@ -110,6 +110,17 @@ STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall'}
 # 7 sinks that cell, and a checkerboard of sunken cells looked like the floor
 # fell away toward the lower right).
 FLOOR_PATTERNS = {'hall': 'block'}
+# Stage 7's floor grows a little darker on each floor down (view_floor counts
+# from 0 at the top): this much of its brightness per floor, so the sixth
+# floor is at 75%.
+STAGE_FLOOR_DEPTH_DIM = {7: 0.05}
+
+
+def floor_depth_shade(stage_num, view_floor):
+    """Brightness factor of the floor shown, 1 where floors do not darken."""
+    return max(0.0, 1.0 - STAGE_FLOOR_DEPTH_DIM.get(stage_num, 0.0) * (view_floor or 0))
+
+
 # Sprites swapped in a terrain theme: the training room's chest is a toy.
 THEME_SPRITES = {'training': {'T': 'T-toy'}}
 # Barrier cells show a magic barrier on the ordinary floor, in place of the
@@ -164,6 +175,10 @@ class SpriteTerrainMixin:
         _, _, self._floor_tints, self._floor_checker_shade, self._wall_tints = (
             TERRAIN_THEMES[theme])
         self._floor_tiles, self._floor_cell_tiles = self._theme_floor_tiles.get(theme, (None, {}))
+
+    def _floor_depth_color(self):
+        """Sprite color that darkens the floor for the floor depth shown."""
+        return (round(255 * self._floor_depth_shade),) * 3
 
     def _floor_part(self, x, y):
         """Index into the floor parts for field cell (x, y), per the theme's pattern."""
@@ -607,7 +622,8 @@ class SpriteTerrainMixin:
         odd = self._floor_part(x, y)
         image = self._floor_images[odd]
         shade = self._floor_checker_shade if odd else 1
-        tint = tuple(round(c * shade) for c in self._floor_tints[tile_color])
+        tint = tuple(round(c * shade * self._floor_depth_shade)
+                     for c in self._floor_tints[tile_color])
         left = self._field_col_x(x)
         bottom = self.window_height - (y + 1) * self.cell_size_y
         scale_x = (self._field_col_width(x) + 1) / image.width
@@ -648,8 +664,9 @@ class SpriteTerrainMixin:
         bottom = self.window_height - self.field_height * self.cell_size_y
         scale_x = self.cell_size_x / (SPRITE_CELL_SIZE_X * LOW_RESOLUTION_DETAIL_SCALE)
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
+        color = self._floor_depth_color()
         signature = ('floor-backdrop', id(image), left, bottom, scale_x, scale_y,
-                     id(self._floor_backdrop_group))
+                     id(self._floor_backdrop_group), color)
         sprite = self._draw_object(
             signature,
             lambda: pyglet.sprite.Sprite(
@@ -659,6 +676,7 @@ class SpriteTerrainMixin:
         )
         self._set_drawable_attribute(sprite, 'scale_x', scale_x)
         self._set_drawable_attribute(sprite, 'scale_y', scale_y)
+        self._set_drawable_attribute(sprite, 'color', color)
 
     def _draw_floor_tiles(self):
         cells = self._floor_cells
@@ -683,7 +701,9 @@ class SpriteTerrainMixin:
         bottom = self.window_height - (y + rows) * self.cell_size_y
         scale_x = self.cell_size_x / (SPRITE_CELL_SIZE_X * LOW_RESOLUTION_DETAIL_SCALE)
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
-        signature = ('floor-copy', x, y, rows, id(image), bottom, scale_x, scale_y, id(self._floor_group))
+        color = self._floor_depth_color()
+        signature = ('floor-copy', x, y, rows, id(image), bottom, scale_x, scale_y,
+                     id(self._floor_group), color)
         sprite = self._draw_bounded_object(
             left, rows * max(self.cell_size_x, SPRITE_CELL_SIZE_X * self.scale), signature,
             lambda: pyglet.sprite.Sprite(
@@ -695,6 +715,7 @@ class SpriteTerrainMixin:
             sprite.x = left
         self._set_drawable_attribute(sprite, 'scale_x', scale_x)
         self._set_drawable_attribute(sprite, 'scale_y', scale_y)
+        self._set_drawable_attribute(sprite, 'color', color)
 
     def _draw_wall_rect(self, x, y, width, height, color, shade, group):
         # Walls use only a few colors; shading them per rectangle was a

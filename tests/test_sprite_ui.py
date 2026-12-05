@@ -8,6 +8,7 @@ import pytest
 
 from arlq import defs as d
 from arlq import display, i18n, pyglet_funcs
+from arlq import game_engine as engine
 from arlq.game_events import FloorChanged, Rewound
 from arlq.pyglet_funcs import PygletUI
 from arlq.sprites import (
@@ -1631,6 +1632,24 @@ def test_stage7_floor_sinks_only_the_top_left_cell_of_each_2x2_block(cached_floo
             ui._draw_floor(x, y, color, None, None)
     ui._draw_floor_tiles()
     assert [sprite.image.parity for sprite in ui._drawables] == [1, 0, 0, 0]
+
+
+def test_stage7_floor_darkens_a_little_on_each_floor_down():
+    assert engine._stage_draw_options(7, [None] * 6, 3, False, True)['view_floor'] == 3
+    shades = [sprite_terrain.floor_depth_shade(7, floor) for floor in range(6)]
+    assert shades == pytest.approx([1.0, 0.95, 0.9, 0.85, 0.8, 0.75])
+    assert sprite_terrain.floor_depth_shade(6, 5) == 1.0
+    assert sprite_terrain.floor_depth_shade(7, None) == 1.0
+
+
+def test_floor_copies_take_the_floor_depth_shade(cached_floor_ui):
+    ui = cached_floor_ui
+    ui._floor_depth_shade = 0.75
+    for y in range(2):
+        for x in range(2):
+            ui._draw_floor(x, y, pyglet_funcs.VISIBLE_FLOOR, None, None)
+    ui._draw_floor_tiles()
+    assert [sprite.color for sprite in ui._drawables] == [(191, 191, 191)]
 
 
 def test_floor_copies_do_not_cover_fog_special_cells_or_the_odd_field_edge(cached_floor_ui):

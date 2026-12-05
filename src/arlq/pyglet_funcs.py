@@ -1579,6 +1579,7 @@ class PygletUI(PygletSettingsMixin):
         d_gates: Optional[dict[d.Point, str]] = None,
         respawn_glows: Optional[set[d.Point]] = None,
         target_floors: Optional[dict[str, int]] = None,
+        view_floor: Optional[int] = None,
     ):
         """
         Renders the game stage (`decor`, the decorations no rule reads, and
