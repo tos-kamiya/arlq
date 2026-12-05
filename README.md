@@ -462,6 +462,8 @@ The Rogue (`R`) waits near the first-floor bridgehead as well. While in the part
 
 Stairs between floors sit side by side in the wall row the two floors share. Step onto one from above or below to change floors; stepping sideways from one stair to the next keeps you on the same floor. While standing on a stair, pushing out past the edge (north on an up stair, south on a down stair) takes you to the matching stair on the other floor.
 
+In `arlq-sprites`, Stage 7's floor is light stone, and the top-left cell of each 2×2 block is set a step lower, shown by shadows along its top and left edges. This is only a look and does not affect movement. The floor grows a little darker on each floor down.
+
 ## Troubleshooting
 
 ### The player flickers back to the previous cell (Linux, Wayland)
