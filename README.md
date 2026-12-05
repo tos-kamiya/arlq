@@ -448,6 +448,7 @@ line means two have been collected since the last emergency return.
 From floor 4 onward, short walls extend into some rooms.
 After returning to the bridgehead, the route of the last expedition remains
 visible until the next return, including when Iris.v2 casts her return spell.
+If the expedition never got 5 or more steps away from the bridgehead, such as a misstep out and straight back, the previous trail stays instead.
 The trail is dim cyan up to and including the last visit to the point farthest from the bridgehead. The rest is bright cyan and takes precedence where the trail overlaps.
 On a trail cell, press **B** or the gamepad **left shoulder button** (button 4) to take one step along a shortest route to the bridgehead. If no connected route reaches the bridgehead, you stay in place. A custom help or preview binding takes precedence if it uses the left shoulder button.
 

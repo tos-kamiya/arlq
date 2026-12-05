@@ -121,6 +121,9 @@ from .stage_data import (
     STAGE7_SHARD_SPACING as STAGE7_SHARD_SPACING,
 )
 from .stage_data import (
+    STAGE7_TRAIL_MIN_DISTANCE as STAGE7_TRAIL_MIN_DISTANCE,
+)
+from .stage_data import (
     STAGE7_FLOORS as STAGE7_FLOORS,
 )
 from .stage_data import (

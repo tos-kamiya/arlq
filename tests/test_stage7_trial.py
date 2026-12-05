@@ -743,7 +743,8 @@ def test_stage7_escape_reports_where_it_was_cast():
         Escaped(1, cast_at)]
 
 
-def test_stage7_expedition_trail_persists_and_is_replaced_on_return():
+def test_stage7_expedition_trail_persists_and_is_replaced_on_return(monkeypatch):
+    monkeypatch.setattr(d, "STAGE7_TRAIL_MIN_DISTANCE", 0)
     session = GameSession(7)
     iris = _iris_without_monsters(session)
     session.player.core_shards = session.player.core_shards_since_escape = 1
@@ -783,7 +784,28 @@ def test_stage7_loop_trail_does_not_replace_last_expedition():
     assert session.view()["loop_trail_markers"] == {(3, 3)}
 
 
-def test_stage7_colour_switches_after_last_visit_to_farthest_point():
+def test_stage7_short_trip_keeps_the_previous_trail():
+    session = GameSession(7)
+    x, y = session.floors[0].bridgehead
+    previous = {0: {(3, 3)}}
+    session.last_expedition_path = {0: set(previous[0])}
+    session.last_expedition_dark = {0: {(3, 3)}}
+    # Measured from the nearer of the bridgehead's two cells.
+    short = [(x + 1 + step, y) for step in range(1, d.STAGE7_TRAIL_MIN_DISTANCE)]
+    session.bridgehead_path = [(0, point) for point in short + short[-2::-1]]
+    session._finish_expedition()
+    assert session.bridgehead_path == []
+    assert session.last_expedition_path == previous
+    assert session.last_expedition_dark == {0: {(3, 3)}}
+
+    far = [(x + 1 + step, y) for step in range(1, d.STAGE7_TRAIL_MIN_DISTANCE + 1)]
+    session.bridgehead_path = [(0, point) for point in far + far[-2::-1]]
+    session._finish_expedition()
+    assert session.last_expedition_path == {0: set(far)}
+
+
+def test_stage7_colour_switches_after_last_visit_to_farthest_point(monkeypatch):
+    monkeypatch.setattr(d, "STAGE7_TRAIL_MIN_DISTANCE", 0)
     session = GameSession(7)
     x, y = session.floors[0].bridgehead
     near, far = (x, y + 1), (x, y + 2)
@@ -793,7 +815,8 @@ def test_stage7_colour_switches_after_last_visit_to_farthest_point():
     assert session.view()["dim_trail_markers"] == {far}
 
 
-def test_stage7_return_uses_adjacent_history_cells_and_requires_a_complete_route():
+def test_stage7_return_uses_adjacent_history_cells_and_requires_a_complete_route(monkeypatch):
+    monkeypatch.setattr(d, "STAGE7_TRAIL_MIN_DISTANCE", 0)
     session = GameSession(7)
     floor = session.floors[0]
     x, y = floor.bridgehead
@@ -837,6 +860,7 @@ def _steps_to_cell_off_bridgehead_edge(session):
 
 
 def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatch):
+    monkeypatch.setattr(d, "STAGE7_TRAIL_MIN_DISTANCE", 0)
     session = GameSession(7)
     iris = _iris_without_monsters(session)
     move, target_move = _steps_to_cell_off_bridgehead_edge(session)
@@ -864,7 +888,8 @@ def test_stage7_respawn_and_return_spell_include_both_ends_in_history(monkeypatc
     assert (target[0] + direction[0], target[1] + direction[1]) in {near, landing}
 
 
-def test_stage7_return_walk_crosses_seam_stairs():
+def test_stage7_return_walk_crosses_seam_stairs(monkeypatch):
+    monkeypatch.setattr(d, "STAGE7_TRAIL_MIN_DISTANCE", 0)
     session = GameSession(7)
     x, wall_y = _stand_above_south_wall(session)
     home = (x, wall_y - 1)

@@ -285,6 +285,9 @@ STAGE7_CORE_SHARDS = 6
 # and, preferably, from each other on the same floor.
 STAGE7_SHARD_BRIDGEHEAD_DISTANCE = 20
 STAGE7_SHARD_SPACING = 15
+# A return to the bridgehead keeps the previous expedition trail unless the
+# trip reached at least this many steps (|dx| + |dy|) from the bridgehead.
+STAGE7_TRAIL_MIN_DISTANCE = 5
 # Iris.v2's supplies, refilled whenever the player returns to the bridgehead.
 STAGE7_IRIS_RATIONS = 5
 STAGE7_IRIS_ESCAPES = 1

@@ -265,10 +265,16 @@ class GameSession:
             return
         bx, by = self.floors[0].bridgehead
         height = len(self.floors[0].field) - 1
-        midpoint = max(range(len(points)), key=lambda i: (
-            abs(points[i][1][0] - bx) + abs(points[i][1][1] + points[i][0] * height - by),
-            i,
-        ))
+
+        def distance(location: Location, left: int = bx) -> int:
+            floor, (x, y) = location
+            return abs(x - left) + abs(y + floor * height - by)
+
+        # A short trip, such as a misstep out and straight back, keeps the
+        # previous trail. The bridgehead is two cells wide.
+        if max(min(distance(p), distance(p, bx + 1)) for p in points) < d.STAGE7_TRAIL_MIN_DISTANCE:
+            return
+        midpoint = max(range(len(points)), key=lambda i: (distance(points[i]), i))
         outbound: dict[int, set[d.Point]] = {}
         returning: dict[int, set[d.Point]] = {}
         for index, (floor, point) in enumerate(points):
