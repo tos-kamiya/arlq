@@ -182,9 +182,9 @@ TILE_NUM_Y: int = 3
 FIELD_WIDTH: int = (TILE_WIDTH + 1) * TILE_NUM_X + 1 + 2 * FIELD_X_MARGIN
 FIELD_HEIGHT: int = (TILE_HEIGHT + 1) * TILE_NUM_Y + 1
 # Stages available from the game's UI and command line.
-PUBLIC_STAGE_NUMBERS: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
+PUBLIC_STAGE_NUMBERS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7)
 # Stages under development: reachable only with --stage, not from the menu.
-DEV_STAGE_NUMBERS: tuple[int, ...] = (7,)
+DEV_STAGE_NUMBERS: tuple[int, ...] = ()
 PLAYABLE_STAGE_NUMBERS: tuple[int, ...] = PUBLIC_STAGE_NUMBERS + DEV_STAGE_NUMBERS
 MEMBER_JESTER = "Jester"
 MEMBER_JAVELIN_ELF = "Javelin Elf"

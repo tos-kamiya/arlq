@@ -77,7 +77,7 @@ def test_entering_settings_from_stage_list_and_escape_keeps_app_open(monkeypatch
     assert ui._closed is False
 
 
-def test_stage_menu_places_six_stages_in_two_columns(monkeypatch):
+def test_stage_menu_places_stages_in_two_columns(monkeypatch):
     ui = _menu_ui(monkeypatch, [(key.ESCAPE, 0)])
     drawn = {}
     ui._draw_text = lambda pos, text, *args, **kwargs: drawn.setdefault(text.strip(), pos)
@@ -88,6 +88,12 @@ def test_stage_menu_places_six_stages_in_two_columns(monkeypatch):
         assert left_pos[1] == right_pos[1]
         assert left_pos[0] < right_pos[0]
     assert drawn['> Stage [1]'][1] < drawn['Stage [3]'][1] < drawn['Stage [5]'][1]
+    assert drawn['Stage [5]'][1] < drawn['Stage [7]'][1]
+
+
+def test_stage_menu_selects_stage_seven(monkeypatch):
+    ui = _menu_ui(monkeypatch, [(key.DOWN, 0)] * 3 + [(key.RETURN, 0)])
+    assert ui.select_stage() == 7
 
 
 def _mouse_menu(ui, clicks):

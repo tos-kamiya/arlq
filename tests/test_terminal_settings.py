@@ -128,6 +128,11 @@ def test_terminal_stage_selection_opens_settings(monkeypatch, tmp_path):
     assert opened == [True]
 
 
+def test_terminal_stage_selection_selects_stage_seven(monkeypatch, tmp_path):
+    ui, _ = _terminal_ui(monkeypatch, tmp_path, [Keystroke("7")])
+    assert ui.select_stage() == 7
+
+
 @pytest.mark.parametrize("program", ["arlq", "arlq-cli", "arlq-sprites"])
 def test_settings_options_are_available_in_every_frontend(monkeypatch, program):
     argv = [program, "--seed", "1", "--scale", "1.5", "--key-repeat-interval", "none",

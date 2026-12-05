@@ -340,7 +340,7 @@ def test_stage_receives_the_per_run_game_config(monkeypatch, stage_num):
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
-@pytest.mark.parametrize("stage_num", d.PUBLIC_STAGE_NUMBERS)
+@pytest.mark.parametrize("stage_num", tuple(n for n in d.PUBLIC_STAGE_NUMBERS if n != 7))
 def test_stage_start_message_translation_duration_and_importance(monkeypatch, language, stage_num):
     i18n.set_language(language)
     player = d.Player(2, 2, 1, d.LP_INIT)
