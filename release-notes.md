@@ -1,5 +1,13 @@
 # ARLQ Release Notes
 
+## 6.11.6 - 2026-12-06
+
+- When Stage 7 is won with Iris.v2 beside the player (following, or
+  waiting within two cells), confetti flutters down around the player on
+  the final screen. In `arlq-sprites` the player also turns to face the
+  camera first; the GUI and terminal modes show the confetti as colored
+  braille dots, like the treasure sparkle.
+
 ## 6.11.5 - 2026-12-06
 
 - In the graphical interface, halve the LP gauge width while Iris.v2 has
