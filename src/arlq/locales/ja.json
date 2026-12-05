@@ -118,7 +118,7 @@
     "Movement repeat interval": "移動リピート間隔",
     "No repeat": "リピートなし",
     "Combat effect duration": "戦闘エフェクトの表示時間",
-    "Floor transition duration": "階の移動の表示時間",
+    "Floor transition duration": "フロア移動の表示時間",
     "Character bobbing": "キャラクターの揺れ",
     "Smooth movement": "なめらかな移動",
     "Reset all settings to defaults": "すべての設定を初期値に戻す",
