@@ -253,6 +253,9 @@ IDLE_BOB_TEXELS = 2
 # as far as an idle hop (its knees giving way) for COLLAPSE_SINK_SECONDS, and
 # then lies collapsed ('player collapsed') on the final screen.
 COLLAPSE_SINK_SECONDS = 0.45
+# A waiting Iris.v2 this many cells from the player (or one following it)
+# is beside it for Stage 7's win confetti.
+CONFETTI_IRIS_REACH = 2
 # Empowered-rank marks, rendered as raised apostrophes in near-white resin and
 # drawn white whatever the monster's strength color. They float at the upper
 # right of the sprite instead of in the next cell: centre offset from the
@@ -346,6 +349,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _idle_bobbing = False
     # The cell of the chest that won the stage, drawn behind the player.
     _won_chest_cell = None
+    # The cell the Stage 7 win's confetti centres on (see draw_win_confetti).
+    _confetti_cell = None
     # While a turn is being presented the player still stands, even with no
     # LP left; it collapses only after (see present_turn).
     _presenting_turn = False
@@ -370,6 +375,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # The won stage's treasure glow (see draw_treasure_glow).
         self._treasure_glow = None
         self._treasure_glow_since = None
+        self._confetti = None
+        self._confetti_since = None
         # Effect images, made on first use.
         self._pillar_image = None
         self._dome_images = None
@@ -652,6 +659,24 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._won_chest_cell = (player.x, player.y) if won else None
         if not won:
             self._treasure_glow_since = None
+        # Stage 7 won: the player turns to face the camera, and confetti
+        # falls if Iris.v2 is beside it.
+        shards_won = (kwargs.get('extra_keys', False) and kwargs.get('stage_num') == 7
+                      and player is not None and player.stage_won
+                      and not kwargs.get('floor_view') and not self.map_mode)
+        if shards_won:
+            self._player_facing = 'down'
+            self._player_walk_pose = None
+        iris = player.iris if shards_won else None
+        if (iris is not None and iris.role == d.MEMBER_IRIS_V2
+                and (iris in player.members
+                     or (iris in (kwargs.get('entities') or ())
+                         and max(abs(iris.x - player.x), abs(iris.y - player.y))
+                         <= CONFETTI_IRIS_REACH))):
+            self._confetti_cell = (player.x, player.y)
+        else:
+            self._confetti_cell = None
+            self._confetti_since = None
         result = super().draw_stage(decor=decor, **kwargs)
         return result
 
@@ -872,6 +897,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         super()._pump()
         self._update_idle_bob()
         self._update_treasure_glow()
+        self._update_confetti()
         deadline = self._mouse_visible_until
         if deadline is not None and time.monotonic() >= deadline:
             self.window.set_mouse_visible(False)
@@ -989,6 +1015,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             # Made here, before draw_stage shows the frame, so a redraw never
             # shows the final screen without its glow.
             self.draw_treasure_glow(pos)
+        if pos == self._confetti_cell:
+            self.draw_win_confetti(pos)
         if '@' not in self._sprite_images:
             return super()._draw_player(pos, player)
         if pos == self._won_chest_cell:
@@ -1583,6 +1611,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             drawable.delete()
         self._uncached_drawables = []
         self._treasure_glow = None
+        self._confetti = None
         self._bobbing = []
         super()._clear_drawables()
         self._sprite_cells.clear()

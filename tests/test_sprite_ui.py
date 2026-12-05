@@ -2901,3 +2901,46 @@ def test_sprite_defeat_effect_durations_match_character_modes():
 
     assert BOSS_AFTERGLOW_SECONDS == effect_frames("Boss", (10, 9), 1)[0]
     assert CORE_BURST_SECONDS == effect_frames("Dungeon Core", (10, 9), 1)[0]
+
+
+def test_stage7_win_faces_camera_and_confetti_needs_iris_v2_nearby(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    monkeypatch.setattr(PygletUI, 'draw_stage', lambda self, **kwargs: None)
+    monkeypatch.setattr(ui, '_update_strength_column_width', lambda: None)
+    ui.window_width, ui.strength_column_width = 400, 0
+    player = d.Player(5, 5, 10, 100)
+    player.core_shards_needed = player.core_shards = d.STAGE7_CORE_SHARDS
+    iris = d.PartyMember(4, 5, d.MEMBER_IRIS_V2)
+    player.iris = iris
+    player.members.append(iris)
+    ui._player_facing = 'left'
+    ui._last_camera_player_pos = None
+    ui._camera_follow_player = False
+    monkeypatch.setattr(ui, '_set_edge_shade_field', lambda field: None)
+
+    def draw(**kwargs):
+        ui.draw_stage(player=player, stage_num=7, turn=50, extra_keys=True,
+                      entities=[player], **kwargs)
+
+    draw()
+    assert ui._player_facing == 'down'
+    assert ui._player_walk_pose is None
+    assert ui._confetti_cell == (5, 5)
+    # Waiting nearby counts; waiting far away or on the map does not.
+    player.members.remove(iris)
+    ui.draw_stage(player=player, stage_num=7, turn=50, extra_keys=True,
+                  entities=[player, iris])
+    assert ui._confetti_cell == (5, 5)
+    iris.x = 1
+    ui.draw_stage(player=player, stage_num=7, turn=50, extra_keys=True,
+                  entities=[player, iris])
+    assert ui._confetti_cell is None
+    player.members.append(iris)
+    draw(floor_view=True)
+    assert ui._confetti_cell is None
+    # Not won yet: nothing.
+    player.core_shards -= 1
+    ui._player_facing = 'left'
+    draw()
+    assert ui._confetti_cell is None
+    assert ui._player_facing == 'left'

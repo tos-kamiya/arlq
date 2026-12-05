@@ -223,6 +223,27 @@ TREASURE_MOTE_RISE = (0.25, 0.55)  # dome radii over a mote's life
 TREASURE_MOTE_SHIMMER = 0.35
 TREASURE_GLOW_FPS = 30
 
+# Stage 7 won with Iris.v2 beside the player (draw_win_confetti): once the
+# player has turned to face the camera, CONFETTI_DELAY seconds in, confetti
+# like a party popper's flutters down around the two of them for as long as
+# the final screen stays up. CONFETTI_PIECES paper bits, each
+# CONFETTI_SIZE cell widths, fall from CONFETTI_TOP cell heights above the
+# centre to CONFETTI_BOTTOM below it in CONFETTI_FALL seconds, spread
+# CONFETTI_SPREAD cell widths across; on the way each sways side to
+# side, spins and flips over (its width narrowing and its colour darkening
+# on the back), then starts again from the top. The first falls come in
+# one by one over a fall's time. Redrawn at most TREASURE_GLOW_FPS a second.
+CONFETTI_DELAY = 0.6
+CONFETTI_PIECES = 45
+CONFETTI_SIZE = (0.2, 0.1)
+CONFETTI_TOP, CONFETTI_BOTTOM = 3.0, 0.8
+CONFETTI_SPREAD = 4.5
+CONFETTI_FALL = (2.8, 4.4)
+CONFETTI_COLORS = (
+    (240, 80, 90), (255, 214, 80), (110, 210, 120), (90, 160, 250),
+    (250, 140, 200), (255, 160, 70), (180, 130, 240), (245, 245, 235),
+)
+
 # The Stage 6 Dungeon Core running wild at the time limit
 # (draw_core_calamity): over CORE_CALAMITY_SECONDS the core blazes up while
 # arms of black smoke, rimmed with violet light, and paler arms of whitish
@@ -880,6 +901,81 @@ class SpriteEffectsMixin:
         if time.monotonic() - glow['drawn_at'] < 1 / TREASURE_GLOW_FPS:
             return
         self._animate_treasure_glow()
+        self._flip()
+
+    def draw_win_confetti(self, center) -> None:
+        """Put the Stage 7 win's confetti over the cell `center`. Like the
+        treasure glow it keeps its clock across redraws."""
+        if self.combat_effect_seconds == 0:
+            return
+        if self._confetti_since is None:
+            self._confetti_since = time.monotonic()
+        rand = random.Random(center[0] * 1009 + center[1])
+        pieces = [
+            {'seed': rand.getrandbits(32), 'fall': rand.uniform(*CONFETTI_FALL),
+             'offset': rand.random(), 'color': rand.choice(CONFETTI_COLORS)}
+            for _ in range(CONFETTI_PIECES)
+        ]
+        group = pyglet.graphics.Group(order=100003)
+        shapes = []
+        for _ in pieces:
+            shape = pyglet.shapes.Rectangle(0, 0, 1, 1, batch=self.batch, group=group)
+            shape.visible = False
+            shapes.append(shape)
+        self._uncached_drawables.extend(shapes)
+        self._confetti = {'center': center, 'pieces': list(zip(pieces, shapes)),
+                          'drawn_at': 0.0}
+        self._animate_confetti()
+
+    def _animate_confetti(self):
+        confetti = self._confetti
+        now = time.monotonic()
+        confetti['drawn_at'] = now
+        t = now - self._confetti_since - CONFETTI_DELAY
+        cx, cy = confetti['center']
+        cell_x, cell_y = self.cell_size_x, self.cell_size_y
+        gx = self._field_col_x(cx) + cell_x / 2
+        gy = self.window_height - (cy + 0.5) * cell_y
+        top = gy + CONFETTI_TOP * cell_y
+        drop = (CONFETTI_TOP + CONFETTI_BOTTOM) * cell_y
+        width, height = CONFETTI_SIZE[0] * cell_x, CONFETTI_SIZE[1] * cell_x
+        for piece, shape in confetti['pieces']:
+            # The first falls start one by one, spread over a fall's time.
+            local = t - piece['offset'] * piece['fall']
+            if local < 0:
+                shape.visible = False
+                continue
+            cycle, u = divmod(local / piece['fall'], 1.0)
+            path = random.Random(piece['seed'] * 7919 + int(cycle))
+            sx = path.uniform(-0.5, 0.5) * CONFETTI_SPREAD * cell_x
+            sway = path.uniform(0.15, 0.45) * cell_x
+            sway_turns = path.uniform(1.0, 2.2)
+            spin = path.uniform(-540, 540)
+            flips = path.uniform(2.0, 5.0)
+            phase = path.random()
+            # Paper slows as it flutters: a little quicker at first.
+            fall = u * (1.15 - 0.15 * u)
+            flip = math.cos(2 * math.pi * (flips * u + phase))
+            shade = 0.6 + 0.4 * abs(flip)
+            shape.visible = True
+            shape.width = max(1.0, width * abs(flip))
+            shape.height = height
+            shape.anchor_position = (shape.width / 2, height / 2)
+            shape.x = gx + sx + sway * math.sin(2 * math.pi * (sway_turns * u + phase))
+            shape.y = top - drop * fall
+            shape.rotation = spin * u + 360 * phase
+            shape.color = self._display_color(
+                tuple(round(c * shade) for c in piece['color']))
+            shape.opacity = round(255 * min(1.0, u / 0.08, (1 - u) / 0.2))
+
+    def _update_confetti(self):
+        """While waiting on the final screen, let the confetti fall on."""
+        confetti = self._confetti
+        if confetti is None or self._menu_active or self._closed:
+            return
+        if time.monotonic() - confetti['drawn_at'] < 1 / TREASURE_GLOW_FPS:
+            return
+        self._animate_confetti()
         self._flip()
 
     def draw_hurl(self, origin, landing, player) -> None:
