@@ -1,5 +1,15 @@
 # ARLQ Release Notes
 
+## 6.11.3 - 2026-12-06
+
+- In the Japanese settings screen, rename the floor transition setting to
+  「フロア移動の表示時間」, and use フロア for floors throughout the
+  Japanese README.
+- Rewrite Stage 7 in the READMEs in the same format as the other stages,
+  inside the stage list: it is now titled "Survey Mission" (調査任務) and
+  describes the shard mission, Iris.v2, and its party members and
+  monsters.
+
 ## 6.11.2 - 2026-12-06
 
 - In `arlq-sprites`, lay Stage 7 with light stone instead of the dark
