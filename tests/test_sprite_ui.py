@@ -1614,6 +1614,25 @@ def test_floor_visibility_boundary_preserves_each_cells_shade_and_parity(cached_
         assert sprite.image is ui._floor_cell_tiles[color, True][(x + y) % 2]
 
 
+def test_stage7_floor_sinks_only_the_top_left_cell_of_each_2x2_block(cached_floor_ui):
+    ui = cached_floor_ui
+    ui._terrain_theme = sprite_terrain.STAGE_TERRAIN_THEMES[7]
+    assert [[ui._floor_part(x, y) for x in range(4)] for y in range(4)] == [
+        [1, 0, 1, 0],
+        [0, 0, 0, 0],
+        [1, 0, 1, 0],
+        [0, 0, 0, 0],
+    ]
+    # Single cells at a visibility boundary follow the same pattern.
+    ui.map_mode = True
+    for y in range(2):
+        for x in range(2):
+            color = pyglet_funcs.VISIBLE_FLOOR if x == 0 else pyglet_funcs.FLOOR
+            ui._draw_floor(x, y, color, None, None)
+    ui._draw_floor_tiles()
+    assert [sprite.image.parity for sprite in ui._drawables] == [1, 0, 0, 0]
+
+
 def test_floor_copies_do_not_cover_fog_special_cells_or_the_odd_field_edge(cached_floor_ui):
     ui = cached_floor_ui
     last_x = d.FIELD_WIDTH - 1

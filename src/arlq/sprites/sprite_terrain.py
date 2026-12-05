@@ -63,23 +63,39 @@ WALL_TINT = {VISIBLE_WALL: 2.4, WALL: 1.75}
 # Per terrain theme, the wall parts are brightened by this factor when loaded,
 # since a tint can only darken them; explored tints are divided by it, so only
 # visible walls get brighter.
-WALL_IMAGE_GAIN = {'ruins': 1.3}
+WALL_IMAGE_GAIN = {'ruins': 1.3, 'hall': 1.3}
 # Flagstone floor: two near-white stones laid as a checkerboard, tinted a warm
 # dark grey per visible/explored floor, alternate cells slightly darker.
 FLOOR_PARTS = ('a', 'b')
 FLOOR_TINTS = {VISIBLE_FLOOR: (78, 72, 66), FLOOR: (42, 39, 36)}
 FLOOR_CHECKER_SHADE = 0.88
+# Stage 7's light stone floor: near-neutral tiles (made by
+# dev-samples/make-hall-floor.py) under a light grey tint, so the dark
+# hurlhorn stands out. The top-left cell of each 2x2 block is set a step lower
+# (see FLOOR_PATTERNS), with the step's wall and the raised rims' shadows drawn
+# along its top and left edges, so both tiles keep full shade. The sprite GUI
+# draws all explored floor with the visible tint (see _draw_floor_backdrop),
+# so the floor does not dim outside the view as the walls do; the tint is kept
+# a little darker so the floor does not stand out beside them.
+HALL_FLOOR_TINTS = {VISIBLE_FLOOR: (144, 142, 139), FLOOR: (78, 77, 75)}
+
+
+def _ruins_wall_tints():
+    return {color: tuple(min(255, round(c * scale)) for c in color)
+            for color, scale in WALL_TINT.items()}
+
+
 # Terrain looks: file prefixes of the floor and wall parts, the floor tint and
 # checkerboard shade, and the wall tint, per visible/explored color. Stage 5's
 # training room lays concrete slabs tinted muted mint, like the flagstones'
-# near-white images; other stages use the ruins. A theme without a wall prefix
-# draws each wall as a plain marble-colored box (see WALL_BLOCK_*), cheap to
-# draw in the room's many walls: the wall entry then gives (top face, front
-# face) colors per visible/explored color.
+# near-white images; Stage 7 lays light stone between the ruins' walls; other
+# stages use the ruins. A theme without a wall prefix draws each wall as a
+# plain marble-colored box (see WALL_BLOCK_*), cheap to draw in the room's many
+# walls: the wall entry then gives (top face, front face) colors per
+# visible/explored color.
 TERRAIN_THEMES = {
-    'ruins': ('floor-', 'wall-', FLOOR_TINTS, FLOOR_CHECKER_SHADE,
-              {color: tuple(min(255, round(c * scale)) for c in color)
-               for color, scale in WALL_TINT.items()}),
+    'ruins': ('floor-', 'wall-', FLOOR_TINTS, FLOOR_CHECKER_SHADE, _ruins_wall_tints()),
+    'hall': ('hall-', 'wall-', HALL_FLOOR_TINTS, 1.0, _ruins_wall_tints()),
     'training': ('training-', None,
                  {VISIBLE_FLOOR: (112, 139, 128), FLOOR: (66, 82, 75)}, 0.91,
                  {VISIBLE_WALL: ((230, 224, 196), (178, 171, 144)),
@@ -88,7 +104,12 @@ TERRAIN_THEMES = {
 for _theme, _gain in WALL_IMAGE_GAIN.items():
     _tints = TERRAIN_THEMES[_theme][4]
     _tints[WALL] = tuple(round(c / _gain) for c in _tints[WALL])
-STAGE_TERRAIN_THEMES = {5: 'training'}
+STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall'}
+# How a theme lays its two floor parts (FLOOR_PARTS): 'checker' alternates
+# them; 'block' lays part b only in the top-left cell of each 2x2 block (Stage
+# 7 sinks that cell, and a checkerboard of sunken cells looked like the floor
+# fell away toward the lower right).
+FLOOR_PATTERNS = {'hall': 'block'}
 # Sprites swapped in a terrain theme: the training room's chest is a toy.
 THEME_SPRITES = {'training': {'T': 'T-toy'}}
 # Barrier cells show a magic barrier on the ordinary floor, in place of the
@@ -144,6 +165,12 @@ class SpriteTerrainMixin:
             TERRAIN_THEMES[theme])
         self._floor_tiles, self._floor_cell_tiles = self._theme_floor_tiles.get(theme, (None, {}))
 
+    def _floor_part(self, x, y):
+        """Index into the floor parts for field cell (x, y), per the theme's pattern."""
+        if FLOOR_PATTERNS.get(self._terrain_theme, 'checker') == 'block':
+            return 1 if x % 2 == 0 and y % 2 == 0 else 0
+        return (x + y) % 2
+
     def _create_floor_tiles(self):
         """Bake colored 2x2 floors into one nearest-filtered texture atlas."""
         self._floor_tiles, self._floor_cell_tiles = None, {}
@@ -191,7 +218,7 @@ class SpriteTerrainMixin:
                     left, bottom = col * width, row * height
                     for y in range(2):
                         for x in range(2):
-                            odd = (x + y) % 2
+                            odd = self._floor_part(x, y)
                             image = (self._gray_floor_images if map_mode
                                      else self._floor_images)[odd]
                             shade = self._floor_checker_shade if odd else 1
@@ -209,10 +236,13 @@ class SpriteTerrainMixin:
                             sprites.append(sprite)
                     key = tile_color, map_mode
                     tiles[key] = texture.get_region(left, bottom, width, height)
+                    # Single cells per floor part, from the block's top row,
+                    # which holds both parts in either pattern.
+                    top_row = {self._floor_part(x, 0): x for x in range(2)}
                     cells[key] = tuple(texture.get_region(
-                        left + parity * cell_width, bottom + cell_height,
+                        left + top_row[part] * cell_width, bottom + cell_height,
                         cell_width, cell_height,
-                    ) for parity in (0, 1))
+                    ) for part in (0, 1))
             batch.draw()
             self._floor_tiles, self._floor_cell_tiles = tiles, cells
         finally:
@@ -574,7 +604,7 @@ class SpriteTerrainMixin:
             return
         if self._floor_images is None:
             return super()._draw_tile(x, y, tile_color, field, discovered_at)
-        odd = (x + y) % 2
+        odd = self._floor_part(x, y)
         image = self._floor_images[odd]
         shade = self._floor_checker_shade if odd else 1
         tint = tuple(round(c * shade) for c in self._floor_tints[tile_color])
@@ -645,7 +675,7 @@ class SpriteTerrainMixin:
                 # retain their individual cells without covering neighboring fog.
                 for (cx, cy), color in zip(positions, colors):
                     if color is not None:
-                        image = self._floor_cell_tiles[color, self.map_mode][(cx + cy) % 2]
+                        image = self._floor_cell_tiles[color, self.map_mode][self._floor_part(cx, cy)]
                         self._copy_floor_tile(cx, cy, 1, image)
 
     def _copy_floor_tile(self, x, y, rows, image):
