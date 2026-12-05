@@ -78,9 +78,14 @@ from .settings import (
     next_gamepad_button as _next_gamepad_button,
 )
 from .treasure_particles import (
+    CONFETTI_COLORS,
+    CONFETTI_TICKS_PER_SECOND,
     IRIS_SPARKLE_FRAMES,
     IRIS_SPARKLE_SECONDS,
     SPARKLE_TICKS_PER_SECOND,
+    confetti_cells,
+    confetti_dots,
+    iris_v2_beside,
     iris_sparkle_cells,
     iris_sparkle_frame,
     sparkle_cells,
@@ -298,6 +303,8 @@ class PygletUI(PygletSettingsMixin):
     show_treasure_brackets = True
     show_core_brackets = True
     show_treasure_sparkles = True
+    # Stage 7's win confetti as braille dots (the sprite GUI has its own).
+    show_confetti_dots = True
     # A text cell shows one character, so a Stage 7 respawn "+" replaces the
     # stair under it; the sprite GUI draws the "+" over the stair.
     stairs_under_checkpoint = False
@@ -333,6 +340,8 @@ class PygletUI(PygletSettingsMixin):
         self._treasure_sparkle_started: Optional[float] = None
         self._treasure_sparkle_cells: list[tuple[int, int]] = []
         self._sparkle_context = None
+        self._win_confetti_started: Optional[float] = None
+        self._win_confetti_cells: list[tuple[int, int]] = []
 
     def __init__(
         self,
@@ -1617,6 +1626,18 @@ class PygletUI(PygletSettingsMixin):
             and player.treasure_collected and player.stage_won
             and not floor_view and not self.map_mode else []
         )
+        confetti = (self.show_confetti_dots and self.combat_effect_seconds > 0
+                    and player.core_shards_needed and player.stage_won
+                    and not floor_view and not self.map_mode
+                    and iris_v2_beside(player, entities))
+        if not confetti:
+            self._win_confetti_started = None
+        elif self._win_confetti_started is None:
+            self._win_confetti_started = time.monotonic()
+        self._win_confetti_cells = (
+            confetti_cells(player, entities, field, torched, decor, blocked)
+            if confetti else []
+        )
 
         def discovered_at(x: int, y: int) -> bool:
             return bool(torched[y][x] or show_entities)
@@ -2481,21 +2502,40 @@ class PygletUI(PygletSettingsMixin):
                     break
                 self._wait_for_input()
 
-    def _draw_treasure_sparkles(self, cells, tick):
+    def _final_screen_ticks(self):
+        """The current frame numbers of the treasure sparkle and the Stage 7
+        confetti (None for one not shown)."""
+        now = time.monotonic()
+        sparkle = (int((now - self._treasure_sparkle_started) * SPARKLE_TICKS_PER_SECOND)
+                   if self._treasure_sparkle_cells else None)
+        confetti = (int((now - self._win_confetti_started) * CONFETTI_TICKS_PER_SECOND)
+                    if self._win_confetti_cells else None)
+        return sparkle, confetti
+
+    def _draw_treasure_sparkles(self, cells, tick, confetti_tick=None):
         """Overlay animated particles without changing the saved stage drawing."""
         batch = pyglet.graphics.Batch()
         dots = []
-        for (x, y), char in sparkle_frame(cells, tick, self._treasure_sparkle_center):
+
+        def dot(x, y, column, row, color):
             left = self._field_col_x(x)
             top = self.window_height - y * self.cell_size_y
             width = self._field_col_width(x)
-            for column, row in _braille_dots(char):
-                dots.append(pyglet.shapes.Rectangle(
-                    left + width * column / 2,
-                    top - self.cell_size_y * (row + 1) / 4,
-                    width / 2, self.cell_size_y / 4,
-                    color=self._display_color(COLOR_MAP[CI_YELLOW]), batch=batch,
-                ))
+            dots.append(pyglet.shapes.Rectangle(
+                left + width * column / 2,
+                top - self.cell_size_y * (row + 1) / 4,
+                width / 2, self.cell_size_y / 4,
+                color=self._display_color(color), batch=batch,
+            ))
+
+        if tick is not None:
+            for (x, y), char in sparkle_frame(cells, tick, self._treasure_sparkle_center):
+                for column, row in _braille_dots(char):
+                    dot(x, y, column, row, COLOR_MAP[CI_YELLOW])
+        if confetti_tick is not None:
+            for (x, y), column, row, color in confetti_dots(
+                    self._win_confetti_cells, confetti_tick, self._treasure_sparkle_center):
+                dot(x, y, column, row, CONFETTI_COLORS[color][1])
         self.window.switch_to()
         self.window.clear()
         self.batch.draw()
@@ -2511,13 +2551,10 @@ class PygletUI(PygletSettingsMixin):
             self._pump()
             if self._closed:
                 return None
-            cells = self._treasure_sparkle_cells
-            if cells:
-                tick = int((time.monotonic() - self._treasure_sparkle_started)
-                           * SPARKLE_TICKS_PER_SECOND)
-                if tick != last_tick:
-                    self._draw_treasure_sparkles(cells, tick)
-                    last_tick = tick
+            ticks = self._final_screen_ticks()
+            if ticks != (None, None) and ticks != last_tick:
+                self._draw_treasure_sparkles(self._treasure_sparkle_cells, *ticks)
+                last_tick = ticks
 
             if self.gamepad_help_button in self._gamepad_pressed_buttons:
                 self.controls_menu()

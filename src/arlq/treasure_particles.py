@@ -129,3 +129,124 @@ def wide_iris_sparkle_frame(cells, index, center):
         frame.extend((point, half, chr(0x2800 + value))
                      for half, value in enumerate(halves) if value)
     return frame
+
+
+# Stage 7 won with Iris.v2 beside the player: party-popper confetti, braille
+# dots that flutter down a region CONFETTI_COLUMNS cells wide centred on the
+# player, from CONFETTI_ABOVE rows above it to CONFETTI_BELOW rows below.
+# Each bit falls one dot row every `step` ticks, swaying side to side and
+# blinking now and then as it turns over, and starts again from the top
+# after a pause; the first falls come in one by one. Only free, visible floor
+# cells show dots, like the treasure sparkle.
+CONFETTI_TICKS_PER_SECOND = 6
+CONFETTI_COLUMNS, CONFETTI_ABOVE, CONFETTI_BELOW = 5, 3, 1
+# A waiting Iris.v2 this many cells from the player (or one following it)
+# is beside it.
+CONFETTI_IRIS_REACH = 2
+# (terminal color name, RGB)
+CONFETTI_COLORS = (
+    ("red", (240, 80, 90)), ("yellow", (255, 214, 80)), ("green", (110, 210, 120)),
+    ("blue", (90, 160, 250)), ("magenta", (250, 140, 200)), ("white", (245, 245, 235)),
+)
+_CONFETTI_ROWS = 4 * (CONFETTI_ABOVE + 1 + CONFETTI_BELOW)
+_CONFETTI_SWAY = (0, 0, 1, 1, 0, 0, -1, -1)
+
+
+def _confetti_pieces():
+    # Fixed per bit (not the game's random): dot column, fall step in ticks,
+    # pause before falling again, sway phase, blink phase and color.
+    pieces = []
+    for k in range(14):
+        step = 1 + (k * 5) % 3 // 2
+        cycle = _CONFETTI_ROWS * step + 3 + (k * 7) % 5
+        pieces.append({
+            'column': (k * 7 + k // 5) % (2 * CONFETTI_COLUMNS),
+            'step': step,
+            'cycle': cycle,
+            'start': (k * 11) % cycle,
+            'sway': (k * 3) % len(_CONFETTI_SWAY),
+            'blink': k % 4,
+            'color': k % len(CONFETTI_COLORS),
+        })
+    return tuple(pieces)
+
+
+_CONFETTI = _confetti_pieces()
+
+
+def iris_v2_beside(player, entities) -> bool:
+    """Whether Iris.v2 follows the player or waits close to it."""
+    iris = player.iris
+    if iris is None or iris.role != d.MEMBER_IRIS_V2:
+        return False
+    if iris in player.members:
+        return True
+    return (iris in entities
+            and max(abs(iris.x - player.x), abs(iris.y - player.y)) <= CONFETTI_IRIS_REACH)
+
+
+def confetti_cells(player, entities, field, visible, decor=None, blocked=()):
+    """Free, visible floor cells of the confetti region around the player."""
+    occupied = _occupied_cells(player, entities, blocked)
+    half = CONFETTI_COLUMNS // 2
+    cells = []
+    for y in range(max(0, player.y - CONFETTI_ABOVE),
+                   min(len(field), player.y + CONFETTI_BELOW + 1)):
+        for x in range(max(0, player.x - half), min(len(field[y]), player.x + half + 1)):
+            if (field[y][x] != d.CHAR_FLOOR or not visible[y][x]
+                    or (x, y) in occupied or (decor and decor[y][x])):
+                continue
+            cells.append((x, y))
+    return cells
+
+
+def confetti_dots(cells, tick, center, dots_per_cell=2):
+    """The confetti on frame `tick` as (point, dot column, dot row, color
+    index), dot columns counted 0..dots_per_cell-1 within each cell."""
+    cx, cy = center
+    left = cx - CONFETTI_COLUMNS // 2
+    top = cy - CONFETTI_ABOVE
+    width = CONFETTI_COLUMNS * dots_per_cell
+    widen = dots_per_cell // 2
+    available = set(cells)
+    dots = []
+    for piece in _CONFETTI:
+        age = tick - piece['start']
+        if age < 0:
+            continue
+        phase = age % piece['cycle']
+        row = phase // piece['step']
+        if row >= _CONFETTI_ROWS or (phase + piece['blink']) % 5 == 4:
+            continue
+        sway = _CONFETTI_SWAY[(row // 2 + piece['sway']) % len(_CONFETTI_SWAY)]
+        column = (piece['column'] * widen + sway) % width
+        point = (left + column // dots_per_cell, top + row // 4)
+        if point in available:
+            dots.append((point, column % dots_per_cell, row % 4, piece['color']))
+    return dots
+
+
+def _confetti_chars(dots):
+    bits = ((1, 8), (2, 16), (4, 32), (64, 128))
+    frame = {}
+    for key, column, row, color in dots:
+        mask, first = frame.get(key, (0, color))
+        frame[key] = (mask | bits[row][column], first)
+    return frame
+
+
+def confetti_frame(cells, tick, center):
+    """(point, braille char, color index) per cell; a cell shared by two
+    bits takes the first one's color."""
+    frame = _confetti_chars(confetti_dots(cells, tick, center))
+    return [(point, chr(0x2800 + mask), color) for point, (mask, color) in frame.items()]
+
+
+def wide_confetti_frame(cells, tick, center):
+    """Like confetti_frame on a four-dot-wide grid: (point, subcell, char,
+    color index)."""
+    dots = [((point, column // 2), column % 2, row, color)
+            for point, column, row, color in confetti_dots(cells, tick, center, 4)]
+    frame = _confetti_chars(dots)
+    return [(point, subcell, chr(0x2800 + mask), color)
+            for (point, subcell), (mask, color) in frame.items()]

@@ -43,6 +43,7 @@ from .sprite_defs import (
 )
 from .sprite_effects import SpriteEffectsMixin
 from ..presentation import iris_ration_events
+from ..treasure_particles import iris_v2_beside
 from .sprite_fx import Presenter
 from .sprite_images import (
     FOLLOWER_SCALE,
@@ -253,9 +254,6 @@ IDLE_BOB_TEXELS = 2
 # as far as an idle hop (its knees giving way) for COLLAPSE_SINK_SECONDS, and
 # then lies collapsed ('player collapsed') on the final screen.
 COLLAPSE_SINK_SECONDS = 0.45
-# A waiting Iris.v2 this many cells from the player (or one following it)
-# is beside it for Stage 7's win confetti.
-CONFETTI_IRIS_REACH = 2
 # Empowered-rank marks, rendered as raised apostrophes in near-white resin and
 # drawn white whatever the monster's strength color. They float at the upper
 # right of the sprite instead of in the next cell: centre offset from the
@@ -296,6 +294,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     show_treasure_brackets = False
     show_core_brackets = False
     show_treasure_sparkles = False
+    show_confetti_dots = False
     supports_floor_transition = True
     supports_idle_bob = True
     dim_protected_hazards = False
@@ -667,12 +666,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if shards_won:
             self._player_facing = 'down'
             self._player_walk_pose = None
-        iris = player.iris if shards_won else None
-        if (iris is not None and iris.role == d.MEMBER_IRIS_V2
-                and (iris in player.members
-                     or (iris in (kwargs.get('entities') or ())
-                         and max(abs(iris.x - player.x), abs(iris.y - player.y))
-                         <= CONFETTI_IRIS_REACH))):
+        if shards_won and iris_v2_beside(player, kwargs.get('entities') or ()):
             self._confetti_cell = (player.x, player.y)
         else:
             self._confetti_cell = None

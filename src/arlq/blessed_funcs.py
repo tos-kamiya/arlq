@@ -10,13 +10,19 @@ from .braille_effects import effect_frames, wide_effect_frames
 from .i18n import t as tr
 from .settings import combat_effect_seconds, load_settings
 from .treasure_particles import (
+    CONFETTI_COLORS,
+    CONFETTI_TICKS_PER_SECOND,
     IRIS_SPARKLE_FRAMES,
     IRIS_SPARKLE_SECONDS,
     SPARKLE_TICKS_PER_SECOND,
+    confetti_cells,
+    confetti_frame,
     iris_sparkle_cells,
     iris_sparkle_frame,
+    iris_v2_beside,
     sparkle_cells,
     sparkle_frame,
+    wide_confetti_frame,
     wide_iris_sparkle_frame,
     wide_sparkle_frame,
 )
@@ -55,6 +61,8 @@ class BlessedUI(BlessedSettingsMixin):
         self._treasure_sparkle_cells: list[tuple[int, int]] = []
         self._sparkle_context = None
         self._treasure_sparkle_started: Optional[float] = None
+        self._win_confetti_cells: list[tuple[int, int]] = []
+        self._win_confetti_started: Optional[float] = None
         self._stage_snapshot = ""
         self._effect_player_pos: Optional[tuple[int, int]] = None
 
@@ -704,6 +712,17 @@ class BlessedUI(BlessedSettingsMixin):
             if player.treasure_collected and player.stage_won and not floor_view
             and not self.map_mode and self.combat_effect_seconds > 0 else []
         )
+        confetti = (player.core_shards_needed and player.stage_won and not floor_view
+                    and not self.map_mode and self.combat_effect_seconds > 0
+                    and iris_v2_beside(player, entities))
+        if not confetti:
+            self._win_confetti_started = None
+        elif self._win_confetti_started is None:
+            self._win_confetti_started = time.monotonic()
+        self._win_confetti_cells = (
+            confetti_cells(player, entities, field, torched, decor, blocked)
+            if confetti else []
+        )
         self._last_stage = (stage_args, status_args)
         self._render_last_stage()
 
@@ -867,12 +886,34 @@ class BlessedUI(BlessedSettingsMixin):
             if key.name in ("KEY_LEFT", "KEY_RIGHT"):
                 yes = key.name == "KEY_LEFT"
 
+    def _confetti_cells(self, tick):
+        """Stage 7's win confetti on frame `tick` as effect cells."""
+        center = self._treasure_sparkle_center
+        backgrounds = self._combat_cell_backgrounds
+        if getattr(self, "wide", False):
+            return [EffectCell(*point, char, CONFETTI_COLORS[color][1],
+                               backgrounds.get(point), True,
+                               fallback_color=CONFETTI_COLORS[color][0], subcell=subcell)
+                    for point, subcell, char, color in wide_confetti_frame(
+                        self._win_confetti_cells, tick, center)]
+        return [EffectCell(*point, char, CONFETTI_COLORS[color][1],
+                           backgrounds.get(point), True,
+                           fallback_color=CONFETTI_COLORS[color][0])
+                for point, char, color in confetti_frame(self._win_confetti_cells, tick, center)]
+
     def input_game_over(self):
         """Wait for a game-over command or a shifted floor-view direction."""
         last_tick = None
         while True:
             self._wait_for_terminal_size()
-            if self._treasure_sparkle_cells:
+            if self._win_confetti_cells:
+                tick = int((time.monotonic() - self._win_confetti_started)
+                           * CONFETTI_TICKS_PER_SECOND)
+                if tick != last_tick:
+                    print(self._stage_snapshot + self._map.effect_frame(self._confetti_cells(tick))
+                          + self.term.normal, end="", flush=True)
+                    last_tick = tick
+            elif self._treasure_sparkle_cells:
                 tick = int((time.monotonic() - self._treasure_sparkle_started) * SPARKLE_TICKS_PER_SECOND)
                 if tick != last_tick:
                     output = [self._stage_snapshot]
@@ -890,7 +931,9 @@ class BlessedUI(BlessedSettingsMixin):
                     output.append(self._map.effect_frame(cells))
                     print("".join(output) + self.term.normal, end="", flush=True)
                     last_tick = tick
-            key = self.term.inkey(timeout=0.2 if self._treasure_sparkle_cells else 0.5)
+            key = self.term.inkey(
+                timeout=1 / CONFETTI_TICKS_PER_SECOND if self._win_confetti_cells
+                else 0.2 if self._treasure_sparkle_cells else 0.5)
             if not key:
                 continue
             key_name = key.name or str(key)
