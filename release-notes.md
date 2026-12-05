@@ -1,5 +1,18 @@
 # ARLQ Release Notes
 
+## 6.11.2 - 2026-12-06
+
+- In `arlq-sprites`, lay Stage 7 with light stone instead of the dark
+  flagstones, so its dark Hurlhorns stand out. The top-left cell of each
+  2x2 block is set a step lower, shown by shadows along its top and left
+  edges (a look only), and the floor grows a little darker on each floor
+  down.
+- In Stage 7, keep the previous expedition trail after a short trip from
+  the bridgehead: a return replaces it only if the trip got at least 5
+  steps away.
+- In `arlq-sprites`, halve the width of the LP gauge shown beside Iris.v2's
+  ration dots.
+
 ## 6.11.1 - 2026-12-05
 
 - In `arlq-sprites`, give Stage 7's Iris.v2 her own look instead of Iris's:
