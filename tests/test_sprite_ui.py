@@ -48,6 +48,7 @@ def sprite_ui(monkeypatch):
     ui._text_batch = None
     ui._row_groups = {}
     ui._lp_gauge_group = None
+    ui._ration_dot_group = None
     ui._drawables = []
     ui.text_calls = []
     ui.outlines = []
@@ -1982,6 +1983,29 @@ def test_lp_gauge_sits_over_player_head_scaled_to_its_disc(sprite_ui, lp, tone):
     # Its centre is the player's cell centre, and the status row drops it.
     assert fill.x + width / 2 == pytest.approx(ui._field_col_x(4) + ui.cell_size_x / 2, abs=1)
     assert not ui._status_shows_lp_gauge()
+
+
+def test_lp_gauge_halves_its_width_beside_iris_v2_rations(sprite_ui):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    player = d.Player(4, 5, level=8, lp=d.LP_MAX)
+    iris = d.PartyMember(4, 5, d.MEMBER_IRIS_V2)
+    player.members.append(iris)
+
+    def gauge_width():
+        ui._drawables = []
+        ui._draw_lp_gauge((4, 5), player, 100)
+        top_frame = next(rect for rect in ui._drawables
+                         if getattr(rect, 'color', None) is not None
+                         and rect.color[:3] == sprite_funcs.LP_GAUGE_FRAME)
+        return top_frame.width - 2
+
+    full = round(sprite_funcs.LP_GAUGE_WIDTH * 2 * sprite_defs.GROUND_DISC_RADIUS
+                 * ui._sprite_unit())
+    assert iris.rations >= 1
+    assert gauge_width() == round(full * sprite_funcs.LP_GAUGE_WIDTH_WITH_RATIONS)
+    iris.rations = 0
+    assert gauge_width() == full
 
 
 def test_negative_lp_gauge_matches_zero(sprite_ui):

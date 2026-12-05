@@ -269,6 +269,8 @@ LP_GAUGE_BACKING = (0, 0, 0, 255)
 LP_GAUGE_FRAME = (235, 235, 235)
 LP_GAUGE_OPACITY = 1.0
 LP_GAUGE_RATION = (244, 190, 78)
+# The gauge narrows while Iris.v2's ration dots sit beside it.
+LP_GAUGE_WIDTH_WITH_RATIONS = 0.5
 # A respawn cell where no character sprite is drawn (a hidden or text-only
 # character) lights its column alone, in this neutral color, so the
 # character's strength stays unknown.
@@ -1041,14 +1043,15 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         """The LP gauge centred just above the player's head (field pixel
         `head_top`), a little narrower than the player's ground disc."""
         unit = self._sprite_unit()
-        width = round(LP_GAUGE_WIDTH * 2 * GROUND_DISC_RADIUS * unit)
         height = max(2, round(LP_GAUGE_HEIGHT * unit))
         frame = max(1, round(self.scale))
+        # Iris.v2's rations sit left of the gauge; centre the pair together.
+        dots_width = self._ration_dots_width(player, height, frame)
+        width_scale = LP_GAUGE_WIDTH * (LP_GAUGE_WIDTH_WITH_RATIONS if dots_width else 1)
+        width = round(width_scale * 2 * GROUND_DISC_RADIUS * unit)
         cx = self._field_col_x(pos[0]) + self.cell_size_x / 2
         left = round(cx - width / 2)
         top = max(frame, round(head_top - LP_GAUGE_GAP * unit) - height)
-        # Iris.v2's rations sit left of the gauge; centre the pair together.
-        dots_width = self._ration_dots_width(player, height, frame)
         left += round(dots_width / 2)
         self._draw_ration_dots(player, left - frame - dots_width, top, height, frame)
         # The frame is four strips, and the fill and empty backing sit side
