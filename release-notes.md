@@ -1,5 +1,9 @@
 # ARLQ Release Notes
 
+## 6.11.4 - 2026-12-06
+
+- Make Stage 7 available from the stage selection menu in all frontends.
+
 ## 6.11.3 - 2026-12-06
 
 - In the Japanese settings screen, rename the floor transition setting to
