@@ -1963,10 +1963,12 @@ class PygletUI(PygletSettingsMixin):
             available_bar_width = (self.window_width - item_width - item_gap - x_offset
                                    - rations_width)
             max_bar_width = 8 * self._menu_cell_size_x
+            if rations:
+                max_bar_width //= 2
             bar_width = max(1, min(max_bar_width, available_bar_width))
             item_x_offset = x_offset + bar_width + rations_width + item_gap
         else:
-            bar_width = 8 * self.cell_size_x
+            bar_width = (4 if rations else 8) * self.cell_size_x
             item_x_offset = x_offset + bar_width + rations_width + 10
         y_offset = self.field_height * self.cell_size_y + (row_height - bar_height) // 2
         if bar_width > 0 and rations:

@@ -722,6 +722,31 @@ def test_stage7_shard_count_precedes_party_and_message_in_gui(monkeypatch):
     assert ("Found", 16) in draws
 
 
+@pytest.mark.parametrize("flexible", [False, True])
+def test_gui_lp_gauge_halves_width_when_iris_v2_has_rations(monkeypatch, flexible):
+    ui = _menu_ui(monkeypatch, [])
+    ui.cell_size_y, ui.field_height, ui.window_height = 20, 21, 500
+    ui.window_width = 1000
+    ui.map_mode = False
+    ui._status_font_scale = lambda: 1
+    ui._status_uses_window_width = lambda: flexible
+    ui._draw_rect = lambda *args: None
+    widths = []
+    ui._draw_rect_outline = lambda x, y, width, height, color: widths.append(width)
+    dots = []
+    ui._draw_object = lambda signature, factory: dots.append(signature)
+    player = defs.Player(2, 2, 1, 100)
+    iris = defs.PartyMember(2, 2, defs.MEMBER_IRIS_V2)
+    player.members.append(iris)
+
+    ui.draw_status_bar(0, player, 7, None, False)
+    assert widths[-1] == 4 * ui.cell_size_x
+    assert len(dots) == iris.rations
+    iris.rations = 0
+    ui.draw_status_bar(0, player, 7, None, False)
+    assert widths[-1] == 8 * ui.cell_size_x
+
+
 @pytest.mark.parametrize('dots', [False, True])
 @pytest.mark.parametrize('protection,expected', [
     ('none', ('black', False, 'red')),
