@@ -6,6 +6,9 @@ ARLQ（Another Rogue-Like Quest）は、人間とAIsが共同で作成した実�
   <a href="https://pypi.org/project/arlq/">
     <img alt="PyPI version" src="https://img.shields.io/pypi/v/arlq" />
   </a>
+  <a href="https://pepy.tech/projects/arlq">
+    <img alt="PyPI downloads" src="https://static.pepy.tech/personalized-badge/arlq?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" />
+  </a>
   <a href="https://www.python.org/">
     <img alt="Python 3.9-3.14" src="https://img.shields.io/badge/Python-3.9--3.14-3776AB?logo=python&logoColor=white" />
   </a>
