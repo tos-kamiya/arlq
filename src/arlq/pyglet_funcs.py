@@ -956,8 +956,30 @@ class PygletUI(PygletSettingsMixin):
     def _field_overlay_y_offset(self):
         return 0
 
-    def _draw_progress_panel(self, marks):
+    def _draw_progress_panel(self, width):
         """Draw an optional background beneath the stage progress marks."""
+
+    def _draw_progress_marks(self, marks, *, bold_all=False):
+        if not marks:
+            return
+        scale = self._field_overlay_font_scale()
+        font = self._hud_font
+        gap = self._text_width(" ", size_scale=scale, font_override=font)
+        widths = [
+            self._text_width(label, bold=bold_all or achieved, size_scale=scale,
+                             font_override=font)
+            for label, achieved in marks
+        ]
+        self._draw_progress_panel(sum(widths) + gap * (len(widths) - 1))
+        x = self._progress_mark_x_offset()
+        for (label, achieved), width in zip(marks, widths):
+            color = COLOR_MAP["default"] if achieved else (100, 106, 118)
+            self._draw_text(
+                (0, self.field_height - 1), label, color, bold=bold_all or achieved,
+                x_offset=x, size_scale=scale, y_offset=self._field_overlay_y_offset(),
+                group=self._progress_mark_group(), font_override=font,
+            )
+            x += width + gap
 
     def _floor_label_group(self):
         return None
@@ -1985,50 +2007,18 @@ class PygletUI(PygletSettingsMixin):
         self._origin_rows = floor_origin
 
         if stage_num in d.ELF_STAGES:
-            progress_marks = ui_display.elf_stage_progress_marks(
-                player, stage_num, target_floors)
-            self._draw_progress_panel(progress_marks)
-            overlay_font_scale = self._field_overlay_font_scale()
-            overlay_cell_width = self._field_overlay_cell_width()
-            progress_x = 0
-            for label, achieved in progress_marks:
-                color = COLOR_MAP["default"] if achieved else (100, 106, 118)
-                self._draw_text(
-                    (0, self.field_height - 1), label, color, bold=True,
-                    x_offset=(
-                        progress_x * overlay_cell_width
-                        + self._progress_mark_x_offset()
-                    ),
-                    size_scale=overlay_font_scale,
-                    y_offset=self._field_overlay_y_offset(),
-                    group=self._progress_mark_group(),
-                )
-                progress_x += len(label) + 1
+            self._draw_progress_marks(
+                ui_display.elf_stage_progress_marks(player, stage_num, target_floors),
+                bold_all=True,
+            )
         elif stage_num == 6:
-            progress_marks = ui_display.stage6_progress_marks(player, target_floors)
-            self._draw_progress_panel(progress_marks)
-            overlay_font_scale = self._field_overlay_font_scale()
-            overlay_cell_width = self._field_overlay_cell_width()
-            progress_x = 0
-            for label, achieved in progress_marks:
-                color = COLOR_MAP["default"] if achieved else (100, 106, 118)
-                self._draw_text(
-                    (0, self.field_height - 1), label, color, bold=achieved,
-                    x_offset=(
-                        progress_x * overlay_cell_width
-                        + self._progress_mark_x_offset()
-                    ),
-                    size_scale=overlay_font_scale,
-                    y_offset=self._field_overlay_y_offset(),
-                    group=self._progress_mark_group(),
-                )
-                progress_x += len(label) + 1
+            self._draw_progress_marks(ui_display.stage6_progress_marks(player, target_floors))
 
         if floor_label:
             overlay_font_scale = self._field_overlay_font_scale()
             overlay_cell_width = self._field_overlay_cell_width()
             label_width = self._text_width(
-                floor_label, size_scale=overlay_font_scale
+                floor_label, size_scale=overlay_font_scale, font_override=self._hud_font,
             )
             label_x = self._floor_label_x(label_width, overlay_cell_width)
             self._floor_label_row = self.field_height - 1 if label_row is None else label_row
@@ -2039,6 +2029,7 @@ class PygletUI(PygletSettingsMixin):
                 x_offset=label_x, size_scale=overlay_font_scale,
                 y_offset=self._field_overlay_y_offset(),
                 group=self._floor_label_group(),
+                font_override=self._hud_font,
             )
 
     def _draw_strength_column(self, player, stage_num, stage_roster, known_types):

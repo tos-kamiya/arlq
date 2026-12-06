@@ -146,7 +146,7 @@ done, as they leave the map.
 In the character GUI (`arlq`), the bundled
 [Courier Prime font](https://fonts.google.com/specimen/Courier+Prime) is used
 for map symbols, status statistics and shard count, the right-side strength
-column, and short status popups.
+column, short status popups, and the progress and floor overlays.
 Menus, dialogue, and the message log use the system's monospace font.
 
 ### Terminal version: `arlq-cli`
@@ -174,7 +174,8 @@ to resize it (Esc or `q` still quits). Menus and the other stages still need onl
 ### Sprite GUI version: `arlq-sprites`
 
 The sprite GUI uses bundled Courier Prime for map text, status statistics and
-shard count, strength labels, and short status popups. The right-side strength
+shard count, strength labels, short status popups, and the progress and floor
+overlays. The right-side strength
 column reserves space based on Courier Prime's measured glyph widths. Menus,
 dialogue, the message log, and hover names use the system's monospace font.
 

@@ -1831,11 +1831,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _field_overlay_y_offset(self):
         return self._menu_cell_size_y - self.cell_size_y
 
-    def _draw_progress_panel(self, marks):
-        if not marks:
-            return
-        cells = sum(len(label) + 1 for label, _ in marks) - 1
-        self._draw_text_panel('progress', 0, cells * self._menu_cell_size_x)
+    def _draw_progress_panel(self, width):
+        self._draw_text_panel('progress', self._progress_mark_x_offset(), width)
 
     def _floor_label_group(self):
         return self._text_overlay_group
@@ -1869,9 +1866,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         row = self._floor_label_row if kind == 'floor' else self.field_height - 1
         top = (self._draw_top - row * self.cell_size_y
                + self._field_overlay_y_offset())
-        bottom = top - self._menu_font_size - padding
+        bottom = top - self._menu_cell_size_y - padding
         panel_width = width + 2 * padding
-        height = self._menu_font_size + 2 * padding
+        height = self._menu_cell_size_y + 2 * padding
         color = (0, 0, 0, TEXT_PANEL_ALPHA)
         signature = ('text-panel', kind, left, bottom, panel_width, height, color,
                      id(self._text_panel_group))

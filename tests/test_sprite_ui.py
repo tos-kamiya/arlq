@@ -1035,6 +1035,28 @@ def test_floor_panel_ends_before_strength_overlay(sprite_ui):
     assert label_x + label_width + padding == ui.window_width - ui.strength_column_width
 
 
+def test_progress_panel_and_labels_use_measured_courier_widths(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui._menu_scale = 1
+    measured = {" ": 6, "C": 8, "[T]": 21}
+    labels = []
+    panels = []
+
+    def width(text, *, font_override, **kwargs):
+        assert font_override[0] == "Courier Prime"
+        return measured[text]
+
+    monkeypatch.setattr(ui, "_text_width", width)
+    monkeypatch.setattr(ui, "_draw_text", lambda pos, text, color, **kwargs: labels.append(kwargs))
+    monkeypatch.setattr(ui, "_draw_text_panel", lambda *args: panels.append(args))
+    ui._draw_progress_marks([("C", True), ("[T]", False)])
+
+    left = ui._progress_mark_x_offset()
+    assert panels == [("progress", left, 35)]
+    assert [label["x_offset"] for label in labels] == [left, left + 14]
+    assert all(label["font_override"][0] == "Courier Prime" for label in labels)
+
+
 def test_disc_halves_split_on_the_diagonal(monkeypatch):
     lower, upper = (sprite_images.ground_disc_image(half)
                     for half in ('lower-left', 'upper-right'))
