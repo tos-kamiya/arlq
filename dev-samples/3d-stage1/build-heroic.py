@@ -2446,10 +2446,6 @@ def collector_elf(x, y):
                body_radii=[(0.27, 0.22), (0.22, 0.18), (0.15, 0.12), (0.08, 0.07)])
 
 
-# Opacity of the Lifebringer's cloud facing the camera and at its edges.
-CLOUD_OPACITY = (0.9, 0.7)
-
-
 def lifebringer_elf(x, y):
     """Lifebringer Elf: drawn as a spirit or god rather than an elf. It floats
     on a flat-bottomed cumulus that its slim robe sinks into, in softly glowing translucent
@@ -2463,9 +2459,9 @@ def lifebringer_elf(x, y):
     # Matte cloud, white on top and shaded blue-grey toward its underside
     # like a cumulus, so the melted puffs keep their relief without the
     # gloss that made them look like bubbles.
-    cloud = material('Lifebringer cloud', (0.80, 0.84, 0.94), roughness=1.0,
+    cloud_core = material('Lifebringer cloud', (0.80, 0.84, 0.94), roughness=1.0,
                      rim=(1.0, 1.0, 1.0), rim_strength=0.3)
-    nodes, links = cloud.node_tree.nodes, cloud.node_tree.links
+    nodes, links = cloud_core.node_tree.nodes, cloud_core.node_tree.links
     cloud_bsdf = nodes['Principled BSDF']
     cloud_bsdf.inputs['Specular IOR Level'].default_value = 0.1
     position = nodes.new('ShaderNodeNewGeometry')
@@ -2483,15 +2479,14 @@ def lifebringer_elf(x, y):
         links.new(height.outputs['Z'], combine.inputs[axis])
     links.new(combine.outputs[0], ramp.inputs[6])
     links.new(ramp.outputs[1], cloud_bsdf.inputs['Base Color'])
-    # Slightly see-through, more toward its edges, like a real cloud's
-    # thinning rim: CLOUD_OPACITY facing the camera, less where it turns away.
+    # Keep the core more opaque head-on and let the mist soften its edges.
     out = nodes['Material Output']
     surface = out.inputs['Surface'].links[0].from_socket
     facing = nodes.new('ShaderNodeLayerWeight')
     facing.inputs['Blend'].default_value = 0.5
     opacity = nodes.new('ShaderNodeMapRange')
-    opacity.inputs['To Min'].default_value = CLOUD_OPACITY[0]
-    opacity.inputs['To Max'].default_value = CLOUD_OPACITY[1]
+    opacity.inputs['To Min'].default_value = 0.86
+    opacity.inputs['To Max'].default_value = 0.67
     clear = nodes.new('ShaderNodeBsdfTransparent')
     veil = nodes.new('ShaderNodeMixShader')
     # Only the near surface counts; the far one would double the opacity.
@@ -2505,6 +2500,54 @@ def lifebringer_elf(x, y):
     links.new(clear.outputs[0], veil.inputs[1])
     links.new(surface, veil.inputs[2])
     links.new(veil.outputs[0], out.inputs['Surface'])
+    # As on the Cobra, a noisy density field fades into empty space before
+    # it meets the mesh boundary. The cloud also scatters the studio light.
+    cloud = bpy.data.materials.new('Lifebringer cloud volume')
+    cloud.use_nodes = True
+    cloud.cycles.emission_sampling = 'NONE'
+    nodes, links = cloud.node_tree.nodes, cloud.node_tree.links
+    nodes.clear()
+    coords = nodes.new('ShaderNodeTexCoord')
+    offset = nodes.new('ShaderNodeVectorMath')
+    offset.operation = 'SUBTRACT'
+    offset.inputs[1].default_value = (0.5, 0.5, 0.5)
+    links.new(coords.outputs['Generated'], offset.inputs[0])
+    radius = nodes.new('ShaderNodeVectorMath')
+    radius.operation = 'LENGTH'
+    links.new(offset.outputs['Vector'], radius.inputs[0])
+    position = nodes.new('ShaderNodeNewGeometry')
+    noise = nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 13
+    noise.inputs['Detail'].default_value = 3
+    links.new(position.outputs['Position'], noise.inputs['Vector'])
+    texture = nodes.new('ShaderNodeMath')
+    texture.operation = 'MULTIPLY_ADD'
+    texture.inputs[1].default_value = 0.27
+    texture.inputs[2].default_value = -0.135
+    links.new(noise.outputs['Fac'], texture.inputs[0])
+    edge = nodes.new('ShaderNodeMath')
+    edge.operation = 'ADD'
+    links.new(radius.outputs['Value'], edge.inputs[0])
+    links.new(texture.outputs[0], edge.inputs[1])
+
+    density = nodes.new('ShaderNodeMapRange')
+    density.interpolation_type = 'SMOOTHERSTEP'
+    density.inputs['From Min'].default_value = 0.13
+    density.inputs['From Max'].default_value = 0.43
+    density.inputs['To Min'].default_value = 6
+    density.inputs['To Max'].default_value = 0
+    links.new(edge.outputs[0], density.inputs['Value'])
+    emission = nodes.new('ShaderNodeMath')
+    emission.operation = 'MULTIPLY'
+    emission.inputs[1].default_value = 0.20
+    links.new(density.outputs['Result'], emission.inputs[0])
+    volume = nodes.new('ShaderNodeVolumePrincipled')
+    volume.inputs['Color'].default_value = (0.81, 0.87, 0.97, 1)
+    volume.inputs['Emission Color'].default_value = (0.66, 0.76, 0.96, 1)
+    links.new(density.outputs['Result'], volume.inputs['Density'])
+    links.new(emission.outputs[0], volume.inputs['Emission Strength'])
+    output = nodes.new('ShaderNodeOutputMaterial')
+    links.new(volume.outputs[0], output.inputs['Volume'])
     gold = material('Lifebringer halo gold', (1.0, 0.75, 0.25), roughness=0.25, metallic=0.6,
                     emission=(1.0, 0.7, 0.2), strength=1.5)
     skin = material('Lifebringer skin', (0.96, 0.84, 0.72), 0.2, 0.4,
@@ -2517,16 +2560,12 @@ def lifebringer_elf(x, y):
     eye = material('Lifebringer eyes', (0.10, 0.20, 0.15), roughness=0.3, coat=1.0)
 
     def body(x, y):
-        # A cumulus: a wide, flat-bottomed base with round bumps of
-        # different sizes rising on top, joined with soft creases (stiff
-        # metaballs) rather than a heap of separate bubbles or one smooth
-        # mass (which read as a flared skirt), with two small clouds drifting
-        # beside it. Metaball surfaces lie at about 0.6 of the element radius.
         def cumulus(name, cx, cy, cz, puffs, scale):
             shape = metaball_mesh(name, [((x + cx + scale * px, y + cy + scale * py,
-                                           cz + scale * pz), scale * r / 0.6)
+                                           cz + scale * pz + (1 - scale) * 0.10), scale * r / 0.6)
                                          for px, py, pz, r in puffs],
-                                  cloud, 0.008, stiffness=4.0)
+                                  cloud_core, 0.008, stiffness=4.0)
+            robot_iris.no_ink(shape.data)
             for v in shape.data.vertices:  # flat bottom
                 v.co.z = max(v.co.z, cz + 0.03 * scale)
             return shape
@@ -2539,11 +2578,27 @@ def lifebringer_elf(x, y):
             # Bumps on top, larger toward the middle.
             (0.0, 0.04, 0.20, 0.17), (-0.20, -0.10, 0.17, 0.12), (0.21, -0.11, 0.17, 0.12),
             (-0.30, 0.12, 0.16, 0.11), (0.30, 0.12, 0.16, 0.11), (0.0, -0.24, 0.14, 0.10),
-            (-0.40, -0.12, 0.12, 0.07), (0.41, -0.13, 0.12, 0.07)), 1.0)
+            (-0.40, -0.12, 0.12, 0.07), (0.41, -0.13, 0.12, 0.07)), 0.87)
         cumulus('Lifebringer cloud wisp', -0.56, 0.06, 0.24, (
-            (-0.06, 0, 0.05, 0.05), (0.03, 0, 0.07, 0.065), (0.11, 0, 0.04, 0.04)), 0.6)
+            (-0.06, 0, 0.05, 0.05), (0.03, 0, 0.07, 0.065), (0.11, 0, 0.04, 0.04)), 0.52)
         cumulus('Lifebringer cloud wisp', 0.54, -0.04, 0.30, (
-            (-0.08, 0, 0.04, 0.04), (0.0, 0, 0.06, 0.06), (0.08, 0, 0.05, 0.05)), 0.6)
+            (-0.08, 0, 0.04, 0.04), (0.0, 0, 0.06, 0.06), (0.08, 0, 0.05, 0.05)), 0.52)
+        # A low, broad base with staggered lobes that merge into its top.
+        for cx, cy, z, width, depth, height in (
+                (0.00, -0.05, 0.13, 1.15, 0.79, 0.31),
+                (-0.26, -0.07, 0.19, 0.61, 0.57, 0.41),
+                (0.23, -0.04, 0.19, 0.62, 0.59, 0.42),
+                (-0.05, 0.09, 0.27, 0.58, 0.51, 0.47),
+                (0.37, 0.07, 0.13, 0.43, 0.42, 0.24),
+                (-0.55, 0.06, 0.31, 0.28, 0.21, 0.15),
+                (0.54, -0.04, 0.38, 0.28, 0.20, 0.14)):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(x + cx, y + cy, z))
+            obj = bpy.context.object
+            obj.scale = (width, depth, height)
+            obj['preserve_texture_space'] = True
+            finish(obj, cloud, False, 'Lifebringer cloud')
+            robot_iris.no_ink(obj.data)
+
         # Wide sleeves meeting before the chest, hands offering the orb.
         for side in (-1, 1):
             tube('Lifebringer sleeve', [(x + side * 0.18, y, 0.84), (x + side * 0.27, y - 0.10, 0.72),
