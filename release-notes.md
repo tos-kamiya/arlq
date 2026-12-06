@@ -1,5 +1,14 @@
 # ARLQ Release Notes
 
+## 6.11.8 - 2026-12-06
+
+- Open the stage selection menu in `arlq-sprites` before loading sprites
+  and terrain. While those assets load, show the stage's opening message,
+  or “Preparing display...” for stages without one. The updated
+  preparation message also appears when resizing the window.
+- Revise Stage 7's opening in English and Japanese to give the player a
+  survey mission to recover all six Dungeon Core shards.
+
 ## 6.11.7 - 2026-12-06
 
 - In `arlq-sprites`, give Flame Cobra a soft glow that rises from its
