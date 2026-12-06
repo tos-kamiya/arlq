@@ -1,5 +1,15 @@
 # ARLQ Release Notes
 
+## 6.11.7 - 2026-12-06
+
+- In `arlq-sprites`, give Flame Cobra a soft glow that rises from its
+  whole body, with a larger flame around its raised neck.
+- Reshape the Knight and Guardian's armor with fitted breastplates and
+  rounded arm guards. Shorten the Knight's sword and narrow the
+  Guardian's shield.
+- Soften the Lifebringer Elf's cloud with a veil of mist around its
+  translucent core.
+
 ## 6.11.6 - 2026-12-06
 
 - When Stage 7 is won with Iris.v2 beside the player (following, or
