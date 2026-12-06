@@ -22,17 +22,19 @@ from arlq.sprites.sprite_defs import SPRITE_REFERENCE_PIXELS
 from arlq.sprites.sprite_funcs import SPRITE_FILES, SpriteUI
 
 
-def test_stage_display_shows_progress_before_loading_assets_once(monkeypatch):
+@pytest.mark.parametrize('message', ['', 'Stage introduction'])
+def test_stage_display_shows_message_before_loading_assets_once(monkeypatch, message):
     ui = SpriteUI.__new__(SpriteUI)
     ui._initialize_state()
     events = []
-    monkeypatch.setattr(ui, '_draw_rebuilding_message', lambda: events.append('message'))
+    monkeypatch.setattr(ui, '_draw_rebuilding_message', lambda: events.append('preparing'))
+    monkeypatch.setattr(ui, '_draw_centered_message', events.append)
     monkeypatch.setattr(ui, '_load_stage_assets', lambda: events.append('load'))
 
-    ui.prepare_stage_display()
-    ui.prepare_stage_display()
+    ui.prepare_stage_display(message)
+    ui.prepare_stage_display(message)
 
-    assert events == ['message', 'load']
+    assert events == [message or 'preparing', 'load']
 
 
 @pytest.fixture

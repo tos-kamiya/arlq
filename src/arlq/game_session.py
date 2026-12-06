@@ -20,6 +20,11 @@ from .utils import rand, zip_strict
 Location = tuple[int, d.Point]
 
 
+def stage_start_message(stage_num: int) -> tuple[int, str]:
+    ticks, text = d.STAGE_START_MESSAGES[stage_num]
+    return ticks, engine.trp(text, 1) if text else ""
+
+
 @dataclass
 class TurnResult:
     consumed: bool
@@ -115,11 +120,7 @@ class GameSession:
         self.trace_known_monsters_recorded = set(self.player.known_monsters)
         self.queue: engine.Counter[tuple[int, str]] = engine.Counter()
         self.turn = 0
-        message_ticks, start_text = d.STAGE_START_MESSAGES[self.stage_num]
-        self.message: tuple[int, str] = (
-            message_ticks,
-            engine.trp(start_text, 1) if start_text else "",
-        )
+        self.message = stage_start_message(self.stage_num)
         self._iris_intro_pending = stage_num == 7
 
     def advance_message(self) -> None:

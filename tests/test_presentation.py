@@ -104,7 +104,7 @@ def test_frontends_use_one_effect_path_at_the_expected_time(monkeypatch, fronten
         ui._stage_input_active = False
         ui._closed = False
         ui._pump = lambda: None
-        ui.prepare_stage_display = lambda: calls.append(("prepare",))
+        ui.prepare_stage_display = lambda message: calls.append(("prepare", message))
     ui.draw_stage = lambda **kwargs: calls.append(("draw", kwargs["turn"]))
     ui.stop_movement_repeat = lambda: calls.append(("stop",))
     ui.input_game_over = lambda: None
@@ -136,7 +136,7 @@ def test_frontends_use_one_effect_path_at_the_expected_time(monkeypatch, fronten
     effects = [("effect", (3, 2), False), ("effect", (3, 2) if won else (2, 2), won)]
     expected = [("draw", 0), *effects, ("draw", 1)]
     if frontend == "sprite":
-        expected.insert(0, ("prepare",))
+        expected.insert(0, ("prepare", ""))
     assert calls == expected
 
 

@@ -356,8 +356,10 @@ def test_stage_start_message_translation_duration_and_importance(monkeypatch, la
     ):
         monkeypatch.setattr(module, name, lambda *_: ([current], player))
     draws = []
+    preparing = []
     moves = iter([(0, 0)] * 12 + [None])
     ui = SimpleNamespace(
+        prepare_stage_display=preparing.append,
         draw_stage=lambda **kwargs: draws.append(kwargs["message"]),
         input_direction=moves.__next__,
         input_alphabet=lambda: None,
@@ -366,6 +368,7 @@ def test_stage_start_message_translation_duration_and_importance(monkeypatch, la
     game_engine_module.run_game(ui, "seed", stage_num=stage_num)
 
     ticks, text = d.STAGE_START_MESSAGES[stage_num]
+    assert preparing == [draws[0]]
     shown = [message for message in draws if message]
     assert len(shown) == max(0, ticks)
     assert all(message == i18n.t(text) and message.importance == 1 for message in shown)

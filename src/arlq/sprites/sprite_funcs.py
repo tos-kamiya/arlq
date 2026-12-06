@@ -428,10 +428,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._update_minimum_window_size()
         self._samurai = samurai
 
-    def prepare_stage_display(self):
+    def prepare_stage_display(self, message=None):
         if self._stage_assets_ready:
             return
-        self._draw_rebuilding_message()
+        if message:
+            self._draw_centered_message(message)
+        else:
+            self._draw_rebuilding_message()
         self._load_stage_assets()
         self._stage_assets_ready = True
 
@@ -604,7 +607,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._row_groups[order]
 
     def draw_stage(self, *, decor=None, **kwargs):
-        self.prepare_stage_display()
+        self.prepare_stage_display(kwargs.get('message'))
         player = kwargs.get('player')
         final_loss = (kwargs.get('extra_keys', False)
                       and player is not None and not player.stage_won)
@@ -1313,15 +1316,18 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             return pyglet.event.EVENT_HANDLED
 
     def _draw_rebuilding_message(self):
+        self._draw_centered_message(tr("[Preparing display...]"))
+
+    def _draw_centered_message(self, message):
         self.window.switch_to()
         width, height = self.window.get_size()
-        message = tr("[Preparing display...]")
         font_name, size_scale = self.font_name, 1.0
         if not message.isascii():
             font_name, size_scale = self._non_ascii_font(self._menu_font_size)
         label = pyglet.text.Label(
             message, font_name=font_name, font_size=self._menu_font_size * size_scale,
             x=width / 2, y=height / 2, anchor_x="center", anchor_y="center",
+            width=max(1, width - 2 * self._menu_cell_size_x), multiline=True, align="center",
         )
         try:
             self.window.clear()

@@ -2147,7 +2147,7 @@ def run_game(
     config: Optional[GameConfig] = None,
     stage_num: int = 3,
 ) -> None:
-    from .game_session import GameSession
+    from .game_session import GameSession, stage_start_message
     from .presentation import (
         iris_ration_events,
         play_defeat_effects,
@@ -2157,7 +2157,7 @@ def run_game(
 
     prepare_display = getattr(ui, "prepare_stage_display", None)
     if prepare_display is not None:
-        prepare_display()
+        prepare_display(stage_start_message(stage_num)[1])
     session = GameSession(
         stage_num,
         config,
