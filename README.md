@@ -463,8 +463,9 @@ The Hurlhorn (`h'`) is new. Every floor also has `a`, `A`, `b`, `B`, `c`, `d`, `
 
 | Display & Name | Description |
 | --- | --- |
-| **k** Marksman | Each floor starts with two. On floor 2 and below, each can gain a diagonally adjacent companion. If a floor has three or fewer Marksmen after that, one more is placed on its own if a suitable cell is available. |
 | **h'** Hurlhorn | Stepping into one while your attack is too low throws you on past it in the direction you moved (instead of a respawn), for 1 LP. You stop just before a wall, door, barrier, stair, pit, or other character. With enough attack, you defeat it as usual. |
+| **k** Marksman | In Stage 7, two Marksmen can be placed diagonally adjacent to each other. |
+| **V'** Vortex | Has the same effects as `V`, and also repositions the player's party members. |
 
 </details>
 
