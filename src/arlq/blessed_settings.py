@@ -66,7 +66,7 @@ class BlessedSettingsMixin:
                           + (self.term.bold(text) if index == row else text))
         for offset, text in enumerate(help_lines):
             output.append(self.term.move_xy(4, 5 + len(rows) + offset) + text)
-        print("".join(output) + self.term.normal, end="", flush=True)
+        self._show_screen("".join(output) + self.term.normal)
 
     def settings_menu(self) -> None:
         """Show the settings shared with the GUI and save confirmed changes."""

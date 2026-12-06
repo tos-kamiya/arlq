@@ -55,6 +55,9 @@ class BlessedUI(BlessedSettingsMixin):
     # status bar: two floors in a tall enough Stage 7 terminal.
     _map_y_offset = 0
     _field_rows = d.FIELD_HEIGHT
+    # Redraws the last full screen (the stage or a menu) after the terminal
+    # was too small.
+    _redraw_screen = None
 
     def __init__(self, term: Terminal, dots: bool = False, wide: bool = False):
         self.combat_effect_seconds = combat_effect_seconds(load_settings())
@@ -104,12 +107,19 @@ class BlessedUI(BlessedSettingsMixin):
                 flush=True,
             )
             self.term.inkey(timeout=0.5)
-        if self._last_stage is None:
+        if was_too_small:
+            if self._redraw_screen is not None:
+                self._redraw_screen()
             return
-        pair_shown = self._field_rows != d.FIELD_HEIGHT
-        if was_too_small or (self._last_stage[2] is not None
-                             and pair_shown != self._floor_pair_fits()):
+        if (self._redraw_screen == self._render_last_stage
+                and self._last_stage[2] is not None
+                and (self._field_rows != d.FIELD_HEIGHT) != self._floor_pair_fits()):
             self._render_last_stage()
+
+    def _show_screen(self, text: str) -> None:
+        """Print a full screen and keep it for redrawing after a resize."""
+        self._redraw_screen = lambda: print(text, end="", flush=True)
+        self._redraw_screen()
 
     def _render_last_stage(self) -> None:
         if self._last_stage is None:
@@ -135,6 +145,7 @@ class BlessedUI(BlessedSettingsMixin):
             )
             self._field_rows = FLOOR_PAIR_FIELD_HEIGHT
         self._stage_snapshot = stage + self._draw_status_bar(*status_args)
+        self._redraw_screen = self._render_last_stage
         print(self._stage_snapshot, end="", flush=True)
 
     def _discard_pending_keys(self) -> None:
@@ -957,7 +968,7 @@ class BlessedUI(BlessedSettingsMixin):
                     ))
                 else:
                     output.append(self._style(text, color="white", bold=True, bg="black"))
-            print("".join(output) + self.term.normal, end="", flush=True)
+            self._show_screen("".join(output) + self.term.normal)
             key = self._read_key()
             if str(key).lower() == "y":
                 return True
@@ -1076,7 +1087,7 @@ class BlessedUI(BlessedSettingsMixin):
                 display_row = row + (2 if i == settings_index else 1 if i else 0)
                 output.append(self.term.move_xy(4 + 22 * col, 4 + display_row)
                               + (self.term.bold(text) if i == current_index else text))
-            print("".join(output) + self.term.normal, end="", flush=True)
+            self._show_screen("".join(output) + self.term.normal)
 
             key = self._read_key()
             if key.name == "KEY_UP":
