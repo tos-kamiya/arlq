@@ -3420,20 +3420,22 @@ def heavy_armor_materials(tone):
     return plate, trim, red, skin, eye
 
 
-def limb(name, start, end, width, depth, mat, radius=0.05):
-    """A rounded block from `start` to `end`, `width` across and `depth` deep."""
+def arm_plate(name, start, end, width, depth, mat):
+    """An oval arm plate, full near the joint and tapered toward the end."""
     start, end = Vector(start), Vector(end)
-    ahead = end - start
-    return block(name, tuple((start + end) / 2), (width, depth, ahead.length), mat, radius,
-                 ahead.to_track_quat('Z', 'Y').to_euler())
+    profile = ((0, 0.83, 0.85), (0.10, 0.93, 0.94), (0.40, 1, 1),
+               (0.86, 0.82, 0.86), (1, 0.72, 0.76))
+    return tube(name, [start.lerp(end, t) for t, _, _ in profile],
+                [(width * w / 2, depth * d / 2) for _, w, d in profile],
+                mat, sides=16, smooth=True)
 
 
 def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0,
                        head_scale=1.0):
     """The armored members' figure, first modelled on an earlier player:
     legs from the given (hip, knee, ankle) per side ending in round boots
-    (`boot` scales them), an oval cylinder body with a red belt and plate
-    seams, round pauldrons edged in red, and the player's block helm, here
+    (`boot` scales them), a fitted breastplate over a flared hip plate,
+    a red belt, round pauldrons edged in red, and the player's block helm, here
     open in front so the face shows. No cloak and no visor fins, which are
     the player's. `body(x, y, radius)` adds the arms and anything held;
     `head(x, y)` adds to the helm, and `head_scale` scales the helm and
@@ -3447,25 +3449,23 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
              smooth=True)
         sphere(prefix + ' boot', (ankle[0], ankle[1] - 0.03, 0.04),
                (0.075 * boot, 0.09 * boot, 0.045 * boot), trim, 20)
-    flat = 0.72
     radius = 0.24 * girth
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=radius, depth=0.36,
-                                        location=(x, y, 0.48))
-    torso = finish(bpy.context.object, plate, True, prefix + ' cylinder torso')
-    torso.scale.y = flat
-    for face in torso.data.polygons:
-        face.use_smooth = len(face.vertices) == 4
-    auto_smooth(torso.data)
-    bevel = torso.modifiers.new('Rounded rims', 'BEVEL')
-    bevel.width = 0.06
-    bevel.segments = 5
-    bpy.ops.mesh.primitive_torus_add(major_radius=radius + 0.005, minor_radius=0.035,
-                                     location=(x, y, 0.36))
-    finish(bpy.context.object, red, True, prefix + ' red belt').scale.y = flat
-    for z in (0.48, 0.57):
-        bpy.ops.mesh.primitive_torus_add(major_radius=radius + 0.003, minor_radius=0.011,
-                                         location=(x, y, z))
-        finish(bpy.context.object, trim, True, prefix + ' plate seam').scale.y = flat
+
+    def torso_plate(name, sections, mat):
+        # Half-width and half-depth are relative to the shoulder span.
+        return tube(prefix + ' ' + name, [(x, y, z) for z, _, _ in sections],
+                    [(radius * width, radius * depth) for _, width, depth in sections],
+                    mat, sides=12, smooth=True)
+
+    torso_plate('breastplate', [(0.371, 0.67, 0.47), (0.41, 0.73, 0.54),
+                               (0.50, 0.94, 0.69), (0.58, 1.02, 0.76),
+                               (0.63, 0.94, 0.65), (0.66, 0.77, 0.50)], plate)
+    torso_plate('hip plate', [(0.30, 0.91, 0.60), (0.32, 0.89, 0.59),
+                              (0.36, 0.70, 0.47), (0.38, 0.66, 0.46)], trim)
+    torso_plate('red waist belt', [(0.353, 0.71, 0.50), (0.361, 0.73, 0.52),
+                                   (0.383, 0.72, 0.51), (0.391, 0.71, 0.50)], red)
+    block(prefix + ' belt buckle', (x, y - radius * 0.51, 0.372),
+          (0.073, 0.026, 0.039), plate, 0.008)
     for side in (-1, 1):
         shoulder = (x + side * (radius + 0.03), y - 0.05, 0.63)
         # Darker than the plate, like the player's iron pauldrons.
@@ -3537,10 +3537,11 @@ def knight(x, y, tone):
         # the great sword straight up.
         hand = Vector((x - 0.44, y - 0.12, 0.84))
         elbow = (x - 0.44, y - 0.08, 0.62)
-        limb('Knight right upper arm', (x - radius - 0.03, y - 0.05, 0.60), elbow, 0.17, 0.18,
-             plate)
-        limb('Knight right forearm', elbow, hand, 0.16, 0.17, plate)
+        arm_plate('Knight right upper arm', (x - radius - 0.03, y - 0.05, 0.60), elbow,
+                  0.17, 0.18, plate)
+        arm_plate('Knight right forearm', elbow, hand, 0.16, 0.17, plate)
         sphere('Knight right gauntlet', tuple(hand), (0.08, 0.08, 0.08), trim, 16)
+        sword_start = set(bpy.data.objects)
         ahead = Vector((0, 0, 1))
         across = Vector((1, 0, 0))
         guard = hand + ahead * 0.07
@@ -3552,11 +3553,13 @@ def knight(x, y, tone):
         tube('Knight sword blade', [guard + ahead * 0.02, guard + ahead * 0.72,
                                     guard + ahead * 0.85],
              [(0.06, 0.014), (0.052, 0.014), 0], blade, sides=4)
+        transform_new(sword_start, Matrix.Translation(hand) @ Matrix.Scale(0.90, 4, ahead)
+                      @ Matrix.Translation(-hand))
         # Left fist on the hip, the elbow out.
         elbow = (x + 0.42, y - 0.02, 0.48)
-        limb('Knight left upper arm', (x + radius + 0.03, y - 0.05, 0.60), elbow, 0.17, 0.18,
-             plate)
-        limb('Knight left forearm', elbow, (x + radius + 0.01, y - 0.10, 0.40), 0.16, 0.17, plate)
+        arm_plate('Knight left upper arm', (x + radius + 0.03, y - 0.05, 0.60), elbow,
+                  0.17, 0.18, plate)
+        arm_plate('Knight left forearm', elbow, (x + radius + 0.01, y - 0.10, 0.40), 0.16, 0.17, plate)
         sphere('Knight left gauntlet', (x + radius, y - 0.11, 0.39), (0.08, 0.075, 0.08), trim, 16)
 
     def head(x, y):
@@ -3593,9 +3596,9 @@ def guardian(x, y, tone):
         # Both arms reach forward to the shield's grips.
         for side in (-1, 1):
             elbow = (x + side * (radius + 0.06), y - 0.18, 0.46)
-            limb('Guardian upper arm', (x + side * (radius + 0.03), y - 0.05, 0.60), elbow,
-                 0.18, 0.19, plate)
-            limb('Guardian forearm', elbow, (x + side * 0.16, y - 0.30, 0.44), 0.17, 0.18, plate)
+            arm_plate('Guardian upper arm', (x + side * (radius + 0.03), y - 0.05, 0.60), elbow,
+                      0.18, 0.19, plate)
+            arm_plate('Guardian forearm', elbow, (x + side * 0.16, y - 0.30, 0.44), 0.17, 0.18, plate)
 
     heavy_armor_figure(x, y, 'Guardian', mats, [
         ((x + side * 0.11, y, 0.36), (x + side * 0.19, y - 0.04, 0.20),
@@ -3613,7 +3616,8 @@ def guardian(x, y, tone):
                (half_flat, 0.0), (half_flat + end * math.cos(bend), end * math.sin(bend))]
     lengths = [(Vector(b) - Vector(a)).length for a, b in zip(profile, profile[1:])]
     total = sum(lengths)
-    place = Matrix.Translation((x + 0.08, y - 0.40, 0.50)) @ Matrix.Rotation(-0.15, 4, 'X')
+    shield_center = Vector((x + 0.08, y - 0.40, 0.50))
+    place = Matrix.Translation(shield_center) @ Matrix.Rotation(-0.15, 4, 'X')
 
     def point(s, z, front=0.0):
         """The point `s` along the profile from the right (screen left) end,
@@ -3682,6 +3686,7 @@ def guardian(x, y, tone):
             moved.append((p1[0] + t * d1[0], p1[1] + t * d1[1]))
         return moved
 
+    shield_start = set(bpy.data.objects)
     board = surface('Guardian shield board', [outline], plate, 0.0)
     solid = board.modifiers.new('Shield thickness', 'SOLIDIFY')
     solid.thickness = 0.04
@@ -3700,6 +3705,9 @@ def guardian(x, y, tone):
     surface('Guardian shield red band',
             [[outer[k], outer[(k + 1) % count], inner[(k + 1) % count], inner[k]]
              for k in range(count)], red, 0.012)
+    transform_new(shield_start, Matrix.Translation(shield_center)
+                  @ Matrix.Scale(0.95, 4, Vector((1, 0, 0)))
+                  @ Matrix.Translation(-shield_center))
 
 
 def pegasus(x, y):
