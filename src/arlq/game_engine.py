@@ -1666,8 +1666,11 @@ def _process_multi_floor_turn(
     wall_result = None
     if not standing_on_collapse:
         wall_result = _move_player(direction, current, player, trace=trace)
+    # A wall broken on a floor seam (by sword, Rogue, or a Pegasus landing on
+    # a Golem wall) opens as the shared stair. open_seam ignores other cells.
     if (stage_num == 7 and wall_result is not None
-            and wall_result.result == "sword_break"):
+            and wall_result.result in ("sword_break", "golem_wall_break",
+                                       "pegasus_phase")):
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     crossing_seam = (
         stage_num == 7 and wall_result is not None
@@ -1819,9 +1822,13 @@ def _process_multi_floor_turn(
         current.field[player.y][player.x] == d.CHAR_BARRIER
     )
     old_hazard_lp = player.lp
+    on_caltrop = current.field[player.y][player.x] == d.CHAR_CALTROP
     hazard_message = _apply_terrain_hazards(
         current, player, previous, trace=trace
     )
+    if stage_num == 7 and on_caltrop:
+        # A cleared caltrop on a floor seam reopens as the shared stair.
+        stage7.open_seam(floors, floor[0], (player.x, player.y))
     if hazard_message is not None:
         event_message = hazard_message
     if (player.lp < old_hazard_lp

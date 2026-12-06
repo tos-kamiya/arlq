@@ -1010,3 +1010,61 @@ def test_stage7_floor_preview_changes_view_without_moving_player():
     assert [view["floor_view"] for view in draws] == [False, True, False]
     assert all(view["player"].current_floor == 0 for view in draws)
     assert not any(map(any, draws[1]["cur_torched"]))
+
+
+def test_stage7_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair():
+    session = GameSession(7)
+    upper, lower = session.floors[0], session.floors[1]
+    x, wall_y = _stand_above_south_wall(session)
+    d.clear_player_item(session.player)
+    upper.field[wall_y][x] = d.CHAR_CALTROP
+    lp = session.player.lp
+
+    session.step((0, 1))
+    assert session.player.lp < lp
+    assert upper.field[wall_y][x] == d.CHAR_STAIRS_DOWN
+    assert lower.field[0][x] == d.CHAR_STAIRS_UP
+    assert (x, wall_y) in upper.down_stairs
+    assert (x, 0) in lower.up_stairs
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+
+def test_stage7_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair():
+    session = GameSession(7)
+    upper, lower = session.floors[0], session.floors[1]
+    x, wall_y = _stand_above_south_wall(session)
+    d.clear_player_item(session.player)
+    session.player.members.append(
+        d.PartyMember(0, 0, d.MEMBER_ROGUE)
+    )
+    upper.field[wall_y][x] = d.CHAR_GOLEM_WALL
+
+    session.step((0, 1))
+    assert upper.field[wall_y][x] == d.CHAR_STAIRS_DOWN
+    assert lower.field[0][x] == d.CHAR_STAIRS_UP
+    assert (x, wall_y) in upper.down_stairs
+    assert (x, 0) in lower.up_stairs
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
+
+
+def test_stage7_pegasus_landing_on_a_seam_golem_wall_opens_the_shared_stair():
+    session = GameSession(7)
+    upper, lower = session.floors[0], session.floors[1]
+    x, wall_y = _stand_above_south_wall(session)
+    d.clear_player_item(session.player)
+    start_y = wall_y - d.PEGASUS_STEP_Y
+    for y in range(start_y, wall_y):
+        upper.field[y][x] = d.CHAR_FLOOR
+    upper.field[start_y + 1][x] = d.CHAR_WALL
+    upper.field[wall_y][x] = d.CHAR_GOLEM_WALL
+    session.player.members.append(d.PartyMember(0, 0, d.MEMBER_ROGUE))
+    session.player.fairy = d.Fairy(0, 0, d.CHAR_TO_FAIRY_TRIBE["p"], origin_floor=0)
+    session.player.x, session.player.y = x, start_y
+
+    session.step((0, 1))
+    assert upper.field[wall_y][x] == d.CHAR_STAIRS_DOWN
+    assert lower.field[0][x] == d.CHAR_STAIRS_UP
+    assert session.floor[0] == 1
+    assert (session.player.x, session.player.y) == (x, 0)
