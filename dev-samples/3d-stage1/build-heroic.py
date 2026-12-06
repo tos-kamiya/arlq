@@ -4113,34 +4113,10 @@ def ivy(x, y):
 
 
 def flame_cobra(x, y):
-    """A coiled cobra with a fiery hood in the Fire Drake's palette, its
-    body built from octagonal tubes like the drake's, subdivided once into
-    small flat triangular facets, and covered
-    in wet amphibian skin with darker red spots."""
+    """A faceted, coiled cobra wrapped in a shallow veil of heat and fire."""
     scales = amphibian_skin('Cobra crimson skin', (0.80, 0.08, 0.03), (0.38, 0.035, 0.014),
                             spots=7.0, transmission=0.3, rim=(1.0, 0.55, 0.2),
                             rim_strength=1.6)
-    def fire(name, glow, strength):
-        """Flame that shines by its own light: matte and dark, without
-        reflections or refraction, so it does not look like plastic. It
-        glows brightest where it faces the camera and deepens to red at its
-        edges, which keeps its form."""
-        mat = material(name, (0.05, 0.01, 0.0), roughness=1.0)
-        nodes, links = mat.node_tree.nodes, mat.node_tree.links
-        bsdf = nodes['Principled BSDF']
-        bsdf.inputs['Specular IOR Level'].default_value = 0.0
-        bsdf.inputs['Emission Strength'].default_value = strength
-        facing = nodes.new('ShaderNodeLayerWeight')
-        facing.inputs['Blend'].default_value = 0.5
-        mix = nodes.new('ShaderNodeMix')
-        mix.data_type = 'RGBA'
-        mix.inputs[6].default_value = (*glow, 1)              # A: facing the camera
-        mix.inputs[7].default_value = (0.85, 0.10, 0.01, 1)  # B: deep red edges
-        links.new(facing.outputs['Facing'], mix.inputs['Factor'])
-        links.new(mix.outputs[2], bsdf.inputs['Emission Color'])
-        return mat
-
-    flame = fire('Cobra orange flame', (1.0, 0.30, 0.03), 1.1)
     belly = material('Cobra molten belly', (1.0, 0.55, 0.08), 0.3, 0.2,
                      emission=(1.0, 0.4, 0.05), strength=0.4,
                      rim=(1.0, 0.8, 0.4), rim_strength=0.8)
@@ -4173,39 +4149,114 @@ def flame_cobra(x, y):
     widths.append(radii[-1])
     triangle_facets(tube('Cobra coiled body', curve, widths, scales, sides=8, flat=0.8,
                          twist=math.pi / 8))
-    # A hood of fire: rounded flame tongues fanning out behind the neck,
-    # each thick at the root, swaying once and tapering to a point, with
-    # shorter yellow tongues in front of them. (A flat jagged plate read as
-    # a folding screen.) The hood sits close behind the neck, leaning back
-    # a little.
-    def hood(bx, bz, front=0.0):
-        return Vector((x + bx, y + 0.06 - front + 0.3 * (bz - 0.6), bz))
+    # A low-density emission volume follows the body and fades at its edges.
+    fire = bpy.data.materials.new('Cobra flame volume')
+    fire.use_nodes = True
+    fire.cycles.emission_sampling = 'NONE'
+    nodes, links = fire.node_tree.nodes, fire.node_tree.links
+    nodes.clear()
+    coords = nodes.new('ShaderNodeTexCoord').outputs['Generated']
+    offset = nodes.new('ShaderNodeVectorMath')
+    offset.operation = 'SUBTRACT'
+    offset.inputs[1].default_value = (0.5, 0.5, 0.5)
+    links.new(coords, offset.inputs[0])
+    stretch = nodes.new('ShaderNodeVectorMath')
+    stretch.operation = 'MULTIPLY'
+    stretch.inputs[1].default_value = (2.6, 2.6, 1.2)
+    links.new(coords, stretch.inputs[0])
+    noise = nodes.new('ShaderNodeTexNoise')
+    noise.noise_dimensions = '4D'
+    noise.inputs['Scale'].default_value = 2.8
+    object_info = nodes.new('ShaderNodeObjectInfo')
+    links.new(object_info.outputs['Random'], noise.inputs['W'])
+    links.new(stretch.outputs['Vector'], noise.inputs['Vector'])
+    turbulence = nodes.new('ShaderNodeVectorMath')
+    turbulence.operation = 'SUBTRACT'
+    turbulence.inputs[1].default_value = (0.5, 0.5, 0.5)
+    links.new(noise.outputs['Color'], turbulence.inputs[0])
+    warp = nodes.new('ShaderNodeVectorMath')
+    warp.operation = 'SCALE'
+    warp.inputs['Scale'].default_value = 0.13
+    links.new(turbulence.outputs['Vector'], warp.inputs[0])
+    shape = nodes.new('ShaderNodeVectorMath')
+    shape.operation = 'ADD'
+    links.new(offset.outputs['Vector'], shape.inputs[0])
+    links.new(warp.outputs['Vector'], shape.inputs[1])
+    radius = nodes.new('ShaderNodeVectorMath')
+    radius.operation = 'LENGTH'
+    links.new(shape.outputs['Vector'], radius.inputs[0])
 
-    # The core is a golden orange, close to the outer flames' color.
-    core = fire('Cobra golden flame core', (1.0, 0.50, 0.08), 1.3)
+    density = nodes.new('ShaderNodeMapRange')
+    density.interpolation_type = 'SMOOTHERSTEP'
+    density.inputs['From Min'].default_value = 0.06
+    density.inputs['From Max'].default_value = 0.47
+    density.inputs['To Min'].default_value = 3.2
+    density.inputs['To Max'].default_value = 0
+    links.new(radius.outputs['Value'], density.inputs['Value'])
+    heat = nodes.new('ShaderNodeValToRGB')
+    heat.color_ramp.elements[0].position = 0.10
+    heat.color_ramp.elements[0].color = (1.0, 0.63, 0.23, 1)
+    heat.color_ramp.elements.new(0.25).color = (1.0, 0.25, 0.026, 1)
+    heat.color_ramp.elements[2].position = 0.43
+    heat.color_ramp.elements[2].color = (1.0, 0.055, 0.003, 1)
+    links.new(radius.outputs['Value'], heat.inputs['Fac'])
 
-    def tongue(base, tip, width, sway, mat, front):
-        (bx, bz), (tx, tz) = base, tip
-        dx, dz = tx - bx, tz - bz
-        length = math.hypot(dx, dz)
-        nx, nz = -dz / length, dx / length  # across the tongue, in the hood
-        path = [hood(bx + dx * t + nx * sway * w, bz + dz * t + nz * sway * w, front)
-                for t, w in ((0, 0), (0.3, 1), (0.65, -0.6), (1, 0))]
-        tube('Cobra flame tongue', path,
-             [(width * 0.8, 0.04), (width, 0.045), (width * 0.6, 0.035), 0], mat,
-             sides=10, smooth=True, up=(0, 1, 0))
+    emission = nodes.new('ShaderNodeMath')
+    emission.operation = 'MULTIPLY'
+    emission.inputs[1].default_value = 2.25
+    links.new(density.outputs['Result'], emission.inputs[0])
+    volume = nodes.new('ShaderNodeVolumePrincipled')
+    volume.inputs['Color'].default_value = (0.02, 0.01, 0.005, 1)
+    links.new(density.outputs['Result'], volume.inputs['Density'])
+    links.new(emission.outputs[0], volume.inputs['Emission Strength'])
+    links.new(heat.outputs['Color'], volume.inputs['Emission Color'])
+    output = nodes.new('ShaderNodeOutputMaterial')
+    links.new(volume.outputs[0], output.inputs['Volume'])
 
-    # Each tongue bulges outward low down and rises toward its tip, as
-    # flames do, rather than pointing sideways like spikes.
-    for side in (-1, 1):
-        for (bx, bz), (tx, tz), width, sway in (((0.10, 0.52), (0.42, 0.98), 0.14, 0.10),
-                                                ((0.12, 0.70), (0.38, 1.27), 0.15, 0.10),
-                                                ((0.08, 0.86), (0.19, 1.42), 0.14, 0.08)):
-            tongue((side * bx, bz), (side * tx, tz), width, -side * sway, flame, 0.0)
-        for (bx, bz), (tx, tz), width, sway in (((0.08, 0.62), (0.30, 1.02), 0.09, 0.06),
-                                                ((0.06, 0.80), (0.16, 1.20), 0.09, 0.05)):
-            tongue((side * bx, bz), (side * tx, tz), width, -side * sway, core, 0.03)
-    tongue((0, 0.86), (0.03, 1.30), 0.13, 0.05, flame, 0.0)
+    # Stretch each volume along the coil so neighboring fields overlap
+    # gradually instead of forming separate pools of light.
+    spine = [Vector(point) for point in curve[::2]]
+    for i, point in enumerate(spine):
+        before = spine[max(0, i - 1)]
+        after = spine[min(len(spine) - 1, i + 1)]
+        span = max((point - before).length, (after - point).length)
+        cross_section = 3.1 * (widths[2 * i] + 0.045)
+        # The upright neck carries a broader flame that tapers into the head.
+        neck_flare = max(0, 1 - abs(point.z - 0.71) / 0.46)
+        body_flare = min(1.0, max(0.0, (0.50 - point.z) / 0.30))
+        cross_section *= 1 + 0.43 * neck_flare - 0.19 * body_flare
+        offset = Vector((0, 0.035 * neck_flare, 0.035 - 0.012 * body_flare))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=point + offset)
+        obj = bpy.context.object
+        obj.scale = (cross_section, cross_section, max(cross_section, 3.6 * span))
+        obj.rotation_euler = (after - before).to_track_quat('Z', 'Y').to_euler()
+        obj['preserve_texture_space'] = True
+        finish(obj, fire, False, 'Cobra body flame')
+        robot_iris.no_ink(obj.data)
+
+    # Narrow wisps emerge from the continuous glow and dissipate overhead.
+    rising_fire = fire.copy()
+    rising_fire.name = 'Cobra rising flame volume'
+    rising_fire.node_tree.nodes[density.name].inputs['To Min'].default_value = 1.7
+    for bx, by, bz, width, height, drift in (
+            (-0.44, 0.01, 0.42, 0.13, 0.78, -0.12),
+            (0.40, -0.07, 0.49, 0.15, 0.86, 0.14),
+            (0.18, 0.28, 0.59, 0.12, 1.01, -0.15),
+            (-0.06, 0.11, 1.44, 0.16, 1.10, 0.16)):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x + bx, y + by, bz))
+        obj = bpy.context.object
+        obj.scale = (width, 0.19, height)
+        obj.rotation_euler.y = drift
+        obj['preserve_texture_space'] = True
+        finish(obj, rising_fire, False, 'Cobra rising flame')
+        robot_iris.no_ink(obj.data)
+
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y - 0.19, 1.17))
+    obj = bpy.context.object
+    obj.scale = (0.48, 0.65, 0.33)
+    obj['preserve_texture_space'] = True
+    finish(obj, fire, False, 'Cobra head flame')
+    robot_iris.no_ink(obj.data)
     tube('Cobra throat', [(x, y - 0.10, 0.56), (x, y - 0.13, 0.80), (x, y - 0.10, 1.02)],
          [(0.09, 0.04), (0.11, 0.05), (0.08, 0.04)], belly, sides=6)
     # Wedge head pointing forward, with a forked tongue.
@@ -5425,7 +5476,9 @@ for char, name, x, y in ROW:
         obj.matrix_world = resize @ obj.matrix_world
     # Apply the size and turn to the mesh data so the model itself is built that way.
     bpy.ops.object.select_all(action='DESELECT')
-    meshes = [obj for obj in character if obj.type == 'MESH']
+    # Volume lobes use Generated coordinates in the unrotated local box.
+    meshes = [obj for obj in character
+              if obj.type == 'MESH' and not obj.get('preserve_texture_space')]
     for obj in meshes:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
