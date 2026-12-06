@@ -197,6 +197,10 @@ CELL_SIZE_X = 13
 FONT_WIDTH_RATIO = 0.95
 FONT_HEIGHT_RATIO = 0.87
 MESSAGE_FONT_SIZE_SCALE = 0.95
+# Stage 7 two-floor view: two floors share one row; the floor the player is
+# not on is drawn at this brightness.
+FLOOR_PAIR_FIELD_ROWS = 2 * d.FIELD_HEIGHT - 1
+FLOOR_PAIR_DIM = 0.55
 MENU_ROW_SPACING = 1.2
 MOUSE_CURSOR_SECONDS = 3.0
 MOUSE_MOVE_INTERVAL = 0.2
@@ -322,6 +326,13 @@ class PygletUI(PygletSettingsMixin):
     # Whether draw_floor_transition shows a still (and Settings offers its time).
     supports_floor_transition = False
     two_floor_view_enabled = DEFAULT_TWO_FLOOR_VIEW_ENABLED
+    # Stage 7 two-floor view (docs/stage7-two-floor-view-spec.md): whether
+    # the window is tall enough for two floors, the rows field drawing is
+    # moved down by (for the lower floor and the status bar), and whether
+    # colors are dimmed (for the floor the player is not on).
+    _floor_pair_window = False
+    _origin_rows = 0
+    _dimmed_drawing = False
     supports_idle_bob = False
     supports_move_glide = False
 
@@ -648,6 +659,38 @@ class PygletUI(PygletSettingsMixin):
         # Controller stick Y axes increase downward, matching screen coordinates.
         return (0, 1 if y > 0 else -1)
 
+    @property
+    def supports_floor_pair_view(self) -> bool:
+        return self.two_floor_view_enabled
+
+    @property
+    def _draw_top(self) -> float:
+        """Pixel y of the top of field row 0 for the current drawing."""
+        return self.window_height - self._origin_rows * self.cell_size_y
+
+    def _shown_field_rows(self) -> int:
+        return FLOOR_PAIR_FIELD_ROWS if self._floor_pair_window else self.field_height
+
+    def _floor_pair_fits(self) -> bool:
+        """Whether a window tall enough for two floors fits on the screen."""
+        screen = getattr(self.window, "screen", None)
+        if self.window.fullscreen:
+            return self.window.height >= (FLOOR_PAIR_FIELD_ROWS + 2) * self.cell_size_y
+        if screen is None:
+            return True
+        return (FLOOR_PAIR_FIELD_ROWS + 2) * self.cell_size_y <= screen.height * 0.95
+
+    def _set_floor_pair_window(self, enabled: bool) -> None:
+        """Make the window tall enough for two floors, or back to one."""
+        if enabled == self._floor_pair_window:
+            return
+        self._floor_pair_window = enabled
+        self._origin_rows = 0
+        self._set_scaled_dimensions()
+        if not self.window.fullscreen:
+            self.window.set_size(self.window_width, self.window_height)
+            self.window.dispatch_events()
+
     def _set_scaled_dimensions(self) -> None:
         self.cell_size_x = max(1, round(CELL_SIZE_X * self.scale))
         self.cell_size_y = max(1, round(CELL_SIZE_Y * self.scale))
@@ -656,7 +699,7 @@ class PygletUI(PygletSettingsMixin):
         self.strength_column_width = 2 * self.cell_size_x + 2 * self.strength_column_padding
         self.field_pixel_width = (self.field_width + FIELD_SIDEBAR_GAP) * self.cell_size_x
         self.window_width = self.field_pixel_width + self.strength_column_width
-        self.window_height = (self.field_height + 2) * self.cell_size_y
+        self.window_height = (self._shown_field_rows() + 2) * self.cell_size_y
 
     def _select_font_size(self) -> None:
         """Choose a font size that best fits measured glyphs inside a cell."""
@@ -730,12 +773,12 @@ class PygletUI(PygletSettingsMixin):
         """Hook for frontends that need to clear constraints before a scale change."""
 
     def _display_color(self, color: tuple[int, ...]) -> tuple[int, ...]:
-        if not self.map_mode:
-            return color
-        value = round(color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114)
-        if len(color) == 4:
-            return (value, value, value, color[3])
-        return (value, value, value)
+        if self.map_mode:
+            value = round(color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114)
+            color = (value, value, value, *color[3:])
+        if self._dimmed_drawing:
+            color = (*(round(c * FLOOR_PAIR_DIM) for c in color[:3]), *color[3:])
+        return color
 
     def _dim_color(self, color: tuple[int, int, int]) -> tuple[int, int, int]:
         DIM_FACTOR = 2
@@ -854,7 +897,7 @@ class PygletUI(PygletSettingsMixin):
                 base_font_size * non_ascii_size_scale * size_scale,
             )
         x = pos[0] * cell_size_x + x_offset
-        y = self.window_height - pos[1] * cell_size_y + y_offset
+        y = self._draw_top - pos[1] * cell_size_y + y_offset
         label_color = (*self._display_color(color), opacity)
         signature = ("label", text, font_name, font_size, "bold" if bold else "normal",
                      x, y, label_color, id(group) if group is not None else None)
@@ -977,10 +1020,10 @@ class PygletUI(PygletSettingsMixin):
             left = self._field_col_x(x)
             width = self._field_col_width(x) + 1
             height = self.cell_size_y + 1
-            bottom = self.window_height - y * self.cell_size_y - height
+            bottom = self._draw_top - y * self.cell_size_y - height
             color = self._display_color(tile_color)
             drawable = self._draw_object(
-                ('tile', left, bottom, width, height, self.window_height),
+                ('tile', left, bottom, width, height, self._draw_top),
                 lambda: pyglet.shapes.Rectangle(
                     left, bottom, width, height, color=color, batch=self.batch,
                     group=self._tile_group,
@@ -1158,7 +1201,7 @@ class PygletUI(PygletSettingsMixin):
     def _draw_loop_trail(self, pos: d.Point, dim: bool = False):
         x, y = pos
         center_x = self._field_col_x(x) + self._field_col_width(x) / 2
-        center_y = self.window_height - (y + 0.5) * self.cell_size_y
+        center_y = self._draw_top - (y + 0.5) * self.cell_size_y
         radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
         color = self._display_color(
             self._dim_color(COLOR_MAP[CI_CYAN]) if dim else COLOR_MAP[CI_CYAN]
@@ -1219,12 +1262,12 @@ class PygletUI(PygletSettingsMixin):
                     continue
                 cell_color = self._combat_cell_colors.get((x, y), VISIBLE_FLOOR)
                 objects.append(pyglet.shapes.Rectangle(
-                    self._field_col_x(x), self.window_height - (y + 1) * self.cell_size_y,
+                    self._field_col_x(x), self._draw_top - (y + 1) * self.cell_size_y,
                     self._field_col_width(x), self.cell_size_y,
                     color=self._display_color(cell_color), batch=self.batch, group=background,
                 ))
                 left = self._field_col_x(x)
-                top = self.window_height - y * self.cell_size_y
+                top = self._draw_top - y * self.cell_size_y
                 width = self._field_col_width(x)
                 for column, row in _braille_dots(char):
                     objects.append(pyglet.shapes.Rectangle(
@@ -1258,7 +1301,7 @@ class PygletUI(PygletSettingsMixin):
             objects = []
             for (x, y), char in iris_sparkle_frame(cells, index, pos):
                 left = self._field_col_x(x)
-                top = self.window_height - y * self.cell_size_y
+                top = self._draw_top - y * self.cell_size_y
                 width = self._field_col_width(x)
                 for column, row in _braille_dots(char):
                     objects.append(pyglet.shapes.Rectangle(
@@ -1301,11 +1344,14 @@ class PygletUI(PygletSettingsMixin):
         text_group = self._text_overlay_group
         if text_group is None:
             text_group = pyglet.graphics.Group(order=10001)
+        # Over every floor shown, then back to the player's floor.
+        floor_origin, self._origin_rows = self._origin_rows, 0
+        rows = self._shown_field_rows()
         self._draw_rect(
             0,
             0,
             self.field_pixel_width,
-            self.field_height * self.cell_size_y,
+            rows * self.cell_size_y,
             (0, 0, 0, 190),
             group=overlay_group,
         )
@@ -1313,7 +1359,7 @@ class PygletUI(PygletSettingsMixin):
         x_offset = max(0, (self.field_pixel_width - message_width) // 2)
         y_offset = round(self.font_size / 2)
         self._draw_text(
-            (0, self.field_height / 2),
+            (0, rows / 2),
             message,
             COLOR_MAP["default"],
             bold=True,
@@ -1321,6 +1367,7 @@ class PygletUI(PygletSettingsMixin):
             group=text_group,
             y_offset=y_offset,
         )
+        self._origin_rows = floor_origin
         self._flip()
 
     def _draw_rect(
@@ -1332,7 +1379,7 @@ class PygletUI(PygletSettingsMixin):
         color: tuple[int, ...],
         group=None,
     ):
-        y_bottom = self.window_height - y - height
+        y_bottom = self._draw_top - y - height
         draw_color = self._display_color(color)
         signature = ("rectangle", x, y_bottom, width, height, draw_color, id(group))
         self._draw_object(
@@ -1357,8 +1404,8 @@ class PygletUI(PygletSettingsMixin):
         color: tuple[int, int, int],
         thickness: int = 1,
     ):
-        draw_y1 = self.window_height - y1
-        draw_y2 = self.window_height - y2
+        draw_y1 = self._draw_top - y1
+        draw_y2 = self._draw_top - y2
         draw_color = self._display_color(color)
         signature = ("line", x1, draw_y1, x2, draw_y2, thickness, draw_color)
         self._draw_object(
@@ -1385,7 +1432,7 @@ class PygletUI(PygletSettingsMixin):
         return self._path_hover_cell
 
     def _path_cell_at(self, x, y):
-        row = math.floor((self.window_height - y) / self.cell_size_y)
+        row = math.floor((self._draw_top - y) / self.cell_size_y)
         col = math.floor(x / self.cell_size_x)
         return (col, row) if (0 <= col < self.field_width and
                               0 <= row < self.field_height) else None
@@ -1556,7 +1603,7 @@ class PygletUI(PygletSettingsMixin):
             cx = self._field_col_x(x) + self.cell_size_x / 2
             if not 0 <= cx < self.field_pixel_width:
                 continue
-            cy = self.window_height - (y + 0.5) * self.cell_size_y
+            cy = self._draw_top - (y + 0.5) * self.cell_size_y
             dx, dy = nx - x, y - ny
             vertices = (cx + dx * radius, cy + dy * radius,
                         cx - dx * radius - dy * radius, cy - dy * radius + dx * radius,
@@ -1583,7 +1630,7 @@ class PygletUI(PygletSettingsMixin):
         cx = self._field_col_x(x) + self.cell_size_x / 2
         if not 0 <= cx < self.field_pixel_width:
             return
-        cy = self.window_height - (y + 0.5) * self.cell_size_y
+        cy = self._draw_top - (y + 0.5) * self.cell_size_y
         self._draw_object(('path_endpoint', cx, cy, radius, color), lambda: pyglet.shapes.Circle(
             cx, cy, radius * 0.55, color=color, batch=self.batch, group=self._path_group
         ))
@@ -1617,20 +1664,96 @@ class PygletUI(PygletSettingsMixin):
         respawn_glows: Optional[set[d.Point]] = None,
         target_floors: Optional[dict[str, int]] = None,
         view_floor: Optional[int] = None,
+        companion: Optional[dict] = None,
+        companion_above: bool = False,
     ):
         """
         Renders the game stage (`decor`, the decorations no rule reads, and
         `respawn_glows` are not drawn here):
         - Clears the screen.
-        - Draws the field and its cells.
-        - Draws the player and entities with appropriate colors.
+        - Draws the field and its cells, with the player and entities. With
+          `companion`, the other floor of a Stage 7 two-floor view is drawn
+          dimmed above or below it, and the shared row follows the player's
+          floor.
         - Draws the status bar at the bottom.
         """
-        self._path_stage_draw = {key: value for key, value in locals().items() if key != 'self'}
+        floor_args = {key: value for key, value in locals().items()
+                      if key not in ('self', 'companion', 'companion_above')}
+        self._path_stage_draw = dict(floor_args, companion=companion,
+                                     companion_above=companion_above)
         self._path_hover_dirty = False
+        pair = companion is not None and self._floor_pair_fits()
+        if pair:
+            self._set_floor_pair_window(True)
+        self._clear_drawables()
+        shared = d.FIELD_HEIGHT - 1
+        player_origin = 0
+        if pair:
+            # The floor the player is not on first, so the player's floor
+            # (and the shared row) is drawn over it.
+            self._origin_rows = 0 if companion_above else shared
+            self._dimmed_drawing = True
+            try:
+                self._draw_floor(
+                    **{key: companion.get(key) for key in floor_args if key in companion},
+                    skip_row=shared if companion_above else 0,
+                    label_row=0 if companion_above else None, sidebar=False,
+                )
+            finally:
+                self._dimmed_drawing = False
+            player_origin = shared if companion_above else 0
+        self._origin_rows = player_origin
+        self._draw_floor(**floor_args, label_row=0 if pair and not companion_above else None)
+
+        # Draw the status bar at the bottom of the window.
+        self._origin_rows = self._shown_field_rows() - self.field_height
+        self.draw_status_bar(
+            turn, player, stage_num, message, extra_keys, game_start_turn
+        )
+        self._origin_rows = player_origin
+        from .stage5 import TrialDialogue, trial_dialogue_lines
+
+        if isinstance(message, TrialDialogue) and not floor_view:
+            self._draw_player_dialogue((player.x, player.y), str(message), trial_dialogue_lines)
+
+        self._flip()
+
+    def _draw_floor(
+        self,
+        *,
+        turn: int,
+        player: d.Player,
+        entities: list[d.Entity],
+        field: list[list[str]],
+        cur_torched: list[list[int]],
+        torched: list[list[int]],
+        known_types: set[str],
+        show_entities: bool,
+        stage_num: int = 0,
+        message: Optional[str] = None,
+        extra_keys: bool = False,
+        debug_show_entities: bool = False,
+        checkpoint: Optional[d.Point] = None,
+        dim_types: Optional[set[str]] = None,
+        stage_roster: Optional[list[d.MonsterTribe]] = None,
+        floor_view: bool = False,
+        floor_label: Optional[str] = None,
+        reachable_cells: Optional[set[d.Point]] = None,
+        loop_trail_markers: Optional[set[d.Point]] = None,
+        dim_trail_markers: Optional[set[d.Point]] = None,
+        decor: Optional[list[list[str]]] = None,
+        d_gates: Optional[dict[d.Point, str]] = None,
+        target_floors: Optional[dict[str, int]] = None,
+        skip_row: Optional[int] = None,
+        label_row: Optional[int] = None,
+        sidebar: bool = True,
+        **_unused,
+    ):
+        """Draw one floor's field, entities, strength column and labels.
+        skip_row leaves out a row (the shared row of the floor the player is
+        not on); label_row moves the floor label (default: the last row)."""
         show_entities = show_entities or self.map_mode
         reveal_disguises = debug_show_entities or self.map_mode
-        self._clear_drawables()
         px, py = player.x, player.y
         self._effect_player_pos = None if floor_view else (px, py)
         self._combat_cell_colors = {}
@@ -1678,6 +1801,8 @@ class PygletUI(PygletSettingsMixin):
         }
 
         for y, row in enumerate(field):
+            if y == skip_row:
+                continue
             for x in self._field_draw_columns(len(row)):
                 cell = row[x]
                 is_wall = (
@@ -1739,7 +1864,8 @@ class PygletUI(PygletSettingsMixin):
 
         for x, y in loop_trail_markers or set():
             if (
-                0 <= y < len(field)
+                y != skip_row
+                and 0 <= y < len(field)
                 and 0 <= x < len(field[y])
                 and torched[y][x]
                 and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING, *d.STAIR_CHARS)
@@ -1846,6 +1972,8 @@ class PygletUI(PygletSettingsMixin):
                 if (not bracket_over_wall
                         and not ui_display.core_bracket_is_clear(glyph, field, occupied, decor)):
                     continue
+            if glyph.y == skip_row:
+                continue
             if isinstance(entity, d.CoreShard) and self._draw_core_shard(entity, glyph):
                 continue
             paint(glyph)
@@ -1868,25 +1996,12 @@ class PygletUI(PygletSettingsMixin):
         # Draw the right-edge strength column: the stage's monster tribes and
         # the player, ranked strongest-first. A tinted background (full
         # column width) sets it apart from the field; the characters are
-        # padded in from its left/right edges.
-        self._draw_rect(
-            self.field_pixel_width,
-            0,
-            self.strength_column_width,
-            self.field_height * self.cell_size_y,
-            STRENGTH_COLUMN_BG,
-        )
-        tribes = stage_roster if stage_roster is not None else (
-            d.get_stage_roster_tribes(stage_num) if stage_num in (1, 2) else []
-        )
-        ranking_attack = d.current_player_attack(player)
-        self._strength_known_types = known_types
-        entries = self._build_strength_column(tribes, ranking_attack)
-        self._prepare_strength_column(entries)
-        for y, (strength_char, is_player) in enumerate(entries):
-            if strength_char is None:
-                continue
-            self._draw_strength_entry(y, strength_char, is_player)
+        # padded in from its left/right edges. It stays beside the top rows.
+        floor_origin = self._origin_rows
+        self._origin_rows = 0
+        if sidebar:
+            self._draw_strength_column(player, stage_num, stage_roster, known_types)
+        self._origin_rows = floor_origin
 
         if stage_num in d.ELF_STAGES:
             progress_marks = ui_display.elf_stage_progress_marks(
@@ -1937,22 +2052,32 @@ class PygletUI(PygletSettingsMixin):
             label_x = self._floor_label_x(label_width, overlay_cell_width)
             self._draw_floor_label_panel(floor_label, label_x, label_width)
             self._draw_text(
-                (0, self.field_height - 1), floor_label, COLOR_MAP["default"],
+                (0, self.field_height - 1 if label_row is None else label_row),
+                floor_label, COLOR_MAP["default"],
                 x_offset=label_x, size_scale=overlay_font_scale,
                 y_offset=self._field_overlay_y_offset(),
                 group=self._floor_label_group(),
             )
 
-        # Draw the status bar
-        self.draw_status_bar(
-            turn, player, stage_num, message, extra_keys, game_start_turn
+    def _draw_strength_column(self, player, stage_num, stage_roster, known_types):
+        self._draw_rect(
+            self.field_pixel_width,
+            0,
+            self.strength_column_width,
+            self.field_height * self.cell_size_y,
+            STRENGTH_COLUMN_BG,
         )
-        from .stage5 import TrialDialogue, trial_dialogue_lines
-
-        if isinstance(message, TrialDialogue) and not floor_view:
-            self._draw_player_dialogue((px, py), str(message), trial_dialogue_lines)
-
-        self._flip()
+        tribes = stage_roster if stage_roster is not None else (
+            d.get_stage_roster_tribes(stage_num) if stage_num in (1, 2) else []
+        )
+        ranking_attack = d.current_player_attack(player)
+        self._strength_known_types = known_types
+        entries = self._build_strength_column(tribes, ranking_attack)
+        self._prepare_strength_column(entries)
+        for y, (strength_char, is_player) in enumerate(entries):
+            if strength_char is None:
+                continue
+            self._draw_strength_entry(y, strength_char, is_player)
 
     def draw_status_bar(
         self,
@@ -2023,7 +2148,7 @@ class PygletUI(PygletSettingsMixin):
         if bar_width > 0 and rations:
             color = self._display_color(COLOR_MAP[CI_YELLOW])
             radius = bar_height / 2
-            cy = self.window_height - y_offset - radius
+            cy = self._draw_top - y_offset - radius
             for index in range(rations):
                 cx = x_offset + radius + dot_pitch * index
                 self._draw_object(
@@ -2562,7 +2687,7 @@ class PygletUI(PygletSettingsMixin):
 
         def dot(x, y, column, row, color):
             left = self._field_col_x(x)
-            top = self.window_height - y * self.cell_size_y
+            top = self._draw_top - y * self.cell_size_y
             width = self._field_col_width(x)
             dots.append(pyglet.shapes.Rectangle(
                 left + width * column / 2,
@@ -2730,6 +2855,8 @@ class PygletUI(PygletSettingsMixin):
             int: The selected stage number (1, 2, ...), or 0 if "Quit" is chosen.
         """
         assert len(stage_numbers) <= 9
+        # Back to a one-floor window after a Stage 7 two-floor view.
+        self._set_floor_pair_window(False)
 
         options = [tr("[q]uit")]
         for n in stage_numbers:

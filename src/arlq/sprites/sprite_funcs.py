@@ -290,6 +290,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     """Reuse input, menus, visibility and glyph selection without duplicating rules."""
 
     supports_horizontal_view = True
+    # The two-floor view is not drawn with sprites yet.
+    supports_floor_pair_view = False
     supports_fullscreen_toggle = True
     show_treasure_brackets = False
     show_core_brackets = False
