@@ -22,11 +22,25 @@ from arlq.sprites.sprite_defs import SPRITE_REFERENCE_PIXELS
 from arlq.sprites.sprite_funcs import SPRITE_FILES, SpriteUI
 
 
+def test_stage_display_shows_progress_before_loading_assets_once(monkeypatch):
+    ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    events = []
+    monkeypatch.setattr(ui, '_draw_rebuilding_message', lambda: events.append('message'))
+    monkeypatch.setattr(ui, '_load_stage_assets', lambda: events.append('load'))
+
+    ui.prepare_stage_display()
+    ui.prepare_stage_display()
+
+    assert events == ['message', 'load']
+
+
 @pytest.fixture
 def sprite_ui(monkeypatch):
     monkeypatch.setattr(i18n, '_lang', 'en')
     ui = SpriteUI.__new__(SpriteUI)
     ui._initialize_state()
+    ui._stage_assets_ready = True
     ui._sprite_images = {char: SimpleNamespace(width=100, height=120) for char in SPRITE_FILES}
     ui._gray_images = dict.fromkeys(ui._sprite_images, SimpleNamespace(width=100, height=120))
     ui._mark_images = {mark: SimpleNamespace(width=30, height=40) for mark in ("'", '"')}
@@ -1200,6 +1214,7 @@ def test_wall_torch_is_drawn_over_its_column_and_lit(monkeypatch, tile_color, li
 def _barrier_ui(monkeypatch, cooling_center):
     ui = SpriteUI.__new__(SpriteUI)
     ui._initialize_state()
+    ui._stage_assets_ready = True
     image = lambda name: SimpleNamespace(name=name, width=48, height=96)
     ui._floor_images = [image('floor-a'), image('floor-b')]
     ui._barrier_images = [image('barrier-a'), image('barrier-b')]

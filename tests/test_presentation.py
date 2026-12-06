@@ -96,6 +96,7 @@ def test_frontends_use_one_effect_path_at_the_expected_time(monkeypatch, fronten
     ui_type = {"blessed": BlessedUI, "pyglet": PygletUI, "sprite": SpriteUI}[frontend]
     ui = ui_type.__new__(ui_type)
     ui.map_mode = False
+    calls = []
     if frontend == "sprite":
         from arlq.sprites.sprite_fx import Presenter
 
@@ -103,7 +104,7 @@ def test_frontends_use_one_effect_path_at_the_expected_time(monkeypatch, fronten
         ui._stage_input_active = False
         ui._closed = False
         ui._pump = lambda: None
-    calls = []
+        ui.prepare_stage_display = lambda: calls.append(("prepare",))
     ui.draw_stage = lambda **kwargs: calls.append(("draw", kwargs["turn"]))
     ui.stop_movement_repeat = lambda: calls.append(("stop",))
     ui.input_game_over = lambda: None
@@ -134,6 +135,8 @@ def test_frontends_use_one_effect_path_at_the_expected_time(monkeypatch, fronten
     engine.run_game(ui, "test", trace=trace, stage_num=1)
     effects = [("effect", (3, 2), False), ("effect", (3, 2) if won else (2, 2), won)]
     expected = [("draw", 0), *effects, ("draw", 1)]
+    if frontend == "sprite":
+        expected.insert(0, ("prepare",))
     assert calls == expected
 
 

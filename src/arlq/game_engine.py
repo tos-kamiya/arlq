@@ -2155,6 +2155,9 @@ def run_game(
         play_turn_events,
     )
 
+    prepare_display = getattr(ui, "prepare_stage_display", None)
+    if prepare_display is not None:
+        prepare_display()
     session = GameSession(
         stage_num,
         config,

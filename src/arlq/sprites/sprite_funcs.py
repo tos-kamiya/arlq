@@ -391,6 +391,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._floor_backdrop_pending = False
         self._edge_shade_pending = False
         self._sprite_images = {}
+        # Cells that have drawn a character this frame, used for rank marks.
+        self._sprite_cells = {}
+        self._floor_cells = {}
+        self._stage_assets_ready = False
         self._sprite_head_room = {}
         # Image data kept for followers' faded-outline copies, made on first use.
         self._sprite_data = {}
@@ -422,12 +426,23 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._drawing_hud = False
         self.window.set_caption(self.window.caption.replace('Pyglet mix', 'Sprite mix'))
         self._update_minimum_window_size()
+        self._samurai = samurai
+
+    def prepare_stage_display(self):
+        if self._stage_assets_ready:
+            return
+        self._draw_rebuilding_message()
+        self._load_stage_assets()
+        self._stage_assets_ready = True
+
+    def _load_stage_assets(self):
         directory = Path(__file__).parent.parent / 'assets' / 'characters'
         self._gray_images = {}
         for char, filename in SPRITE_FILES.items():
-            if samurai and (char in ('@', 'player collapsed', 'player kneeling')
-                            or char.startswith(('player sword', 'player cursed sword',
-                                                'player blessed', '@ '))):
+            if self._samurai and (
+                char in ('@', 'player collapsed', 'player kneeling')
+                or char.startswith(('player sword', 'player cursed sword', 'player blessed', '@ '))
+            ):
                 filename = 'samurai-' + filename
             path = directory / filename
             if not path.is_file():
@@ -450,9 +465,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._mark_images = {mark: mipmapped(pyglet.image.load(str(directory / filename)))
                              for mark, filename in MARK_FILES.items()
                              if (directory / filename).is_file()}
-        # Cells where a character sprite was drawn this frame; a rank mark in
-        # the next cell belongs to that sprite.
-        self._sprite_cells = {}
         self._disc_image = ground_disc_image()
         self._disc_halves = (ground_disc_image('lower-left'), ground_disc_image('upper-right'))
         self._disc_group = pyglet.graphics.Group(order=1)
@@ -571,7 +583,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._text_overlay_group = pyglet.graphics.Group(order=10001)
         self._sidebar_bg_group = pyglet.graphics.Group(order=9998)
         self._sidebar_group = pyglet.graphics.Group(order=9999)
-        self._floor_cells = {}
         for theme in TERRAIN_THEMES:
             self._set_terrain_theme(theme)
             self._create_floor_tiles()
@@ -593,6 +604,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._row_groups[order]
 
     def draw_stage(self, *, decor=None, **kwargs):
+        self.prepare_stage_display()
         player = kwargs.get('player')
         final_loss = (kwargs.get('extra_keys', False)
                       and player is not None and not player.stage_won)
@@ -1303,7 +1315,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _draw_rebuilding_message(self):
         self.window.switch_to()
         width, height = self.window.get_size()
-        message = tr("[Rebuilding display data...]")
+        message = tr("[Preparing display...]")
         font_name, size_scale = self.font_name, 1.0
         if not message.isascii():
             font_name, size_scale = self._non_ascii_font(self._menu_font_size)

@@ -154,6 +154,9 @@ per map cell for finer horizontal detail. The mode stays fixed for the entire ru
 
 ### Sprite GUI version: `arlq-sprites`
 
+After you select a stage, the game shows “[Preparing display...]” while it
+prepares the sprites and terrain for play.
+
 **Window**: The window can be resized in both dimensions. Press F11 to toggle
 fullscreen on the window's current monitor. If the window is narrower than the
 field, the camera follows the player;
