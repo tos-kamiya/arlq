@@ -1,5 +1,14 @@
 # ARLQ Release Notes
 
+## 6.14.2 - 2026-12-07
+
+- In the character GUI (`arlq`), use bundled Courier Prime for map glyphs,
+  status statistics, shard counts, strength labels, and short status popups.
+  Menus, dialogue, and the message log use the system's monospace font.
+- In `arlq`, the display scale sets the row height, and the width of each
+  map cell is measured from Courier Prime. GUI font fitting accounts for
+  line height to keep text within its row.
+
 ## 6.14.1 - 2026-12-07
 
 - The terminal resize prompt in `arlq-cli` draws a frame at the required
