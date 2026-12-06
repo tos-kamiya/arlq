@@ -1,5 +1,16 @@
 # ARLQ Release Notes
 
+## 6.13.0 - 2026-12-06
+
+- In Stage 7, clearing a caltrop or breaking a Golem wall with the Rogue
+  on the row shared by two floors now opens a stair there on both
+  floors, as breaking that wall with a sword already does. Previously the
+  cell became plain floor. Older traces that include such a step may not
+  replay exactly.
+- Revise the README's game objective, elf, and party member descriptions
+  in English and Japanese, and move the LP color notes to the screen
+  description.
+
 ## 6.12.0 - 2026-12-06
 
 - Let players reassign the Stage 7 gamepad button that follows the trail
