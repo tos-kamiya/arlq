@@ -1,5 +1,17 @@
 # ARLQ Release Notes
 
+## 6.12.0 - 2026-12-06
+
+- Let players reassign the Stage 7 gamepad button that follows the trail
+  back toward the bridgehead. It defaults to the left shoulder button.
+  Holding it follows the movement repeat interval and automatic stop
+  settings.
+- Show the assigned button and how to use it in the reachable-area
+  display setting. Use consistent row spacing in the gamepad settings
+  menu.
+- Clarify when players are relieved of the Stage 7 mission in the
+  English README.
+
 ## 6.11.8 - 2026-12-06
 
 - Open the stage selection menu in `arlq-sprites` before loading sprites
