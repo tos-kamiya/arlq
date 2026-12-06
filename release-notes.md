@@ -1,5 +1,15 @@
 # ARLQ Release Notes
 
+## 6.14.3 - 2026-12-07
+
+- Use bundled Courier Prime in `arlq-sprites` for map text, status
+  statistics, shard counts, strength labels, and short status popups.
+  Measure the strength column's label area using Courier Prime.
+- Use Courier Prime in both GUIs for stage progress marks and floor labels.
+  Measure the overlay text in the same font when placing the labels.
+- Clarify the Stage 7 opening message in English and Japanese. The survey
+  takes place in a newly discovered dungeon.
+
 ## 6.14.2 - 2026-12-07
 
 - In the character GUI (`arlq`), use bundled Courier Prime for map glyphs,
