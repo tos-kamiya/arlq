@@ -446,7 +446,7 @@ Vertically adjacent monsters fight in parties of up to eight, combining their st
 Stage 7 is a deep, six-floor dungeon. Your mission is to recover the Dungeon Core shards scattered through it.
 Because the expeditions are long, Iris.v2 comes with you. She carries up to five rations and a return-spell charm that brings you back to the bridgehead from deep in the dungeon.
 
-However, if you use the return-spell charm on an expedition without recovering a Dungeon Core shard, you are relieved of the mission.
+However, if you use the return-spell charm on an expedition without recovering a Dungeon Core shard, you will be relieved of the mission.
 
 The status line shows how many shards you have recovered.
 `[(*)x2]` on the message line means you have recovered two Dungeon Core shards since the last return spell.
