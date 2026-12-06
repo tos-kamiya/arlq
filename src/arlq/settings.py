@@ -241,6 +241,15 @@ def gamepad_button_label(button: Optional[int]) -> str:
     )
 
 
+def gamepad_preview_label(button: Optional[int], mode: str) -> str:
+    if button is None:
+        behavior = tr("Show while held") if mode == "hold" else tr("Press to show or hide")
+        return tr("Unassigned ({behavior})").format(behavior=behavior)
+    return tr(
+        "Hold {button}" if mode == "hold" else "Press {button} to show or hide"
+    ).format(button=gamepad_button_label(button))
+
+
 def next_gamepad_button(
     current: Optional[int], step: int, *occupied: Optional[int]
 ) -> Optional[int]:

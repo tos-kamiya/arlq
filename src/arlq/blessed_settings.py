@@ -15,6 +15,7 @@ from .settings import (
     default_settings,
     gamepad_bindings_settings,
     gamepad_button_label,
+    gamepad_preview_label,
     load_settings,
     next_gamepad_button,
     save_settings,
@@ -199,7 +200,7 @@ class BlessedSettingsMixin:
                 (tr("Help button") + " *", gamepad_button_label(help_button)),
                 (tr("Range / floor preview button") + " *", gamepad_button_label(preview_button)),
                 (tr("Range / floor preview behavior") + " *",
-                 tr("Hold") if preview_mode == "hold" else tr("Toggle")),
+                 gamepad_preview_label(preview_button, preview_mode)),
                 (tr("Trail return button (Stage 7)") + " *", gamepad_button_label(trail_button)),
                 (f"{tr('Load default settings')} ->", ""),
             ]

@@ -342,9 +342,12 @@ class PygletUI(PygletSettingsMixin):
         self.gamepad_preview_button = DEFAULT_GAMEPAD_PREVIEW_BUTTON
         self.gamepad_preview_mode = DEFAULT_GAMEPAD_PREVIEW_MODE
         self.gamepad_trail_button = DEFAULT_GAMEPAD_TRAIL_BUTTON
+        self._next_trail_repeat_at = float("inf")
         self._gamepad_preview_held = False
         self._gamepad_preview_changed = False
         self._gamepad_pressed_buttons = set()
+        self._gamepad_held_buttons: set[int] = set()
+        self._path_stage_draw = None
         self.combat_effect_seconds = d.COMBAT_EFFECT_SECONDS
         self.floor_transition_seconds = d.FLOOR_TRANSITION_SECONDS
         self.idle_bob_enabled = d.IDLE_BOB_ENABLED
@@ -407,7 +410,6 @@ class PygletUI(PygletSettingsMixin):
         self._stage_input_active = False
         self._path_hover_cell = None
         self._path_hover_dirty = False
-        self._path_stage_draw = None
         self._path_mouse_deadline = None
         self._mouse_move_target = None
         self._mouse_move_path = None
@@ -515,7 +517,6 @@ class PygletUI(PygletSettingsMixin):
         self.controller = controller
 
         self._next_gamepad_repeat_at = 0.0
-        self._gamepad_held_buttons: set[int] = set()
         self.map_mode = False
         self.shift_direction = False
 
@@ -587,6 +588,7 @@ class PygletUI(PygletSettingsMixin):
             **gamepad_bindings_settings(help_button, preview_button, preview_mode),
             "gamepad_trail_button": trail_button,
         })
+        self._next_trail_repeat_at = float("inf")
         self._gamepad_preview_toggled = False
         self._gamepad_preview_held = False
         if was_preview_active:
@@ -2189,6 +2191,8 @@ class PygletUI(PygletSettingsMixin):
         was_preview_held = self._gamepad_preview_held
         self._gamepad_pressed_buttons = held_buttons - self._gamepad_held_buttons
         self._gamepad_held_buttons = held_buttons
+        if self.gamepad_trail_button not in held_buttons:
+            self._next_trail_repeat_at = float("inf")
         if not self._stage_input_active:
             self._gamepad_preview_toggled = False
         if self.gamepad_preview_mode == "toggle":
@@ -2284,6 +2288,7 @@ class PygletUI(PygletSettingsMixin):
         self._held_direction = None
         self._cancel_mouse_move()
         self._next_repeat_at = 0.0
+        self._next_trail_repeat_at = float("inf")
         if self.gamepad_previous_direction not in (None, (0, 0)):
             self._next_gamepad_repeat_at = float("inf")
 
@@ -2313,11 +2318,12 @@ class PygletUI(PygletSettingsMixin):
                 self._gamepad_preview_changed = False
                 return (0, 0)
 
-            if (
-                self.gamepad_trail_button in self._gamepad_pressed_buttons
-                and self._path_stage_draw
-                and self._path_stage_draw["stage_num"] == 7
-            ):
+            trail_stage = self._path_stage_draw and self._path_stage_draw["stage_num"] == 7
+            if trail_stage and self.gamepad_trail_button in self._gamepad_pressed_buttons:
+                self._next_trail_repeat_at = (
+                    time.monotonic() + self.key_repeat_interval
+                    if self.key_repeat_interval is not None else float("inf")
+                )
                 self._cancel_mouse_move()
                 return "b"
 
@@ -2362,6 +2368,17 @@ class PygletUI(PygletSettingsMixin):
                     return _DIRECTION_KEYS[symbol]
 
             repeat_interval = self.key_repeat_interval
+            if (
+                trail_stage
+                and repeat_interval is not None
+                and self.gamepad_trail_button in self._gamepad_held_buttons
+                and time.monotonic() >= self._next_trail_repeat_at
+            ):
+                self._next_trail_repeat_at = time.monotonic() + repeat_interval
+                self._cancel_mouse_move()
+                self.input_was_repeat = True
+                return "b"
+
             if (
                 self._held_direction is not None
                 and repeat_interval is not None

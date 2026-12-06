@@ -71,6 +71,7 @@ def test_terminal_submenus_mark_only_inactive_settings(monkeypatch, tmp_path, ca
     assert "Help button *" in output
     assert "Range / floor preview button *" in output
     assert "Range / floor preview behavior *" in output
+    assert "Hold Button 2 (X)" in output
     assert "* These settings have no effect in arlq-cli." in output
 
 

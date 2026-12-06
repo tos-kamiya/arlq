@@ -4,7 +4,7 @@ from pyglet.window import key as pgkey
 
 from . import defs as d
 from .i18n import t as tr
-from .settings import clear_default_settings
+from .settings import clear_default_settings, gamepad_preview_label
 
 
 class PygletSettingsMixin:
@@ -359,7 +359,8 @@ class PygletSettingsMixin:
             self._draw_text(
                 (8, 5), tr("Gamepad button settings"), gui.COLOR_MAP[gui.CI_YELLOW], bold=True
             )
-            self._menu_navigation_row(-1, row, 6.5, tr("Return to previous screen"), pgkey.ESCAPE)
+            back_y = 6.5
+            self._menu_navigation_row(-1, row, back_y, tr("Return to previous screen"), pgkey.ESCAPE)
             rows = (
                 ("Help button", gui._gamepad_button_label(buttons[0])),
                 (
@@ -368,13 +369,13 @@ class PygletSettingsMixin:
                 ),
                 (
                     "Range / floor preview behavior",
-                    tr("Hold") if preview_mode == "hold" else tr("Toggle"),
+                    gamepad_preview_label(buttons[1], preview_mode),
                 ),
                 ("Trail return button (Stage 7)", gui._gamepad_button_label(buttons[3])),
                 (f"{tr('Load default settings')} ->", ""),
             )
             for index, (label, value) in enumerate(rows):
-                y = 8 + index * 2
+                y = back_y + (index + 1) * 1.5
                 heading = f"{'>' if row == index else ' '} {tr(label)}"
                 self._draw_text(
                     (8, y), heading, gui.COLOR_MAP["default"], bold=row == index
@@ -391,10 +392,10 @@ class PygletSettingsMixin:
                     )
                     value_start = 8 + self._text_width(heading, bold=row == index) / self._menu_cell_size_x + 1
                     value_end = value_start + self._text_width(value, bold=row == index) / self._menu_cell_size_x
-                    self._menu_mouse_row(index, row, y, value_start, value_end, spacing=2)
+                    self._menu_mouse_row(index, row, y, value_start, value_end)
                     self._menu_apply_control(y, value_end + 2)
                 else:
-                    self._menu_mouse_row(index, row, y, action=pgkey.RIGHT, spacing=2)
+                    self._menu_mouse_row(index, row, y, action=pgkey.RIGHT)
             help_color = (145, 150, 160)
             self._draw_text(
                 (8, 20),

@@ -232,8 +232,8 @@ screen have no command-line options.
 | Settings item | Description |
 | --- | --- |
 | `Help button` | Button that shows the controls (button 0 to 12; default: button 3), or unassigned. |
-| `Range / floor preview button` | Button for the range / floor preview (button 0 to 12; default: button 2), or unassigned. It cannot be the same as the help button. |
-| `Range / floor preview behavior` | Whether the preview button is held or toggled (default: hold). |
+| `Range / floor preview button` | Button for showing the area reachable with your remaining LP (button 0 to 12; default: button 2), or unassigned. It cannot be the same as the help button. |
+| `Range / floor preview behavior` | Choose whether the preview shows only while the button is held (default) or toggles with each press. While it is shown, use the D-pad or left stick to view other floors in Stages 3–7. |
 | `Trail return button (Stage 7)` | Button for taking one step back along your trail (default: left shoulder, button 4), or unassigned. It cannot share a button with help or preview. |
 | `Load default settings ->` | Right resets the items on this screen to their defaults. |
 
@@ -454,6 +454,7 @@ The status line shows how many shards you have recovered.
 
 The trail of your last expedition (your route from leaving the bridgehead until you returned) is shown in the dungeon as cyan dots.
 On a cell with the trail, press **B** or the assigned gamepad button (default: **left shoulder**, button 4) to take one step back toward the bridgehead along the trail.
+Holding the gamepad button repeats this action according to the movement repeat interval and automatic stop settings.
 If no connected route reaches the bridgehead, you stay in place.
 
 #### Party members

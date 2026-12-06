@@ -472,6 +472,39 @@ def test_stage7_trail_button_can_be_changed_and_reloaded(monkeypatch, tmp_path):
     assert reloaded.input_direction() is None
 
 
+@pytest.mark.parametrize("interval", [0.25, None])
+def test_stage7_trail_button_repeats_like_movement(monkeypatch, interval):
+    now = 0.0
+    monkeypatch.setattr("arlq.pyglet_funcs.time.monotonic", lambda: now)
+    ui = _menu_ui(monkeypatch, [])
+    ui.key_repeat_interval = interval
+    ui._held_direction = None
+    ui._mouse_move_step = lambda: None
+    ui._next_key_event = PygletUI._next_key_event.__get__(ui)
+    ui._path_stage_draw = {"stage_num": 7}
+    ui._gamepad_pressed_buttons = ui._gamepad_held_buttons = {ui.gamepad_trail_button}
+
+    assert ui.input_direction() == "b"
+    assert not ui.input_was_repeat
+    ui._gamepad_pressed_buttons = set()
+
+    def quit_if_no_repeat():
+        ui._key_queue.append((key.ESCAPE, 0))
+
+    ui._wait_for_input = quit_if_no_repeat
+    now = 0.125
+    assert ui.input_direction() is None
+    now = 0.25
+    assert ui.input_direction() == ("b" if interval is not None else None)
+    assert ui.input_was_repeat is (interval is not None)
+
+    ui.stop_movement_repeat()
+    now = 1.0
+    assert ui.input_direction() is None
+    ui._gamepad_pressed_buttons = {ui.gamepad_trail_button}
+    assert ui.input_direction() == "b"
+
+
 CHANGED_SETTINGS = {
     "scale": 2.0,
     "key_repeat_interval": 0.3,
