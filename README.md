@@ -146,6 +146,9 @@ done, as they leave the map.
 ### Terminal version: `arlq-cli`
 
 The terminal must be at least 80 columns by 24 lines.
+If the terminal is too small, the resize prompt draws a frame at the required
+size. A missing right edge means more columns are needed, and a missing bottom
+edge means more lines are needed.
 Run `arlq-cli --wide` to display the map using two terminal columns per cell.
 The strength column, progress marks, and floor label use normal-width text.
 This mode requires at least 154 columns by

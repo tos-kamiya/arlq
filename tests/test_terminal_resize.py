@@ -10,7 +10,8 @@ from arlq.blessed_funcs import BlessedUI
 def _ui():
     ui = BlessedUI.__new__(BlessedUI)
     ui.term = SimpleNamespace(width=100, height=30, clear="", home="",
-                              bold=lambda text: text)
+                              bold=lambda text: text, length=len,
+                              truncate=lambda text, width: text[:width])
     return ui
 
 
@@ -44,6 +45,26 @@ def test_a_large_enough_terminal_does_not_redraw(capsys):
     capsys.readouterr()
     ui._wait_for_terminal_size()
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("wide", [False, True])
+@pytest.mark.parametrize("floor_pair", [False, True])
+@pytest.mark.parametrize("short_width, short_height", [(1, 0), (0, 1), (1, 1)])
+def test_resize_frame_shows_which_dimensions_fit(wide, floor_pair, short_width, short_height):
+    ui = _ui()
+    ui.wide = wide
+    ui._screen_needs_floor_pair_rows = floor_pair
+    width = 154 if wide else 80
+    height = 45 if floor_pair else 24
+    ui.term.width, ui.term.height = width - short_width, height - short_height
+
+    rows = ui._terminal_size_warning().splitlines()
+
+    assert len(rows) == ui.term.height
+    assert all(len(row) == ui.term.width for row in rows)
+    assert rows[0].startswith("┌")
+    assert rows[0].endswith("┐") == (not short_width)
+    assert rows[-1].startswith("└") == (not short_height)
 
 
 def test_menus_need_only_24_lines_with_the_two_floor_view_on(capsys):

@@ -105,10 +105,14 @@ class BlessedUI(BlessedSettingsMixin):
         the size is asked for before the stage starts."""
         return self._screen_needs_floor_pair_rows
 
-    def _terminal_is_large_enough(self) -> bool:
+    def _required_terminal_size(self) -> tuple[int, int]:
         width = WIDE_TERMINAL_WIDTH if getattr(self, "wide", False) else MIN_TERMINAL_WIDTH
         height = (FLOOR_PAIR_TERMINAL_HEIGHT if self._showing_floor_pair()
                   else MIN_TERMINAL_HEIGHT)
+        return width, height
+
+    def _terminal_is_large_enough(self) -> bool:
+        width, height = self._required_terminal_size()
         return self.term.width >= width and self.term.height >= height
 
     def _terminal_size_message(self) -> str:
@@ -117,6 +121,21 @@ class BlessedUI(BlessedSettingsMixin):
             return (tr(WIDE_FLOOR_PAIR_TERMINAL_SIZE_MESSAGE) if wide
                     else tr(FLOOR_PAIR_TERMINAL_SIZE_MESSAGE))
         return tr(WIDE_TERMINAL_SIZE_MESSAGE) if wide else tr(TERMINAL_SIZE_MESSAGE)
+
+    def _terminal_size_warning(self) -> str:
+        width, height = self._required_terminal_size()
+        visible_width = min(width, self.term.width)
+        visible_height = min(height, self.term.height)
+        top = "┌" + "─" * (width - 2) + "┐"
+        side = "│" + " " * (width - 2) + "│"
+        bottom = "└" + "─" * (width - 2) + "┘"
+        rows = [top] + [side] * (height - 2) + [bottom]
+        rows = [row[:visible_width] for row in rows[:visible_height]]
+        if visible_width > 2 and visible_height > 1:
+            message = self.term.truncate(self._terminal_size_message(), visible_width - 2)
+            message_width = self.term.length(message)
+            rows[1] = "│" + self.term.bold(message) + rows[1][1 + message_width:]
+        return self.term.clear + self.term.home + "\r\n".join(rows)
 
     def _wait_for_terminal_size(self) -> bool:
         """Wait while the terminal is too small for the current screen, then
@@ -131,9 +150,7 @@ class BlessedUI(BlessedSettingsMixin):
         while not self._terminal_is_large_enough():
             was_too_small = True
             print(
-                self.term.clear
-                + self.term.home
-                + self.term.bold(self._terminal_size_message()),
+                self._terminal_size_warning(),
                 end="",
                 flush=True,
             )
