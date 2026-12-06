@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from arlq import defs as d
+from arlq import pyglet_funcs
 from arlq.game_session import GameSession
 from arlq.pyglet_funcs import FLOOR_PAIR_FIELD_ROWS, PygletUI
 
@@ -46,6 +47,7 @@ def _view(ui, floor):
 def test_the_other_floor_is_drawn_dimmed_first_then_the_players_floor(floor):
     ui, calls, sizes = _ui()
     session, view = _view(ui, floor)
+    ui.font_size = 11
     ui.draw_stage(**view)
 
     upper, lower = session.floors[0].field, session.floors[1].field
@@ -58,8 +60,33 @@ def test_the_other_floor_is_drawn_dimmed_first_then_the_players_floor(floor):
         ("status", SHARED),
     ]
     assert sizes == [(ui.window_width, (FLOOR_PAIR_FIELD_ROWS + 2) * ui.cell_size_y)]
+    assert ui.font_size == 11
     # Effects and the mouse use the player's floor afterwards.
     assert ui._origin_rows == (SHARED if floor else 0)
+
+
+def test_font_fitting_searches_smaller_sizes_and_accounts_for_line_height(monkeypatch):
+    ui, _, _ = _ui()
+    ui.font_name = "monospace"
+    monkeypatch.setattr(pyglet_funcs, "_font_glyph_metrics",
+                        lambda name, size, weight: (size, size, size * 2))
+
+    assert ui._font_size_for_cells(16, 25) == 12
+
+
+def test_text_grid_width_comes_from_courier_prime_at_the_scaled_row_height(monkeypatch):
+    def metrics(name, size, weight):
+        assert name == "Courier Prime"
+        return size + (7 if weight == "bold" else 6), size, size * 2
+
+    monkeypatch.setattr(pyglet_funcs, "_font_glyph_metrics", metrics)
+    ui, _, _ = _ui()
+    ui.scale = 1.25
+    ui._set_scaled_dimensions()
+
+    assert ui._map_font == ("Courier Prime", 12)
+    assert (ui.cell_size_x, ui.cell_size_y) == (19, 25)
+    assert ui.field_pixel_width == (ui.field_width + 1) * ui.cell_size_x
 
 
 def test_mouse_cells_are_on_the_players_floor():

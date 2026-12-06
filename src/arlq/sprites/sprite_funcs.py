@@ -292,6 +292,7 @@ LANDING_FILE = 'stairs/stairs-landing.png'
 class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     """Reuse input, menus, visibility and glyph selection without duplicating rules."""
 
+    _map_font_name = None
     supports_horizontal_view = True
     supports_fullscreen_toggle = True
     show_treasure_brackets = False
@@ -706,10 +707,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         group=None,
         y_offset=0,
         opacity=255,
+        font_override=None,
     ):
         if self._menu_active:
             return super()._draw_text(
                 pos, text, color, bold, x_offset, size_scale, group, y_offset, opacity,
+                font_override=font_override,
             )
         x = pos[0] * self.cell_size_x + x_offset
         y = self._draw_top - pos[1] * self.cell_size_y + y_offset
@@ -722,6 +725,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         ):
             return super()._draw_text(
                 pos, text, color, bold, x_offset, size_scale, group, y_offset, opacity,
+                font_override=font_override,
             )
 
         scene_batch = self.batch
@@ -729,6 +733,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         try:
             return super()._draw_text(
                 pos, text, color, bold, x_offset, size_scale, group, y_offset, opacity,
+                font_override=font_override,
             )
         finally:
             self.batch = scene_batch
@@ -1329,11 +1334,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _draw_centered_message(self, message):
         self.window.switch_to()
         width, height = self.window.get_size()
-        font_name, size_scale = self.font_name, 1.0
-        if not message.isascii():
-            font_name, size_scale = self._non_ascii_font(self._menu_font_size)
         label = pyglet.text.Label(
-            message, font_name=font_name, font_size=self._menu_font_size * size_scale,
+            message, font_name=self.font_name, font_size=self._menu_font_size,
             x=width / 2, y=height / 2, anchor_x="center", anchor_y="center",
             width=max(1, width - 2 * self._menu_cell_size_x), multiline=True, align="center",
         )
@@ -1384,7 +1386,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         hud_row_height = self._row_height_for_width(width)
         if height_changed:
             self._set_resized_dimensions(width, height, hud_row_height)
-            self._non_ascii_font_result = None
             if self._menu_active:
                 self._menu_font_resize_pending = True
             else:
@@ -2155,9 +2156,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         size_scale = self._status_font_scale() * MESSAGE_FONT_SIZE_SCALE
         font_size = self.font_size * size_scale
         font_name = self.font_name
-        if not name.isascii():
-            font_name, ratio = self._non_ascii_font(self.font_size)
-            font_size *= ratio
         cx = self._field_col_x(pos[0]) + self.cell_size_x / 2
         bottom = self._draw_top - head_top + LP_GAUGE_GAP * self._sprite_unit()
         anchor_y = 'bottom'

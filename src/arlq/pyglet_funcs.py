@@ -100,16 +100,19 @@ _FONT_GLYPH_METRICS = {}
 _FONT_METRIC_SAMPLE = "".join(chr(codepoint) for codepoint in range(32, 127))
 
 
-def _font_glyph_metrics(font_name: str, size: int, weight: str) -> tuple[int, int]:
-    """Return cached maximum glyph dimensions for resize-time font fitting."""
+def _font_glyph_metrics(font_name: str, size: int, weight: str) -> tuple[int, int, int]:
+    """Return cached glyph bounds and line height for resize-time font fitting."""
     key = (font_name, size, weight)
     metrics = _FONT_GLYPH_METRICS.get(key)
     if metrics is None:
         font = pyglet.font.load(font_name, size=size, weight=weight)
-        glyphs, _ = font.get_glyphs(_FONT_METRIC_SAMPLE)
+        glyphs = font.get_glyphs(_FONT_METRIC_SAMPLE)
+        if isinstance(glyphs, tuple):
+            glyphs = glyphs[0]
         metrics = (
             max(max(glyph.advance, glyph.width) for glyph in glyphs),
             max(glyph.height for glyph in glyphs),
+            font.ascent - font.descent,
         )
         _FONT_GLYPH_METRICS[key] = metrics
     return metrics
@@ -143,17 +146,6 @@ def _menu_method(method):
                 self._select_font_size()
 
     return wrapped
-
-# "Courier New" (the game's normal font) has no Japanese glyphs, so a label
-# containing translated text would render as tofu boxes. Rather than
-# hardcoding specific Japanese font names (which assumes a particular OS and
-# language), non-ASCII text is requested by generic family name instead:
-# "monospace", then "sans-serif". The OS's own font-substitution logic (e.g.
-# fontconfig on Linux) resolves these based on the current locale, so a
-# Japanese-locale system already tends to substitute a Japanese-capable font
-# with no locale-specific names needed here. If neither resolves, the game's
-# normal font is used unchanged (no fonts are bundled with the package).
-NON_ASCII_FONT_CANDIDATES = ["monospace", "sans-serif"]
 
 # RGB colors corresponding to terminal color names
 CI_RED = 1
@@ -312,6 +304,9 @@ _DIGIT_KEYS = {getattr(pgkey, "_%d" % n): "%d" % n for n in range(1, 10)}
 
 
 class PygletUI(PygletSettingsMixin):
+    _map_font_name = "Courier Prime"
+    _map_font = None
+    _hud_font = None
     supports_horizontal_view = False
     supports_fullscreen_toggle = False
     show_treasure_brackets = True
@@ -389,7 +384,11 @@ class PygletUI(PygletSettingsMixin):
         self.field_height = d.FIELD_HEIGHT
 
         self.scale = self._valid_scale(load_ui_scale() if scale is None else scale)
-        self.font_name = "Courier New"
+        self.font_name = "monospace"
+        if self._map_font_name:
+            fonts_dir = Path(__file__).with_name("fonts")
+            for filename in ("CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"):
+                pyglet.font.add_file(str(fonts_dir / filename))
         self._set_scaled_dimensions()
 
         self.window = pyglet.window.Window(
@@ -406,11 +405,6 @@ class PygletUI(PygletSettingsMixin):
         self._select_font_size()
         self._menu_scale = self.scale
         self._update_menu_metrics()
-
-        # Lazily resolved (font_name, size_scale) for non-ASCII text; see
-        # _non_ascii_font(). None until first computed.
-        self._non_ascii_font_result: Optional[tuple[str, float]] = None
-        self._menu_non_ascii_font_result: Optional[tuple[str, float]] = None
 
         self.batch = pyglet.graphics.Batch()
         self._tile_group = pyglet.graphics.Group(order=-1)
@@ -693,7 +687,7 @@ class PygletUI(PygletSettingsMixin):
             return
         self._floor_pair_window = enabled
         self._origin_rows = 0
-        self._set_scaled_dimensions()
+        self.window_height = (self._shown_field_rows() + 2) * self.cell_size_y
         if not self.window.fullscreen:
             self.window.set_size(self.window_width, self.window_height)
             self.window.dispatch_events()
@@ -705,6 +699,12 @@ class PygletUI(PygletSettingsMixin):
     def _set_scaled_dimensions(self) -> None:
         self.cell_size_x = max(1, round(CELL_SIZE_X * self.scale))
         self.cell_size_y = max(1, round(CELL_SIZE_Y * self.scale))
+        if self._map_font_name:
+            width, size = self._font_width_for_height(
+                self.cell_size_y, self._map_font_name, ("normal", "bold"), self.cell_size_x
+            )
+            self.cell_size_x = width
+            self._map_font = self._map_font_name, size
         self.font_size = max(1, round(self.cell_size_y * FONT_HEIGHT_RATIO))
         self.strength_column_padding = max(1, round(STRENGTH_COLUMN_PADDING * self.scale))
         self.strength_column_width = 2 * self.cell_size_x + 2 * self.strength_column_padding
@@ -717,44 +717,60 @@ class PygletUI(PygletSettingsMixin):
         self.font_size = self._font_size_for_cells(
             self.cell_size_x, self.cell_size_y
         )
+        if self._map_font_name:
+            name = self._map_font_name
+            self._hud_font = name, self._font_size_for_cells(
+                self.cell_size_x, self.cell_size_y, font_name=name
+            )
 
-    def _font_size_for_cells(self, cell_size_x: float, cell_size_y: float) -> int:
-        target_size_x = cell_size_x / FONT_WIDTH_RATIO
-        target_size_y = cell_size_y / FONT_HEIGHT_RATIO
-        target_font_size = (target_size_x + target_size_y) / 2
-        nominal_size = max(1, round(target_font_size))
-        candidate_sizes = sorted(
-            range(max(1, nominal_size - 8), nominal_size + 9),
-            key=lambda size: (abs(size - target_font_size), size),
-        )
+    def _font_width_for_height(
+        self, height: int, font_name: str, weights: tuple[str, ...], fallback_width: int,
+    ) -> tuple[int, int]:
+        size = self._font_size_for_cells(None, height, font_name=font_name, weights=weights)
         try:
-            for size in candidate_sizes:
+            width = max(_font_glyph_metrics(font_name, size, weight)[0] for weight in weights)
+        except (AttributeError, OSError, RuntimeError, ValueError):
+            width = fallback_width
+        return max(1, math.ceil(width)), size
+
+    def _font_size_for_cells(
+        self, cell_size_x: Optional[float], cell_size_y: float, *,
+        font_name: Optional[str] = None, weights: tuple[str, ...] = ("normal", "bold"),
+    ) -> int:
+        target_size_y = cell_size_y / FONT_HEIGHT_RATIO
+        target_font_size = target_size_y
+        if cell_size_x is not None:
+            target_font_size = (cell_size_x / FONT_WIDTH_RATIO + target_size_y) / 2
+        nominal_size = max(1, round(target_font_size))
+        try:
+            for size in range(nominal_size, 0, -1):
                 glyph_width = 0
                 glyph_height = 0
-                for weight in ("normal", "bold"):
-                    width, height = _font_glyph_metrics(
-                        self.font_name, size, weight
+                for weight in weights:
+                    width, height, line_height = _font_glyph_metrics(
+                        font_name or self.font_name, size, weight
                     )
                     glyph_width = max(glyph_width, width)
-                    glyph_height = max(glyph_height, height)
-                if glyph_width <= cell_size_x and glyph_height <= cell_size_y:
+                    glyph_height = max(glyph_height, height, line_height)
+                if (cell_size_x is None or glyph_width <= cell_size_x) and glyph_height <= cell_size_y:
                     return size
         except Exception:
             # Keep the nominal size if this platform cannot expose glyph metrics.
             return nominal_size
 
-        # No candidate fit; use the closest size as before.
-        return min(
-            candidate_sizes, key=lambda size: (abs(size - target_font_size), size)
-        )
+        return 1
 
     def _update_menu_metrics(self) -> None:
         self._menu_cell_size_x = max(1, round(CELL_SIZE_X * self._menu_scale))
         self._menu_cell_size_y = max(1, round(CELL_SIZE_Y * self._menu_scale))
+        if self._map_font_name:
+            self._menu_cell_size_x, self._menu_font_size = self._font_width_for_height(
+                self._menu_cell_size_y, self.font_name, ("normal", "bold"), self._menu_cell_size_x
+            )
+            return
         self._menu_font_size = self._font_size_for_cells(
             self._menu_cell_size_x, self._menu_cell_size_y
         )
-        self._menu_non_ascii_font_result = None
 
     def set_scale(self, scale: float, save: bool = True) -> None:
         """Resize the GUI and its grid cells without changing gameplay."""
@@ -763,7 +779,6 @@ class PygletUI(PygletSettingsMixin):
         self._update_menu_metrics()
         self._set_scaled_dimensions()
         self._prepare_window_resize()
-        self._non_ascii_font_result = None
         self._select_font_size()
         if self.window.fullscreen:
             self._on_window_resize(*self.window.get_size())
@@ -884,6 +899,7 @@ class PygletUI(PygletSettingsMixin):
         group=None,
         y_offset: int = 0,
         opacity: int = 255,
+        font_override: Optional[tuple[str, float]] = None,
     ):
         """
         Draws text at the grid cell defined by pos, optionally nudged by
@@ -895,18 +911,12 @@ class PygletUI(PygletSettingsMixin):
             )
         cell_size_x = self._menu_cell_size_x if self._menu_active else self.cell_size_x
         cell_size_y = self._menu_cell_size_y if self._menu_active else self.cell_size_y
-        base_font_size = self._menu_font_size if self._menu_active else self.font_size
-        font_size: float
-        if text.isascii():
-            font_name, font_size = self.font_name, base_font_size * size_scale
+        if font_override is not None:
+            font_name, font_size = font_override
+            font_size *= size_scale
         else:
-            non_ascii_font_name, non_ascii_size_scale = self._non_ascii_font(
-                base_font_size
-            )
-            font_name, font_size = (
-                non_ascii_font_name,
-                base_font_size * non_ascii_size_scale * size_scale,
-            )
+            font_name = self.font_name
+            font_size = self._scaled_text_size(size_scale)
         x = pos[0] * cell_size_x + x_offset
         y = self._draw_top - pos[1] * cell_size_y + y_offset
         label_color = (*self._display_color(color), opacity)
@@ -957,58 +967,6 @@ class PygletUI(PygletSettingsMixin):
 
     def _draw_floor_label_panel(self, label, x, width):
         """Draw an optional background beneath the floor label."""
-
-    def _non_ascii_font(
-        self, base_font_size: Optional[float] = None
-    ) -> tuple[str, float]:
-        """Resolve the font (and a matching font-size scale) for non-ASCII
-        text, trying generic family names in order: "monospace", then
-        "sans-serif". These are resolved by the OS's own font substitution
-        (e.g. fontconfig on Linux), which already accounts for the current
-        locale, so no specific Japanese font names are hardcoded here.
-
-        Falls back to the game's normal font unscaled if neither resolves.
-        The size scale corrects for common Japanese fonts rendering
-        noticeably taller than Courier New at the same nominal size; it is
-        computed from actual font metrics rather than a fixed constant, so
-        it adapts to whichever font actually gets resolved.
-        """
-        use_menu_cache = (
-            self._menu_active and base_font_size == self._menu_font_size
-        )
-        if base_font_size is None:
-            base_font_size = self.font_size
-        cached_result = (
-            self._menu_non_ascii_font_result
-            if use_menu_cache
-            else self._non_ascii_font_result
-        )
-        if cached_result is not None:
-            return cached_result
-
-        result = (self.font_name, 1.0)
-        try:
-            base_ascent = pyglet.font.load(
-                self.font_name, size=base_font_size
-            ).ascent
-        except Exception:
-            base_ascent = None
-
-        if base_ascent:
-            for candidate in NON_ASCII_FONT_CANDIDATES:
-                try:
-                    font = pyglet.font.load(candidate, size=base_font_size)
-                except Exception:
-                    continue
-                scale = base_ascent / font.ascent if font.ascent else 1.0
-                result = (candidate, scale)
-                break
-
-        if use_menu_cache:
-            self._menu_non_ascii_font_result = result
-        else:
-            self._non_ascii_font_result = result
-        return result
 
     def _field_col_x(self, col: int) -> int:
         """Pixel x-start of field column `col`."""
@@ -1073,7 +1031,9 @@ class PygletUI(PygletSettingsMixin):
         self, pos: d.Point, text: str, tone: str = "default"
     ) -> None:
         popup_scale = self._status_font_scale() * MESSAGE_FONT_SIZE_SCALE
-        text_width = self._text_width(text, bold=True, size_scale=popup_scale)
+        text_width = self._text_width(
+            text, bold=True, size_scale=popup_scale, font_override=self._hud_font,
+        )
         text_x_offset = self._field_text_x_offset()
         popup_group = self._text_overlay_group
         popup_gap = max(1, round(self.cell_size_x * 0.2))
@@ -1086,6 +1046,7 @@ class PygletUI(PygletSettingsMixin):
                 bold=True, x_offset=text_x_offset + popup_gap,
                 size_scale=popup_scale,
                 group=popup_group,
+                font_override=self._hud_font,
             )
             return
 
@@ -1094,6 +1055,7 @@ class PygletUI(PygletSettingsMixin):
         self._draw_text(
             (0, left_y), text, self._tone_color(tone), bold=True,
             x_offset=left_x, size_scale=popup_scale, group=popup_group,
+            font_override=self._hud_font,
         )
 
     def _draw_player_dialogue(self, pos, text, line_formatter) -> None:
@@ -1101,7 +1063,7 @@ class PygletUI(PygletSettingsMixin):
         measure = lambda value: self._text_width(value, size_scale=scale)
         max_width = min(measure("M" * 30), self.field_pixel_width)
         lines = line_formatter(text, max_width, measure=measure)
-        width = max(self._text_width(line, size_scale=scale) for line in lines)
+        width = max(measure(line) for line in lines)
         gap = max(1, round(self.cell_size_x * 0.2))
         text_x = pos[0] * self.cell_size_x + self._field_text_x_offset()
         right_x = text_x + self.cell_size_x + gap
@@ -1142,7 +1104,7 @@ class PygletUI(PygletSettingsMixin):
 
     def _draw_strength_entry(self, row: int, label: str, is_player: bool):
         """Draws one strength-column entry, right-aligned in the column."""
-        text_width = self._text_width(label, bold=is_player)
+        text_width = self._text_width(label, bold=is_player, font_override=self._hud_font)
         known = is_player or ui_display.strength_label_known(label, self._strength_known_types)
         self._draw_text(
             (0, row), label, COLOR_MAP["default"] if known else (100, 106, 118), bold=is_player,
@@ -1152,6 +1114,7 @@ class PygletUI(PygletSettingsMixin):
                 - self.strength_column_padding
                 - text_width
             ),
+            font_override=self._hud_font,
         )
 
     def _strength_column_rows(self):
@@ -1169,7 +1132,8 @@ class PygletUI(PygletSettingsMixin):
 
     def _draw_member(self, glyph):
         self._draw_text((glyph.x, glyph.y), glyph.char, self._tone_color("default"),
-                        bold=glyph.bold, x_offset=self._field_text_x_offset())
+                        bold=glyph.bold, x_offset=self._field_text_x_offset(),
+                        font_override=self._map_font)
 
     def _draw_fairy_slot(self, pos: d.Point, char: str):
         """Draws the fairy travelling with the player, in the cell to its right."""
@@ -1206,8 +1170,10 @@ class PygletUI(PygletSettingsMixin):
                          bold: bool = False, group=None):
         """Draws text at a field grid cell (never an edge column), applying
         the same grid alignment as the other field columns."""
-        self._draw_text(pos, text, color, bold=bold,
-                        x_offset=self._field_text_x_offset(), group=group)
+        x_offset = self._field_text_x_offset()
+        font = self._map_font if text.isascii() else None
+        self._draw_text(pos, text, color, bold=bold, x_offset=x_offset, group=group,
+                        font_override=font)
 
     def _draw_loop_trail(self, pos: d.Point, dim: bool = False):
         x, y = pos
@@ -2120,8 +2086,9 @@ class PygletUI(PygletSettingsMixin):
         self._draw_text(
             (0, self.field_height), status_line, COLOR_MAP["default"],
             size_scale=hud_scale, y_offset=top_row_y_offset,
+            font_override=self._hud_font,
         )
-        text_width = self._text_width(status_line, size_scale=hud_scale)
+        text_width = self._text_width(status_line, size_scale=hud_scale, font_override=self._hud_font)
         x_offset = text_width + round(10 * hud_scale)
 
         lp_str = f"{int(player.lp)} "
@@ -2133,8 +2100,9 @@ class PygletUI(PygletSettingsMixin):
             (0, self.field_height), lp_str, COLOR_MAP["default"],
             x_offset=lp_text_x_offset, size_scale=hud_scale,
             y_offset=top_row_y_offset,
+            font_override=self._hud_font,
         )
-        lp_width = self._text_width(lp_str, size_scale=hud_scale)
+        lp_width = self._text_width(lp_str, size_scale=hud_scale, font_override=self._hud_font)
         x_offset = lp_text_x_offset + lp_width
 
         extra = "/ [q]uit/[m]ap/[s]eed" if extra_keys else "/ [q]uit"
@@ -2148,7 +2116,7 @@ class PygletUI(PygletSettingsMixin):
             bar_width = 0
             item_x_offset = x_offset + round(10 * hud_scale)
         elif flexible_hud:
-            item_width = self._text_width(extra, size_scale=hud_scale)
+            item_width = self._text_width(extra, size_scale=hud_scale, font_override=self._hud_font)
             item_gap = round(10 * hud_scale)
             available_bar_width = (self.window_width - item_width - item_gap - x_offset
                                    - rations_width)
@@ -2191,6 +2159,7 @@ class PygletUI(PygletSettingsMixin):
             ),
             size_scale=hud_scale,
             y_offset=top_row_y_offset,
+            font_override=self._hud_font,
         )
 
         from .stage5 import TrialDialogue
@@ -2205,14 +2174,16 @@ class PygletUI(PygletSettingsMixin):
                 (0, self.field_height), shard_prefix, COLOR_MAP[CI_CYAN],
                 size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE,
                 y_offset=bottom_row_y_offset,
+                font_override=self._hud_font,
             )
             message_x_offset = self._text_width(
-                shard_prefix, size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE
+                shard_prefix, size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE,
+                font_override=self._hud_font,
             )
         if party:
             party_prefix = f"[{party}]  "
             party_width = self._text_width(
-                party_prefix, size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE
+                party_prefix, size_scale=hud_scale * MESSAGE_FONT_SIZE_SCALE,
             )
             self._draw_text(
                 (0, self.field_height),
@@ -2257,18 +2228,19 @@ class PygletUI(PygletSettingsMixin):
     def _status_row_y_offset(self, row: int) -> int:
         return -row * self.cell_size_y
 
-    def _text_width(self, text: str, bold: bool = False, size_scale: float = 1.0) -> int:
-        font_name: str
-        font_size: float
+    def _scaled_text_size(self, size_scale: float) -> float:
         base_font_size = self._menu_font_size if self._menu_active else self.font_size
-        if text.isascii():
-            font_name, font_size = self.font_name, base_font_size * size_scale
+        return base_font_size * size_scale
+
+    def _text_width(
+        self, text: str, bold: bool = False, size_scale: float = 1.0,
+        *, font_override: Optional[tuple[str, float]] = None,
+    ) -> int:
+        if font_override is None:
+            font_name, font_size = self.font_name, self._scaled_text_size(size_scale)
         else:
-            non_ascii_font_name, non_ascii_size_scale = self._non_ascii_font(
-                base_font_size
-            )
-            font_name = non_ascii_font_name
-            font_size = base_font_size * non_ascii_size_scale * size_scale
+            font_name, font_size = font_override
+            font_size *= size_scale
         label = pyglet.text.Label(
             text,
             font_name=font_name,

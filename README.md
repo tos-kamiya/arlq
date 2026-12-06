@@ -143,6 +143,12 @@ while `I-3` means she is waiting on floor 3 without one.
 The floor number of the boss, the core, and the chest disappears once they are
 done, as they leave the map.
 
+In the character GUI (`arlq`), the bundled
+[Courier Prime font](https://fonts.google.com/specimen/Courier+Prime) is used
+for map symbols, status statistics and shard count, the right-side strength
+column, and short status popups.
+Menus, dialogue, and the message log use the system's monospace font.
+
 ### Terminal version: `arlq-cli`
 
 The terminal must be at least 80 columns by 24 lines.
@@ -222,7 +228,7 @@ still be saved for use in another mode.
 
 | Settings item | Command-line option | Description |
 | --- | --- | --- |
-| `Interface scale` | `--scale FACTOR` | GUI display scale (`0.5` to `4.0`; default `1.0`). The settings screen selects it in 25% steps. |
+| `Interface scale` | `--scale FACTOR` | GUI display scale (`0.5` to `4.0`; default `1.0`). The settings screen selects it in 25% steps. In `arlq`, the scale sets the row height and the width of a map cell is measured from Courier Prime. |
 | `Movement repeat interval` | `--key-repeat-interval SECONDS` | GUI movement repeat delay and interval while a direction is held (`0.1` to `1.0` seconds). `none` (`No repeat`, the default) disables it. |
 | `Automatic repeat stop` | `--auto-repeat-stop on\|off` | Stops held movement near known hazards and visible entities (default: On). |
 | `Two-floor view (Stage 7)` | `--two-floor-view on\|off` | Shows two adjacent Stage 7 floors stacked (default: Off). Works in all modes. `arlq` and `arlq-sprites` make the window taller during Stage 7 (`arlq` shows one floor when that does not fit on the screen; `arlq-sprites` shrinks the scale to fit, and in full screen); `arlq-cli` needs at least 45 lines. |

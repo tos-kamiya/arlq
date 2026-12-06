@@ -55,9 +55,7 @@ def sprite_ui(monkeypatch):
     ui._menu_cell_size_y = 20
     ui._menu_font_size = 12
     ui.font_size = 12
-    ui.font_name = 'Courier New'
-    ui._non_ascii_font_result = (ui.font_name, 1.0)
-    ui._menu_non_ascii_font_result = (ui.font_name, 1.0)
+    ui.font_name = 'monospace'
     ui._menu_active = False
     ui._closed = False
     ui.window_height = 500
@@ -183,7 +181,6 @@ def test_hover_name_is_below_only_at_dungeon_top(sprite_ui, row):
 ])
 def test_japanese_hover_names_include_glyph(sprite_ui, monkeypatch, key, name):
     monkeypatch.setattr(i18n, '_lang', 'ja')
-    monkeypatch.setattr(sprite_ui, '_non_ascii_font', lambda size: ('sans-serif', 1.0))
     sprite_ui._draw_hover_name((4, 5), key, 100)
     assert sprite_ui._drawables[0].text == name
 
@@ -524,7 +521,6 @@ def test_sprite_vertical_resize_scales_field_and_preserves_horizontal_view():
     ui._horizontal_scroll_px = 13
     ui._camera_follow_player = False
     ui._last_camera_player_pos = None
-    ui._non_ascii_font_result = None
     ui._select_font_size = lambda: None
     messages = []
     ui._draw_rebuilding_message = lambda: messages.append('rebuilding')
@@ -865,7 +861,7 @@ def _strength_column_ui(monkeypatch, known_types):
     ui.map_mode = False
     ui.scale = 1
     ui.font_size = ui._menu_font_size = 17
-    ui.font_name = 'Courier New'
+    ui.font_name = 'monospace'
     ui.cell_size_x, ui.cell_size_y = 13, 20
     ui._text_batch = None
     ui.field_pixel_width, ui.strength_column_width, ui.strength_column_padding = 500, 60, 4
