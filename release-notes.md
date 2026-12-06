@@ -1,5 +1,11 @@
 # ARLQ Release Notes
 
+## 6.14.1 - 2026-12-07
+
+- The terminal resize prompt in `arlq-cli` draws a frame at the required
+  size. A missing right edge indicates too few columns, and a missing
+  bottom edge indicates too few lines.
+
 ## 6.14.0 - 2026-12-07
 
 - Add the "Two-floor view (Stage 7)" setting and the
