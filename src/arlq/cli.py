@@ -53,6 +53,7 @@ SETTINGS_OPTIONS = {
     "scale": "scale",
     "key_repeat_interval": "key_repeat_interval",
     "auto_repeat_stop": "auto_repeat_stop_enabled",
+    "two_floor_view": "two_floor_view_enabled",
     "combat_effect_duration": "combat_effect_seconds",
     "floor_transition_duration": "floor_transition_seconds",
     "character_bobbing": "idle_bob_enabled",
@@ -76,6 +77,11 @@ def _add_settings_arguments(group) -> None:
     group.add_argument(
         "--auto-repeat-stop", type=_on_off, metavar="on|off", default=suppress,
         help="Stop held movement near known hazards and entities.",
+    )
+    group.add_argument(
+        "--two-floor-view", type=_on_off, metavar="on|off", default=suppress,
+        help="Stage 7: show two adjacent floors stacked "
+             "(the terminal UI needs at least 45 lines).",
     )
     group.add_argument(
         "--combat-effect-duration",
@@ -433,6 +439,8 @@ def main(terminal_only=False, sprites_only=False):
             ui.setting_overrides = overrides
             if "combat_effect_seconds" in overrides:
                 ui.combat_effect_seconds = overrides["combat_effect_seconds"]
+            if "two_floor_view_enabled" in overrides:
+                ui.two_floor_view_enabled = overrides["two_floor_view_enabled"]
             play(ui)
     else:
         from .pyglet_funcs import PygletUI

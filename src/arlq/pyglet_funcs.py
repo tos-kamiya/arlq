@@ -53,6 +53,7 @@ from .settings import (
     DEFAULT_GAMEPAD_PREVIEW_MODE,
     DEFAULT_GAMEPAD_TRAIL_BUTTON,
     DEFAULT_KEY_REPEAT_INTERVAL,
+    DEFAULT_TWO_FLOOR_VIEW_ENABLED,
     DEFAULT_UI_SCALE,
     GAMEPAD_BUTTONS,
     KEY_REPEAT_CHOICES,
@@ -68,6 +69,7 @@ from .settings import (
     idle_bob_enabled,
     load_settings,
     move_glide_enabled,
+    two_floor_view_enabled,
     save_settings,
     settings_path,
     ui_scale,
@@ -319,6 +321,7 @@ class PygletUI(PygletSettingsMixin):
     dim_protected_hazards = True
     # Whether draw_floor_transition shows a still (and Settings offers its time).
     supports_floor_transition = False
+    two_floor_view_enabled = DEFAULT_TWO_FLOOR_VIEW_ENABLED
     supports_idle_bob = False
     supports_move_glide = False
 
@@ -432,6 +435,7 @@ class PygletUI(PygletSettingsMixin):
         self.floor_transition_seconds = floor_transition_seconds(_load_settings())
         self.idle_bob_enabled = idle_bob_enabled(_load_settings())
         self.move_glide_enabled = move_glide_enabled(_load_settings())
+        self.two_floor_view_enabled = two_floor_view_enabled(_load_settings())
         (
             self.gamepad_help_button,
             self.gamepad_preview_button,
@@ -551,6 +555,11 @@ class PygletUI(PygletSettingsMixin):
     def set_auto_repeat_stop_enabled(self, enabled: bool) -> None:
         self.auto_repeat_stop_enabled = bool(enabled)
         save_auto_repeat_stop_enabled(self.auto_repeat_stop_enabled)
+
+    def set_two_floor_view_enabled(self, enabled: bool) -> None:
+        self.two_floor_view_enabled = bool(enabled)
+        save_settings({"two_floor_view_enabled": self.two_floor_view_enabled},
+                      _settings_path())
 
     def set_combat_effect_seconds(self, seconds: float) -> None:
         self.combat_effect_seconds = combat_effect_seconds({"combat_effect_seconds": seconds})

@@ -153,10 +153,12 @@ This mode requires at least 154 columns by
 status messages retain their normal text size. Braille effects use two characters
 per map cell for finer horizontal detail. The mode stays fixed for the entire run.
 
-In Stage 7, a terminal of at least 45 lines shows two adjacent floors, one above
-the other, joined at the row they share. The floor you are not on is dimmed, and
-the shared row shows your current floor's side of it. The pair changes only when
-you move to a floor outside it. The view switches as the terminal is resized.
+With `Two-floor view (Stage 7)` turned on (see `Settings`), Stage 7 shows two
+adjacent floors, one above the other, joined at the row they share. The floor you
+are not on is dimmed, and the shared row shows your current floor's side of it.
+The pair changes only when you move to a floor outside it. This view needs a
+terminal of at least 45 lines; until it is that tall, the Stage 7 screen and the
+stage selection and settings screens ask you to resize it.
 
 ### Sprite GUI version: `arlq-sprites`
 
@@ -218,6 +220,7 @@ still be saved for use in another mode.
 | `Interface scale` | `--scale FACTOR` | GUI display scale (`0.5` to `4.0`; default `1.0`). The settings screen selects it in 25% steps. |
 | `Movement repeat interval` | `--key-repeat-interval SECONDS` | GUI movement repeat delay and interval while a direction is held (`0.1` to `1.0` seconds). `none` (`No repeat`, the default) disables it. |
 | `Automatic repeat stop` | `--auto-repeat-stop on\|off` | Stops held movement near known hazards and visible entities (default: On). |
+| `Two-floor view (Stage 7)` | `--two-floor-view on\|off` | Shows two adjacent Stage 7 floors stacked (default: Off). Currently only in `arlq-cli`, which then needs at least 45 lines. |
 | `Sprite display settings ->` | | Opens the submenu below. |
 | `Gamepad button settings ->` | | Opens the submenu below. |
 | `Reset all settings to defaults` | | Enter sets every setting, including those in the submenus, back to its default and exits settings. The saved settings are removed from the settings file. |

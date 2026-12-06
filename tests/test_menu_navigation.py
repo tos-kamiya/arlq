@@ -179,7 +179,7 @@ def test_settings_back_and_per_value_apply_controls(monkeypatch):
     ui._draw_text = lambda pos, text, *args, **kwargs: drawn.append((pos, text))
     ui.settings_menu()
     assert any(text.strip() == 'Return to previous screen' for _, text in drawn)
-    assert [pos[1] for pos, text in drawn if text == ' (Apply)'] == [8, 9.5, 11]
+    assert [pos[1] for pos, text in drawn if text == ' (Apply)'] == [8, 9.5, 11, 12.5]
 
 
 def test_apply_icon_is_drawn_as_lines(monkeypatch):
@@ -276,7 +276,7 @@ def test_settings_select_and_reload_combat_effect_duration(monkeypatch, tmp_path
     path.write_text(json.dumps({"scale": 1.5}))
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
     # The plain GUI keeps the effect duration in the sprite display submenu too.
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0)] + [(key.LEFT, 0)] * 5
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0)] + [(key.LEFT, 0)] * 5
     events += [(key.RIGHT, 0)] * round(seconds * 10) + [(key.RETURN, 0)]
     ui = _menu_ui(monkeypatch, events)
     ui.set_scale = lambda scale: None
@@ -293,7 +293,7 @@ def test_cancel_combat_effect_duration_keeps_saved_value(monkeypatch, tmp_path):
     original = '{"combat_effect_seconds": 0.3}'
     path.write_text(original)
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0), (key.RIGHT, 0), (key.ESCAPE, 0)]
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0), (key.RIGHT, 0), (key.ESCAPE, 0)]
     ui = _menu_ui(monkeypatch, events + [(key.ESCAPE, 0)])
     ui.combat_effect_seconds = 0.3
 
@@ -306,7 +306,7 @@ def test_cancel_combat_effect_duration_keeps_saved_value(monkeypatch, tmp_path):
 @pytest.mark.parametrize("submenu", ["sprites", "gamepad"])
 @pytest.mark.parametrize("opening", ["right", "enter", "gamepad_right", "gamepad_confirm"])
 def test_settings_opens_submenus(monkeypatch, submenu, opening):
-    events = [(key.DOWN, 0)] * (3 if submenu == "sprites" else 4)
+    events = [(key.DOWN, 0)] * (4 if submenu == "sprites" else 5)
     events += [((key.RIGHT, 0) if opening == "right" else (key.RETURN, 0)
                 if opening == "enter" else None), (key.ESCAPE, 0)]
     ui = _menu_ui(monkeypatch, events)
@@ -342,7 +342,7 @@ def test_sprite_effect_submenu_applies_or_cancels(monkeypatch, tmp_path, cancel_
                                                  cancel_parent, expected):
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0), (key.RIGHT, 0)]
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0), (key.RIGHT, 0)]
     events += [(key.ESCAPE if cancel_submenu else key.RETURN, 0)]
     if not cancel_parent:
         events.append((key.UP, 0))
@@ -364,7 +364,7 @@ def test_sprite_effect_submenu_applies_or_cancels(monkeypatch, tmp_path, cancel_
 def test_gamepad_submenu_confirm_applies_parent_and_exits(monkeypatch, tmp_path):
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 4
+    events = [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 5
     events += [(key.RETURN, 0), (key.RIGHT, 0), (key.RETURN, 0)]
     ui = _menu_ui(monkeypatch, events)
     ui.supports_floor_transition = True
@@ -400,7 +400,7 @@ def test_sprite_settings_select_and_reload_floor_transition_duration(
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
     arrow = key.RIGHT if presses > 0 else key.LEFT
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0), (key.DOWN, 0)]
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0), (key.DOWN, 0)]
     events += [(arrow, 0)] * abs(presses) + [(key.RETURN, 0), (key.UP, 0), (key.RETURN, 0)]
     ui = _menu_ui(monkeypatch, events)
     ui.supports_floor_transition = True
@@ -418,7 +418,7 @@ def test_plain_gui_settings_use_the_sprite_layout(monkeypatch, tmp_path):
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
     # Seven Downs (past reset and Back) wrap back to the scale row, with or
     # without a gamepad.
-    ui = _menu_ui(monkeypatch, [(key.DOWN, 0)] * 7 + [(key.RIGHT, 0), (key.RETURN, 0)])
+    ui = _menu_ui(monkeypatch, [(key.DOWN, 0)] * 8 + [(key.RIGHT, 0), (key.RETURN, 0)])
     scales = []
     ui.set_scale = scales.append
 
@@ -430,7 +430,7 @@ def test_plain_gui_settings_use_the_sprite_layout(monkeypatch, tmp_path):
 def test_gamepad_submenu_opens_without_a_controller(monkeypatch, tmp_path):
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.DOWN, 0)] * 4 + [(key.RETURN, 0), (key.RIGHT, 0), (key.RETURN, 0)]
+    events = [(key.DOWN, 0)] * 5 + [(key.RETURN, 0), (key.RIGHT, 0), (key.RETURN, 0)]
     ui = _menu_ui(monkeypatch, events)
     ui.set_scale = lambda scale: None
     ui.gamepad_preview_button = 2
@@ -560,7 +560,7 @@ def test_reset_row_restores_every_setting_to_its_default(monkeypatch, tmp_path, 
     )
 
     # The reset row is last; Enter applies the defaults and exits.
-    events = [(key.DOWN, 0)] * 5 + [(key.RETURN, 0)]
+    events = [(key.DOWN, 0)] * 6 + [(key.RETURN, 0)]
     ui, path, scales = _changed_sprite_menu_ui(monkeypatch, tmp_path, events, controller)
 
     ui.settings_menu()
@@ -592,7 +592,7 @@ def test_reset_row_restores_every_setting_to_its_default(monkeypatch, tmp_path, 
 
 
 def test_right_on_reset_row_does_nothing(monkeypatch, tmp_path):
-    events = [(key.DOWN, 0)] * 5 + [(key.RIGHT, 0), (key.ESCAPE, 0)]
+    events = [(key.DOWN, 0)] * 6 + [(key.RIGHT, 0), (key.ESCAPE, 0)]
     ui, path, scales = _changed_sprite_menu_ui(monkeypatch, tmp_path, events)
     original = path.read_text()
 
@@ -891,7 +891,7 @@ def test_sprite_settings_toggle_and_reload_character_bobbing(
 
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 2
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 2
     events += [(key.RIGHT, 0)] * presses + [(key.RETURN, 0), (key.UP, 0), (key.RETURN, 0)]
     ui = _menu_ui(monkeypatch, events)
     ui.supports_floor_transition = True
@@ -907,7 +907,7 @@ def test_sprite_settings_toggle_and_reload_character_bobbing(
 def test_plain_gui_settings_also_save_sprite_display_settings(monkeypatch, tmp_path):
     path = tmp_path / "settings.json"
     monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
-    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 2
+    events = [(key.DOWN, 0)] * 4 + [(key.RIGHT, 0)] + [(key.DOWN, 0)] * 2
     ui = _menu_ui(monkeypatch, events + [(key.RIGHT, 0), (key.RETURN, 0)])
     ui.set_scale = lambda scale: None
 

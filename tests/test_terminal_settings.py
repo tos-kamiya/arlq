@@ -48,7 +48,7 @@ def test_terminal_settings_rows_match_the_gui(monkeypatch, tmp_path, capsys):
     output = capsys.readouterr().out
     for y, label in enumerate([
         "> Interface scale *", "  Movement repeat interval *", "  Automatic repeat stop *",
-        "  Sprite display settings", "  Gamepad button settings *",
+        "  Two-floor view (Stage 7)", "  Sprite display settings", "  Gamepad button settings *",
         "  Reset all settings to defaults",
     ], start=4):
         assert f"<4,{y}>{label}" in output
@@ -76,7 +76,7 @@ def test_terminal_submenus_mark_only_inactive_settings(monkeypatch, tmp_path, ca
 
 
 def test_terminal_settings_save_main_and_submenu_values(monkeypatch, tmp_path):
-    keys = [RIGHT, DOWN, LEFT, DOWN, RIGHT]  # scale, repeat, stop
+    keys = [RIGHT, DOWN, LEFT, DOWN, RIGHT, DOWN, RIGHT]  # scale, repeat, stop, two floors
     keys += [DOWN, RIGHT, RIGHT, DOWN, LEFT, DOWN, RIGHT, ENTER]
     ui, path = _terminal_ui(monkeypatch, tmp_path, keys)
 
@@ -86,6 +86,7 @@ def test_terminal_settings_save_main_and_submenu_values(monkeypatch, tmp_path):
     assert saved["scale"] == 1.25
     assert saved["key_repeat_interval"] == 1.0
     assert saved["auto_repeat_stop_enabled"] is False
+    assert saved["two_floor_view_enabled"] is True
     assert saved["combat_effect_seconds"] == 0.4
     assert saved["floor_transition_seconds"] == 0.4
     assert saved["idle_bob_enabled"] is False
@@ -93,11 +94,11 @@ def test_terminal_settings_save_main_and_submenu_values(monkeypatch, tmp_path):
 
 
 def test_terminal_gamepad_settings_and_cancel(monkeypatch, tmp_path):
-    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 4 + [ENTER, RIGHT, ESC, ESC])
+    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 5 + [ENTER, RIGHT, ESC, ESC])
     ui.settings_menu()
     assert not path.exists()
 
-    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 4 + [ENTER, RIGHT, DOWN, DOWN, RIGHT, ENTER])
+    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 5 + [ENTER, RIGHT, DOWN, DOWN, RIGHT, ENTER])
     ui.settings_menu()
     saved = json.loads(path.read_text())
     assert (saved["gamepad_help_button"], saved["gamepad_preview_mode"]) == (5, "toggle")
@@ -139,7 +140,7 @@ def test_settings_options_are_available_in_every_frontend(monkeypatch, program):
     argv = [program, "--seed", "1", "--scale", "1.5", "--key-repeat-interval", "none",
             "--auto-repeat-stop", "off", "--combat-effect-duration", "0",
             "--floor-transition-duration", "1", "--character-bobbing", "off",
-            "--smooth-movement", "ON"]
+            "--smooth-movement", "ON", "--two-floor-view", "on"]
     monkeypatch.setattr(sys, "argv", argv)
     args, *_ = _prepare_cli_session(terminal_only=program == "arlq-cli",
                                     sprites_only=program == "arlq-sprites")
@@ -147,6 +148,7 @@ def test_settings_options_are_available_in_every_frontend(monkeypatch, program):
         "scale": 1.5, "key_repeat_interval": None, "auto_repeat_stop_enabled": False,
         "combat_effect_seconds": 0.0, "floor_transition_seconds": 1.0,
         "idle_bob_enabled": False, "move_glide_enabled": True,
+        "two_floor_view_enabled": True,
     }
 
 
@@ -161,6 +163,7 @@ def test_unspecified_settings_options_leave_saved_settings(monkeypatch):
     ["--combat-effect-duration", "0.25"],
     ["--floor-transition-duration", "1.1"],
     ["--character-bobbing", "yes"],
+    ["--two-floor-view", "auto"],
     ["--no-smooth-movement"],
     ["--reset-settings"],
     ["--gamepad-help-button", "2"],

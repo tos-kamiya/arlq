@@ -39,6 +39,7 @@ DEFAULT_GAMEPAD_HELP_BUTTON = 3
 DEFAULT_GAMEPAD_PREVIEW_BUTTON = 2
 DEFAULT_GAMEPAD_PREVIEW_MODE = "hold"
 DEFAULT_GAMEPAD_TRAIL_BUTTON = 4
+DEFAULT_TWO_FLOOR_VIEW_ENABLED = False
 
 
 def settings_path() -> Path:
@@ -105,6 +106,12 @@ def key_repeat_interval(settings: dict) -> Optional[float]:
 def auto_repeat_stop_enabled(settings: dict) -> bool:
     value = settings.get("auto_repeat_stop_enabled", DEFAULT_AUTO_REPEAT_STOP_ENABLED)
     return value if isinstance(value, bool) else DEFAULT_AUTO_REPEAT_STOP_ENABLED
+
+
+def two_floor_view_enabled(settings: dict) -> bool:
+    """Stage 7: show the player's floor and an adjacent one stacked."""
+    value = settings.get("two_floor_view_enabled", DEFAULT_TWO_FLOOR_VIEW_ENABLED)
+    return value if isinstance(value, bool) else DEFAULT_TWO_FLOOR_VIEW_ENABLED
 
 
 def combat_effect_seconds(settings: dict) -> float:
@@ -184,6 +191,7 @@ def default_settings() -> dict:
         "scale": DEFAULT_UI_SCALE,
         "key_repeat_interval": DEFAULT_KEY_REPEAT_INTERVAL,
         "auto_repeat_stop_enabled": DEFAULT_AUTO_REPEAT_STOP_ENABLED,
+        "two_floor_view_enabled": DEFAULT_TWO_FLOOR_VIEW_ENABLED,
         "combat_effect_seconds": d.COMBAT_EFFECT_SECONDS,
         "floor_transition_seconds": d.FLOOR_TRANSITION_SECONDS,
         "idle_bob_enabled": d.IDLE_BOB_ENABLED,
@@ -223,6 +231,7 @@ def current_settings(settings: dict) -> dict:
         "scale": ui_scale(settings),
         "key_repeat_interval": key_repeat_interval(settings),
         "auto_repeat_stop_enabled": auto_repeat_stop_enabled(settings),
+        "two_floor_view_enabled": two_floor_view_enabled(settings),
         "combat_effect_seconds": combat_effect_seconds(settings),
         "floor_transition_seconds": floor_transition_seconds(settings),
         "idle_bob_enabled": idle_bob_enabled(settings),

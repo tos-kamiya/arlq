@@ -25,19 +25,20 @@ class PygletSettingsMixin:
             self.floor_transition_seconds
         )
         bob_enabled = self.idle_bob_enabled
+        two_floor_enabled = self.two_floor_view_enabled
         # Every frontend shows the same rows, even where a setting has no effect.
-        rows = ["scale", "repeat", "stop", "sprites", "gamepad", "reset"]
+        rows = ["scale", "repeat", "stop", "two_floor", "sprites", "gamepad", "reset"]
         # Set by the reset row: also restore the gamepad buttons on apply.
         reset_gamepad = False
         # Set by the reset row: remove default values from the settings file.
         reset_all = False
         initial = (current_index, repeat_index, auto_repeat_stop_enabled, effect_index,
-                   transition_index, bob_enabled)
+                   transition_index, bob_enabled, two_floor_enabled)
         row = 0
 
         def reset():
             nonlocal current_index, repeat_index, auto_repeat_stop_enabled
-            nonlocal effect_index, transition_index, bob_enabled
+            nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled
             nonlocal reset_gamepad, reset_all
             current_index = gui.UI_SCALE_CHOICES.index(gui.DEFAULT_UI_SCALE)
             repeat_index = gui.KEY_REPEAT_CHOICES.index(gui.DEFAULT_KEY_REPEAT_INTERVAL)
@@ -47,6 +48,7 @@ class PygletSettingsMixin:
                 d.FLOOR_TRANSITION_SECONDS
             )
             bob_enabled = d.IDLE_BOB_ENABLED
+            two_floor_enabled = gui.DEFAULT_TWO_FLOOR_VIEW_ENABLED
             reset_gamepad = True
             reset_all = True
 
@@ -70,6 +72,8 @@ class PygletSettingsMixin:
                 )
             if changed(5, bob_enabled):
                 self.set_idle_bob_enabled(bob_enabled)
+            if changed(6, two_floor_enabled):
+                self.set_two_floor_view_enabled(two_floor_enabled)
             if reset_gamepad:
                 self.set_gamepad_bindings(
                     gui.DEFAULT_GAMEPAD_HELP_BUTTON,
@@ -107,6 +111,10 @@ class PygletSettingsMixin:
                     tr("Automatic repeat stop"),
                     f"<  {tr('On') if auto_repeat_stop_enabled else tr('Off')}  >",
                 ),
+                "two_floor": (
+                    tr("Two-floor view (Stage 7)"),
+                    f"<  {tr('On') if two_floor_enabled else tr('Off')}  >",
+                ),
                 "gamepad": (tr("Gamepad button settings"), "->"),
                 "sprites": (tr("Sprite display settings"), "->"),
                 "reset": (tr("Reset all settings to defaults"), ""),
@@ -127,7 +135,7 @@ class PygletSettingsMixin:
                 )
                 value_start = 8 + self._text_width(heading, bold=selected == name) / self._menu_cell_size_x + 1
                 value_end = value_start + self._text_width(value, bold=selected == name) / self._menu_cell_size_x
-                if name in ("scale", "repeat", "stop"):
+                if name in ("scale", "repeat", "stop", "two_floor"):
                     self._menu_mouse_row(index, row, y, value_start, value_end)
                     self._menu_apply_control(y, value_end + 2)
                 else:
@@ -148,7 +156,7 @@ class PygletSettingsMixin:
 
             def change(step):
                 nonlocal current_index, repeat_index, auto_repeat_stop_enabled
-                nonlocal effect_index, transition_index, bob_enabled
+                nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled
                 nonlocal row, reset_gamepad
                 if selected == "scale":
                     current_index = min(len(gui.UI_SCALE_CHOICES) - 1, max(0, current_index + step))
@@ -156,6 +164,8 @@ class PygletSettingsMixin:
                     repeat_index = min(len(gui.KEY_REPEAT_CHOICES) - 1, max(0, repeat_index + step))
                 elif selected == "stop":
                     auto_repeat_stop_enabled = not auto_repeat_stop_enabled
+                elif selected == "two_floor":
+                    two_floor_enabled = not two_floor_enabled
                 elif selected == "sprites" and step > 0:
                     result = self.sprite_settings_menu(
                         effect_index, transition_index, bob_enabled,

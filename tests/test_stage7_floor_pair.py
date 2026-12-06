@@ -51,15 +51,23 @@ def test_other_stages_never_get_a_floor_pair():
     assert "companion" not in session.view()
 
 
-def _terminal(height):
+def _terminal(rows):
+    """A terminal of `rows` lines; waiting for a key makes it tall enough
+    for two floors."""
     class FixedTerminal(Terminal):
+        lines = rows
+
         @property
         def height(self):
-            return height
+            return self.lines
 
         @property
         def width(self):
             return 100
+
+        def inkey(self, timeout=None, esc_delay=None):
+            self.lines = FLOOR_PAIR_TERMINAL_HEIGHT
+            return ""
 
     return FixedTerminal(kind="xterm-256color", force_styling=True)
 
@@ -82,23 +90,25 @@ def _screen(output, height, width=100):
     return ["".join(line) for line in grid]
 
 
-def _draw(height, floor):
+def _draw(height, floor, enabled=True):
+    ui = BlessedUI(_terminal(height))
+    ui.two_floor_view_enabled = enabled
     session = GameSession(7, seed_str="pair-draw")
-    session.floor_pair_view = True
+    session.floor_pair_view = ui.supports_floor_pair_view
     for each in session.floors:
         for y, row in enumerate(each.seen):
             each.seen[y] = [1] * len(row)
     _move_to(session, floor)
-    ui = BlessedUI(_terminal(height))
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         ui.draw_stage(**session.view())
-    return session, ui, _screen(output.getvalue(), height)
+    return session, ui, output.getvalue()
 
 
 @pytest.mark.parametrize("floor", [0, 1])
-def test_tall_terminal_stacks_two_floors_with_the_shared_row_of_the_players_floor(floor):
-    session, ui, screen = _draw(FLOOR_PAIR_TERMINAL_HEIGHT, floor)
+def test_two_floor_view_stacks_floors_with_the_shared_row_of_the_players_floor(floor):
+    session, ui, output = _draw(FLOOR_PAIR_TERMINAL_HEIGHT, floor)
+    screen = _screen(output, FLOOR_PAIR_TERMINAL_HEIGHT)
     upper = session.floors[0]
     shared = d.FIELD_HEIGHT - 1
     assert ui._field_rows == FLOOR_PAIR_FIELD_HEIGHT
@@ -113,9 +123,24 @@ def test_tall_terminal_stacks_two_floors_with_the_shared_row_of_the_players_floo
     assert screen[py][session.player.x] == "@"
 
 
-def test_short_terminal_falls_back_to_one_floor():
-    session, ui, screen = _draw(FLOOR_PAIR_TERMINAL_HEIGHT - 1, 1)
+def test_two_floor_view_asks_for_a_taller_terminal():
+    _, ui, output = _draw(FLOOR_PAIR_TERMINAL_HEIGHT - 1, 1)
+    assert "80x45" in output
+    # The terminal grew while the message was shown; then both floors appear.
+    screen = _screen(output.rsplit("80x45", 1)[1], FLOOR_PAIR_TERMINAL_HEIGHT)
+    assert ui._field_rows == FLOOR_PAIR_FIELD_HEIGHT
+    assert screen[FLOOR_PAIR_FIELD_HEIGHT].startswith("ST: 7")
+
+
+def test_one_floor_when_the_setting_is_off():
+    _, ui, output = _draw(FLOOR_PAIR_TERMINAL_HEIGHT, 1, enabled=False)
+    screen = _screen(output, FLOOR_PAIR_TERMINAL_HEIGHT)
     assert ui._field_rows == d.FIELD_HEIGHT
-    assert ui._map_y_offset == 0
+    assert "80x" not in output
     assert screen[d.FIELD_HEIGHT].startswith("ST: 7")
     assert "2/6" in screen[d.FIELD_HEIGHT - 1]
+
+
+def test_other_screens_need_only_24_lines():
+    _, ui, output = _draw(30, 1, enabled=False)
+    assert "80x" not in output

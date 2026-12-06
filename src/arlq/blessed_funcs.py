@@ -8,7 +8,7 @@ from .blessed_map import BlessedMap, EffectAnimation, EffectCell, Terminal
 from .blessed_settings import BlessedSettingsMixin
 from .braille_effects import effect_frames, wide_effect_frames
 from .i18n import t as tr
-from .settings import combat_effect_seconds, load_settings
+from .settings import combat_effect_seconds, load_settings, two_floor_view_enabled
 from .treasure_particles import (
     CONFETTI_COLORS,
     CONFETTI_TICKS_PER_SECOND,
@@ -35,6 +35,8 @@ FLOOR_PAIR_FIELD_HEIGHT = 2 * d.FIELD_HEIGHT - 1
 FLOOR_PAIR_TERMINAL_HEIGHT = FLOOR_PAIR_FIELD_HEIGHT + 2
 TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 80x24."
 WIDE_TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 154x24."
+FLOOR_PAIR_TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 80x45."
+WIDE_FLOOR_PAIR_TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 154x45."
 
 
 def key_to_dir(key: str) -> Optional[d.Point]:
@@ -50,7 +52,8 @@ def key_to_dir(key: str) -> Optional[d.Point]:
 
 
 class BlessedUI(BlessedSettingsMixin):
-    supports_floor_pair_view = True
+    # The two-floor view setting; see docs/stage7-two-floor-view-spec.md.
+    two_floor_view_enabled = False
     # Rows above the player's floor, and rows of field shown above the
     # status bar: two floors in a tall enough Stage 7 terminal.
     _map_y_offset = 0
@@ -58,9 +61,13 @@ class BlessedUI(BlessedSettingsMixin):
     # Redraws the last full screen (the stage or a menu) after the terminal
     # was too small.
     _redraw_screen = None
+    # Whether that screen needs the rows of a Stage 7 two-floor view.
+    _screen_needs_floor_pair_rows = False
 
     def __init__(self, term: Terminal, dots: bool = False, wide: bool = False):
-        self.combat_effect_seconds = combat_effect_seconds(load_settings())
+        settings = load_settings()
+        self.combat_effect_seconds = combat_effect_seconds(settings)
+        self.two_floor_view_enabled = two_floor_view_enabled(settings)
         # Command-line settings for this run only; never saved by themselves.
         self.setting_overrides = {}
         self.term = term
@@ -87,45 +94,61 @@ class BlessedUI(BlessedSettingsMixin):
         return BlessedMap(self.term, cell_width=2 if getattr(self, "wide", False) else 1,
                           y_offset=y_offset)
 
-    def _floor_pair_fits(self) -> bool:
-        return self.term.height >= FLOOR_PAIR_TERMINAL_HEIGHT
+    @property
+    def supports_floor_pair_view(self) -> bool:
+        return self.two_floor_view_enabled
+
+    def _showing_floor_pair(self) -> bool:
+        """Whether the screen needs a terminal tall enough for a Stage 7
+        two-floor view: that view itself, or a menu while it is enabled, so
+        the size is asked for before the stage starts."""
+        return self._screen_needs_floor_pair_rows
 
     def _terminal_is_large_enough(self) -> bool:
         width = WIDE_TERMINAL_WIDTH if getattr(self, "wide", False) else MIN_TERMINAL_WIDTH
-        return self.term.width >= width and self.term.height >= MIN_TERMINAL_HEIGHT
+        height = (FLOOR_PAIR_TERMINAL_HEIGHT if self._showing_floor_pair()
+                  else MIN_TERMINAL_HEIGHT)
+        return self.term.width >= width and self.term.height >= height
 
-    def _wait_for_terminal_size(self) -> None:
+    def _terminal_size_message(self) -> str:
+        wide = getattr(self, "wide", False)
+        if self._showing_floor_pair():
+            return (tr(WIDE_FLOOR_PAIR_TERMINAL_SIZE_MESSAGE) if wide
+                    else tr(FLOOR_PAIR_TERMINAL_SIZE_MESSAGE))
+        return tr(WIDE_TERMINAL_SIZE_MESSAGE) if wide else tr(TERMINAL_SIZE_MESSAGE)
+
+    def _wait_for_terminal_size(self) -> bool:
+        """Wait while the terminal is too small for the current screen, then
+        redraw it. Return whether it was redrawn."""
         was_too_small = False
         while not self._terminal_is_large_enough():
             was_too_small = True
             print(
                 self.term.clear
                 + self.term.home
-                + self.term.bold(tr(WIDE_TERMINAL_SIZE_MESSAGE) if getattr(self, "wide", False)
-                                 else tr(TERMINAL_SIZE_MESSAGE)),
+                + self.term.bold(self._terminal_size_message()),
                 end="",
                 flush=True,
             )
             self.term.inkey(timeout=0.5)
-        if was_too_small:
-            if self._redraw_screen is not None:
-                self._redraw_screen()
-            return
-        if (self._redraw_screen == self._render_last_stage
-                and self._last_stage[2] is not None
-                and (self._field_rows != d.FIELD_HEIGHT) != self._floor_pair_fits()):
-            self._render_last_stage()
+        if was_too_small and self._redraw_screen is not None:
+            self._redraw_screen()
+            return True
+        return False
 
-    def _show_screen(self, text: str) -> None:
-        """Print a full screen and keep it for redrawing after a resize."""
+    def _show_screen(self, text: str, menu: bool = False) -> None:
+        """Print a full screen and keep it for redrawing after a resize.
+        A menu asks for the two-floor view's rows while that view is on."""
         self._redraw_screen = lambda: print(text, end="", flush=True)
-        self._redraw_screen()
+        self._screen_needs_floor_pair_rows = menu and self.two_floor_view_enabled
+        if not self._wait_for_terminal_size():
+            self._redraw_screen()
 
     def _render_last_stage(self) -> None:
         if self._last_stage is None:
             return
         stage_args, status_args, companion = self._last_stage
-        if companion is None or not self._floor_pair_fits():
+        if companion is None:
             self._map_y_offset = 0
             self._field_rows = d.FIELD_HEIGHT
             stage = self._draw_stage(*stage_args)
@@ -753,7 +776,6 @@ class BlessedUI(BlessedSettingsMixin):
         companion_above: bool = False,
     ):
         # Respawn glows are not drawn in the terminal.
-        self._wait_for_terminal_size()
         show_entities = show_entities or self.map_mode
         companion_args = None
         if companion is not None:
@@ -806,7 +828,11 @@ class BlessedUI(BlessedSettingsMixin):
             if confetti else []
         )
         self._last_stage = (stage_args, status_args, companion_args)
-        self._render_last_stage()
+        # The size check depends on the new screen: two floors need more rows.
+        self._redraw_screen = self._render_last_stage
+        self._screen_needs_floor_pair_rows = companion_args is not None
+        if not self._wait_for_terminal_size():
+            self._render_last_stage()
 
     def _companion_stage_args(self, view: dict[str, Any]) -> tuple:
         """_draw_stage arguments for the other floor of a two-floor view."""
@@ -1075,7 +1101,6 @@ class BlessedUI(BlessedSettingsMixin):
             return positions.index(target) if target in positions else current_index
 
         while True:
-            self._wait_for_terminal_size()
             output = [self.term.home + self.term.clear]
             output.append(self.term.move_xy(4, 2) + self.term.bold(self.term.yellow(tr("Stage Selection"))))
             for i, option in enumerate(options):
@@ -1084,7 +1109,7 @@ class BlessedUI(BlessedSettingsMixin):
                 display_row = row + (2 if i == settings_index else 1 if i else 0)
                 output.append(self.term.move_xy(4 + 22 * col, 4 + display_row)
                               + (self.term.bold(text) if i == current_index else text))
-            self._show_screen("".join(output) + self.term.normal)
+            self._show_screen("".join(output) + self.term.normal, menu=True)
 
             key = self._read_key()
             if key.name == "KEY_UP":

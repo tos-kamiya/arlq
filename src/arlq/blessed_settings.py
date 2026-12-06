@@ -55,7 +55,6 @@ class BlessedSettingsMixin:
         return None
 
     def _draw_settings_screen(self, title, rows, row, help_lines):
-        self._wait_for_terminal_size()
         output = [self.term.home + self.term.clear]
         output.append(self.term.move_xy(4, 2) + self.term.bold(self.term.yellow(title)))
         for index, (label, value) in enumerate(rows):
@@ -66,7 +65,7 @@ class BlessedSettingsMixin:
                           + (self.term.bold(text) if index == row else text))
         for offset, text in enumerate(help_lines):
             output.append(self.term.move_xy(4, 5 + len(rows) + offset) + text)
-        self._show_screen("".join(output) + self.term.normal)
+        self._show_screen("".join(output) + self.term.normal, menu=True)
 
     def settings_menu(self) -> None:
         """Show the settings shared with the GUI and save confirmed changes."""
@@ -76,7 +75,7 @@ class BlessedSettingsMixin:
         values["scale"] = _nearest_scale(values["scale"])
         initial = dict(values)
         reset_all = False
-        names = ["scale", "repeat", "stop", "sprites", "gamepad", "reset"]
+        names = ["scale", "repeat", "stop", "two_floor", "sprites", "gamepad", "reset"]
         row = 0
 
         def apply():
@@ -92,6 +91,7 @@ class BlessedSettingsMixin:
             if reset_all:
                 clear_default_settings(path)
             self.combat_effect_seconds = combat_effect_seconds(values)
+            self.two_floor_view_enabled = values["two_floor_view_enabled"]
             self.setting_overrides = {name: values[name] for name in self.setting_overrides}
 
         while True:
@@ -102,6 +102,8 @@ class BlessedSettingsMixin:
                  f"<  {tr('No repeat') if repeat is None else format(repeat, '.1f') + 's'}  >"),
                 (tr("Automatic repeat stop") + " *",
                  f"<  {_on_off(values['auto_repeat_stop_enabled'])}  >"),
+                (tr("Two-floor view (Stage 7)"),
+                 f"<  {_on_off(values['two_floor_view_enabled'])}  >"),
                 (tr("Sprite display settings"), "->"),
                 (tr("Gamepad button settings") + " *", "->"),
                 (tr("Reset all settings to defaults"), ""),
@@ -128,6 +130,8 @@ class BlessedSettingsMixin:
                         KEY_REPEAT_CHOICES, repeat, step)
                 elif selected == "stop" and command != "enter":
                     values["auto_repeat_stop_enabled"] = not values["auto_repeat_stop_enabled"]
+                elif selected == "two_floor" and command != "enter":
+                    values["two_floor_view_enabled"] = not values["two_floor_view_enabled"]
                 elif selected == "sprites" and step > 0:
                     result = self.sprite_settings_menu(values)
                     if result is not None:
