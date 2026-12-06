@@ -1049,9 +1049,6 @@ class BlessedUI(BlessedSettingsMixin):
                 return "m"
             if key_text == "s":
                 return "s"
-            if key_text == "h":
-                self.controls_menu()
-                return (0, 0, False)
             direction = key_to_dir(key_name)
             if direction is not None:
                 return (*direction, False)

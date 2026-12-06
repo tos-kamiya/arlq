@@ -61,3 +61,17 @@ def test_gui_game_over_redraws_after_resize():
     # screen (and anything drawn over it) for the new window size.
     assert ui.input_game_over() == (0, 0, False)
     assert not ui._resize_redraw_pending
+
+
+def test_terminal_game_over_ignores_h():
+    from blessed.keyboard import Keystroke
+
+    from arlq.blessed_funcs import BlessedUI
+    ui = BlessedUI.__new__(BlessedUI)
+    keys = deque([Keystroke('h'), Keystroke('q')])
+    ui.term = SimpleNamespace(KEY_ESCAPE=27, inkey=lambda timeout=None: keys.popleft())
+    ui._wait_for_terminal_size = lambda: None
+    ui._win_confetti_cells = []
+    ui._treasure_sparkle_cells = []
+    assert ui.input_game_over() is None
+    assert not keys
