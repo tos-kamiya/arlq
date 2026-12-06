@@ -451,7 +451,13 @@ class SpriteTerrainMixin:
         if sides[0]:
             left -= TERRAIN_SIDE * self.cell_size_x
         scale_x = self.cell_size_x / cell_pixels
-        scale_y = (1 + TERRAIN_OVERHANG[char]) * self.cell_size_y / image.height
+        overhang = TERRAIN_OVERHANG[char]
+        if char == 'seam-up' and self._floor_pair_window and self._origin_rows:
+            # In the two-floor view the floor above is on screen: the flight
+            # ends at its cell's top edge instead of rising over that floor.
+            image = self._cropped_overhang(image, overhang)
+            overhang = 0
+        scale_y = (1 + overhang) * self.cell_size_y / image.height
         group = self._row_group(y, layer)
         signature = ('terrain-cell', x, y, id(image), bottom, scale_x, scale_y, id(group), draw_tint)
         terrain = self._draw_bounded_object(
@@ -464,6 +470,15 @@ class SpriteTerrainMixin:
         self._set_drawable_attribute(terrain, 'scale_x', scale_x)
         self._set_drawable_attribute(terrain, 'scale_y', scale_y)
         self._set_drawable_attribute(terrain, 'color', draw_tint)
+
+    def _cropped_overhang(self, image, overhang):
+        """The part of a terrain image within its own cell, kept for reuse."""
+        cache = self.__dict__.setdefault('_cropped_overhang_images', {})
+        key = id(image)
+        if key not in cache:
+            cache[key] = (image, image.get_region(
+                0, 0, image.width, round(image.height / (1 + overhang))))
+        return cache[key][1]
 
     def _terrain_region(self, char, image, sides, side_pixels):
         """The terrain image less each side that may not spread, kept for reuse."""

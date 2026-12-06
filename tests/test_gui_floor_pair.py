@@ -194,3 +194,30 @@ def test_the_sprite_ui_draws_floors_with_the_shared_floor_view_method():
 
     assert '_draw_floor_view' not in SpriteTerrainMixin.__dict__
     assert SpriteUI._draw_floor_view.__qualname__ == 'SpriteUI._draw_floor_view'
+
+
+def test_sprite_seam_stair_stays_in_its_cell_below_the_upper_floor():
+    from arlq.sprites import sprite_terrain
+
+    ui = _sprite_ui(1000)
+    image = SimpleNamespace(
+        width=60, height=60,
+        get_region=lambda x, y, w, h: SimpleNamespace(width=w, height=h, region=(x, y, w, h)))
+    ui.map_mode = False
+    ui.batch = None
+    ui._terrain_images = {"seam-up": image}
+    ui._terrain_region = lambda char, image, sides, side_pixels: image
+    ui._open_floor = lambda x, y: False
+    ui._cur_torched = [[1] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
+    ui._row_groups = {}
+    drawn = []
+    ui._draw_bounded_object = lambda left, width, signature, factory: drawn.append(signature)
+    ui._set_drawable_attribute = lambda *args: None
+
+    ui._draw_terrain((3, 0), 'seam-up', 'column')
+    ui._floor_pair_window, ui._origin_rows = True, d.FIELD_HEIGHT - 1
+    ui._draw_terrain((3, 0), 'seam-up', 'column')
+    overhang = sprite_terrain.TERRAIN_OVERHANG['seam-up']
+    # signature: ('terrain-cell', x, y, id(image), bottom, scale_x, scale_y, ...)
+    assert drawn[0][6] == pytest.approx((1 + overhang) * ui.cell_size_y / 60)
+    assert drawn[1][6] == pytest.approx(ui.cell_size_y / round(60 / (1 + overhang)))
