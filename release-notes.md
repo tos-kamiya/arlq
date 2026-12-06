@@ -1,5 +1,25 @@
 # ARLQ Release Notes
 
+## 6.14.0 - 2026-12-07
+
+- Add the "Two-floor view (Stage 7)" setting and the
+  `--two-floor-view on|off` option (default: off). When on, Stage 7 shows
+  two adjacent floors stacked and joined at the row they share. The floor
+  the player is not on is dimmed, and the shared row follows the
+  player's floor. The pair changes only when the player moves to a floor
+  outside it, and Shift+Up/Down (Shift+W/S in `arlq-cli`) moves it one
+  floor.
+  - `arlq` and `arlq-sprites` make the window taller during Stage 7 and
+    restore it at stage selection. `arlq` shows one floor when two do not
+    fit on the screen; `arlq-sprites` shrinks the scale to fit them, as it
+    also does in full screen.
+  - `arlq-cli` needs a terminal of at least 45 lines (154 columns with
+    `--wide`) for the Stage 7 screen and asks for it until it is that
+    tall. Menus and the other stages still need 24 lines.
+- In `arlq-cli`, Esc and `q` now work while a terminal-size message is
+  shown, and menus are redrawn after the terminal was too small.
+- Ignore `h` on the terminal game-over screen, which raised an error.
+
 ## 6.13.0 - 2026-12-06
 
 - In Stage 7, clearing a caltrop or breaking a Golem wall with the Rogue
