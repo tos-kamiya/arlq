@@ -99,7 +99,7 @@ def test_terminal_gamepad_settings_and_cancel(monkeypatch, tmp_path):
     ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 4 + [ENTER, RIGHT, DOWN, DOWN, RIGHT, ENTER])
     ui.settings_menu()
     saved = json.loads(path.read_text())
-    assert (saved["gamepad_help_button"], saved["gamepad_preview_mode"]) == (4, "toggle")
+    assert (saved["gamepad_help_button"], saved["gamepad_preview_mode"]) == (5, "toggle")
 
 
 def test_terminal_reset_row_removes_saved_settings(monkeypatch, tmp_path):

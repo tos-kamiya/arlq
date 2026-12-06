@@ -381,7 +381,7 @@ def test_gamepad_submenu_confirm_applies_parent_and_exits(monkeypatch, tmp_path)
     ui.settings_menu()
 
     assert scales == [1.25]
-    assert bindings == [(4, 3, "hold")]
+    assert bindings == [(5, 3, "hold", 4)]
 
 
 @pytest.mark.parametrize("value", [None, True, "0.1", -0.1, 0.6, 0.25, float("nan")])
@@ -439,8 +439,37 @@ def test_gamepad_submenu_opens_without_a_controller(monkeypatch, tmp_path):
 
     ui.settings_menu()
 
-    assert ui.gamepad_help_button == 4
-    assert json.loads(path.read_text())["gamepad_help_button"] == 4
+    assert ui.gamepad_help_button == 5
+    assert json.loads(path.read_text())["gamepad_help_button"] == 5
+
+
+def test_stage7_trail_button_can_be_changed_and_reloaded(monkeypatch, tmp_path):
+    path = tmp_path / "settings.json"
+    monkeypatch.setattr("arlq.pyglet_funcs._settings_path", lambda: path)
+    events = [(key.DOWN, 0)] * 3 + [(key.RIGHT, 0), (key.RETURN, 0)]
+    ui = _menu_ui(monkeypatch, events)
+
+    assert ui.gamepad_button_settings_menu()
+    assert ui.gamepad_trail_button == 5
+    from arlq.pyglet_funcs import load_gamepad_bindings
+
+    reloaded = _menu_ui(monkeypatch, [])
+    (
+        reloaded.gamepad_help_button,
+        reloaded.gamepad_preview_button,
+        reloaded.gamepad_preview_mode,
+        reloaded.gamepad_trail_button,
+    ) = load_gamepad_bindings()
+    assert reloaded.gamepad_trail_button == 5
+
+    reloaded._path_stage_draw = {"stage_num": 7}
+    reloaded._gamepad_pressed_buttons = {5}
+    assert reloaded.input_direction() == "b"
+
+    reloaded._gamepad_pressed_buttons = {4}
+    reloaded._key_queue = [(key.ESCAPE, 0)]
+    reloaded._events.append((key.ESCAPE, 0))
+    assert reloaded.input_direction() is None
 
 
 CHANGED_SETTINGS = {
@@ -453,6 +482,7 @@ CHANGED_SETTINGS = {
     "move_glide_enabled": False,
     "gamepad_help_button": 5,
     "gamepad_preview_button": 4,
+    "gamepad_trail_button": 6,
     "gamepad_preview_mode": "toggle",
 }
 
@@ -474,6 +504,7 @@ def _changed_sprite_menu_ui(monkeypatch, tmp_path, events, controller=False):
     ui.move_glide_enabled = False
     ui.gamepad_help_button, ui.gamepad_preview_button = 5, 4
     ui.gamepad_preview_mode = "toggle"
+    ui.gamepad_trail_button = 6
     ui._gamepad_preview_held = False
     if controller:
         ui.controller = object()
@@ -518,10 +549,12 @@ def test_reset_row_restores_every_setting_to_its_default(monkeypatch, tmp_path, 
         pyglet_funcs.DEFAULT_GAMEPAD_PREVIEW_BUTTON,
         pyglet_funcs.DEFAULT_GAMEPAD_PREVIEW_MODE,
     )
+    assert ui.gamepad_trail_button == pyglet_funcs.DEFAULT_GAMEPAD_TRAIL_BUTTON
     assert pyglet_funcs.load_gamepad_bindings() == (
         pyglet_funcs.DEFAULT_GAMEPAD_HELP_BUTTON,
         pyglet_funcs.DEFAULT_GAMEPAD_PREVIEW_BUTTON,
         pyglet_funcs.DEFAULT_GAMEPAD_PREVIEW_MODE,
+        pyglet_funcs.DEFAULT_GAMEPAD_TRAIL_BUTTON,
     )
 
 

@@ -75,6 +75,7 @@ class PygletSettingsMixin:
                     gui.DEFAULT_GAMEPAD_HELP_BUTTON,
                     gui.DEFAULT_GAMEPAD_PREVIEW_BUTTON,
                     gui.DEFAULT_GAMEPAD_PREVIEW_MODE,
+                    gui.DEFAULT_GAMEPAD_TRAIL_BUTTON,
                 )
             if reset_all:
                 self.set_move_glide_enabled(d.MOVE_GLIDE_ENABLED)
@@ -327,10 +328,29 @@ class PygletSettingsMixin:
     def gamepad_button_settings_menu(self) -> bool:
         """Configure gamepad mode buttons while keeping menu controls fixed."""
         from . import pyglet_funcs as gui
-        help_button = self.gamepad_help_button
-        preview_button = self.gamepad_preview_button
+        buttons = {0: self.gamepad_help_button, 1: self.gamepad_preview_button,
+                   3: self.gamepad_trail_button}
         preview_mode = self.gamepad_preview_mode
         row = 0
+
+        def occupied_buttons():
+            return tuple(button for index, button in buttons.items() if index != row)
+
+        def change(step):
+            nonlocal preview_mode
+            if row == 4 and step > 0:
+                buttons.update({
+                    0: gui.DEFAULT_GAMEPAD_HELP_BUTTON,
+                    1: gui.DEFAULT_GAMEPAD_PREVIEW_BUTTON,
+                    3: gui.DEFAULT_GAMEPAD_TRAIL_BUTTON,
+                })
+                preview_mode = gui.DEFAULT_GAMEPAD_PREVIEW_MODE
+            elif row in buttons:
+                buttons[row] = gui._next_gamepad_button(
+                    buttons[row], step, *occupied_buttons()
+                )
+            elif row == 2:
+                preview_mode = "toggle" if preview_mode == "hold" else "hold"
 
         while True:
             self._clear_drawables()
@@ -341,15 +361,16 @@ class PygletSettingsMixin:
             )
             self._menu_navigation_row(-1, row, 6.5, tr("Return to previous screen"), pgkey.ESCAPE)
             rows = (
-                ("Help button", gui._gamepad_button_label(help_button)),
+                ("Help button", gui._gamepad_button_label(buttons[0])),
                 (
                     "Range / floor preview button",
-                    gui._gamepad_button_label(preview_button),
+                    gui._gamepad_button_label(buttons[1]),
                 ),
                 (
                     "Range / floor preview behavior",
                     tr("Hold") if preview_mode == "hold" else tr("Toggle"),
                 ),
+                ("Trail return button (Stage 7)", gui._gamepad_button_label(buttons[3])),
                 (f"{tr('Load default settings')} ->", ""),
             )
             for index, (label, value) in enumerate(rows):
@@ -376,12 +397,12 @@ class PygletSettingsMixin:
                     self._menu_mouse_row(index, row, y, action=pgkey.RIGHT, spacing=2)
             help_color = (145, 150, 160)
             self._draw_text(
-                (8, 18),
+                (8, 20),
                 tr("Up/Down: item   Left/Right: change / load defaults with Right"),
                 help_color,
             )
             self._draw_text(
-                (8, 19),
+                (8, 21),
                 tr("Buttons 2-12: assign   Enter / button 0: apply and exit   Esc / button 1: cancel"),
                 help_color,
             )
@@ -407,28 +428,13 @@ class PygletSettingsMixin:
                         break
                     if symbol in (pgkey.LEFT, pgkey.RIGHT):
                         step = -1 if symbol == pgkey.LEFT else 1
-                        if row == 3 and symbol == pgkey.RIGHT:
-                            help_button = gui.DEFAULT_GAMEPAD_HELP_BUTTON
-                            preview_button = gui.DEFAULT_GAMEPAD_PREVIEW_BUTTON
-                            preview_mode = gui.DEFAULT_GAMEPAD_PREVIEW_MODE
-                        elif row == 0:
-                            help_button = gui._next_gamepad_button(
-                                help_button, step, preview_button
-                            )
-                        elif row == 1:
-                            preview_button = gui._next_gamepad_button(
-                                preview_button, step, help_button
-                            )
-                        elif row == 2:
-                            preview_mode = (
-                                "toggle" if preview_mode == "hold" else "hold"
-                            )
+                        change(step)
                         break
                     if symbol in (pgkey.RETURN, pgkey.NUM_ENTER, pgkey.F12):
                         if row == -1 and symbol != pgkey.F12:
                             return False
                         self.set_gamepad_bindings(
-                            help_button, preview_button, preview_mode
+                            buttons[0], buttons[1], preview_mode, buttons[3]
                         )
                         return True
                     if symbol in (pgkey.ESCAPE, pgkey.Q):
@@ -439,13 +445,9 @@ class PygletSettingsMixin:
                     (button for button in gui.GAMEPAD_BUTTONS if button >= 2 and button in pressed_buttons),
                     None,
                 )
-                if assign_button is not None and row in (0, 1):
-                    if row == 0:
-                        if assign_button != preview_button:
-                            help_button = assign_button
-                    else:
-                        if assign_button != help_button:
-                            preview_button = assign_button
+                if assign_button is not None and row in buttons:
+                    if assign_button not in occupied_buttons():
+                        buttons[row] = assign_button
                     break
 
                 direction = self._controller_direction(self.controller)
@@ -458,29 +460,13 @@ class PygletSettingsMixin:
                         row = (row + 1 + 1) % (len(rows) + 1) - 1
                         break
                     if direction in ((-1, 0), (1, 0)):
-                        step = direction[0]
-                        if row == 3 and step > 0:
-                            help_button = gui.DEFAULT_GAMEPAD_HELP_BUTTON
-                            preview_button = gui.DEFAULT_GAMEPAD_PREVIEW_BUTTON
-                            preview_mode = gui.DEFAULT_GAMEPAD_PREVIEW_MODE
-                        elif row == 0:
-                            help_button = gui._next_gamepad_button(
-                                help_button, step, preview_button
-                            )
-                        elif row == 1:
-                            preview_button = gui._next_gamepad_button(
-                                preview_button, step, help_button
-                            )
-                        elif row == 2:
-                            preview_mode = (
-                                "toggle" if preview_mode == "hold" else "hold"
-                            )
+                        change(direction[0])
                         break
                 if 0 in pressed_buttons:
                     if row == -1:
                         return False
                     self.set_gamepad_bindings(
-                        help_button, preview_button, preview_mode
+                        buttons[0], buttons[1], preview_mode, buttons[3]
                     )
                     return True
                 if 1 in pressed_buttons:

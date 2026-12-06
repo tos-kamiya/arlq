@@ -38,6 +38,7 @@ DEFAULT_AUTO_REPEAT_STOP_ENABLED = True
 DEFAULT_GAMEPAD_HELP_BUTTON = 3
 DEFAULT_GAMEPAD_PREVIEW_BUTTON = 2
 DEFAULT_GAMEPAD_PREVIEW_MODE = "hold"
+DEFAULT_GAMEPAD_TRAIL_BUTTON = 4
 
 
 def settings_path() -> Path:
@@ -169,6 +170,14 @@ def gamepad_bindings_settings(help_button, preview_button, preview_mode) -> dict
     }
 
 
+def gamepad_trail_button(settings: dict) -> Optional[int]:
+    button = settings.get("gamepad_trail_button", DEFAULT_GAMEPAD_TRAIL_BUTTON)
+    if button is not None and (type(button) is not int or button not in GAMEPAD_BUTTONS):
+        button = DEFAULT_GAMEPAD_TRAIL_BUTTON
+    help_button, preview_button, _ = gamepad_bindings(settings)
+    return None if button in (help_button, preview_button) else button
+
+
 def default_settings() -> dict:
     """Every setting shown in the Settings screens, at its default value."""
     return {
@@ -179,6 +188,7 @@ def default_settings() -> dict:
         "floor_transition_seconds": d.FLOOR_TRANSITION_SECONDS,
         "idle_bob_enabled": d.IDLE_BOB_ENABLED,
         "move_glide_enabled": d.MOVE_GLIDE_ENABLED,
+        "gamepad_trail_button": DEFAULT_GAMEPAD_TRAIL_BUTTON,
         **gamepad_bindings_settings(
             DEFAULT_GAMEPAD_HELP_BUTTON,
             DEFAULT_GAMEPAD_PREVIEW_BUTTON,
@@ -217,6 +227,7 @@ def current_settings(settings: dict) -> dict:
         "floor_transition_seconds": floor_transition_seconds(settings),
         "idle_bob_enabled": idle_bob_enabled(settings),
         "move_glide_enabled": move_glide_enabled(settings),
+        "gamepad_trail_button": gamepad_trail_button(settings),
         **gamepad_bindings_settings(*gamepad_bindings(settings)),
     }
 
@@ -231,14 +242,14 @@ def gamepad_button_label(button: Optional[int]) -> str:
 
 
 def next_gamepad_button(
-    current: Optional[int], step: int, occupied: Optional[int]
+    current: Optional[int], step: int, *occupied: Optional[int]
 ) -> Optional[int]:
-    """Cycle bindings while skipping the other mode key's assigned button."""
+    """Cycle bindings while skipping buttons assigned to other actions."""
     index = GAMEPAD_BUTTON_CHOICES.index(current)
     for offset in range(1, len(GAMEPAD_BUTTON_CHOICES) + 1):
         candidate = GAMEPAD_BUTTON_CHOICES[
             (index + step * offset) % len(GAMEPAD_BUTTON_CHOICES)
         ]
-        if candidate is None or candidate != occupied:
+        if candidate is None or candidate not in occupied:
             return candidate
     return None

@@ -51,6 +51,7 @@ from .settings import (
     DEFAULT_GAMEPAD_HELP_BUTTON,
     DEFAULT_GAMEPAD_PREVIEW_BUTTON,
     DEFAULT_GAMEPAD_PREVIEW_MODE,
+    DEFAULT_GAMEPAD_TRAIL_BUTTON,
     DEFAULT_KEY_REPEAT_INTERVAL,
     DEFAULT_UI_SCALE,
     GAMEPAD_BUTTONS,
@@ -63,6 +64,7 @@ from .settings import (
     floor_transition_seconds,
     gamepad_bindings,
     gamepad_bindings_settings,
+    gamepad_trail_button,
     idle_bob_enabled,
     load_settings,
     move_glide_enabled,
@@ -212,7 +214,6 @@ GAMEPAD_CONTROLLER_ATTRIBUTES = (
     "lefttrigger",
     "righttrigger",
 )
-GAMEPAD_TRAIL_RETURN_BUTTON = 4  # Left shoulder
 GAMEPAD_TRIGGER_BUTTONS = (11, 12)
 GAMEPAD_TRIGGER_PRESS_THRESHOLD = 0.5
 
@@ -266,17 +267,24 @@ def save_auto_repeat_stop_enabled(enabled: bool) -> None:
     save_settings({"auto_repeat_stop_enabled": bool(enabled)}, _settings_path())
 
 
-def load_gamepad_bindings() -> tuple[Optional[int], Optional[int], str]:
+def load_gamepad_bindings() -> tuple[Optional[int], Optional[int], str, Optional[int]]:
     """Load configurable gamepad mode-button bindings safely."""
-    return gamepad_bindings(_load_settings())
+    settings = _load_settings()
+    return (*gamepad_bindings(settings), gamepad_trail_button(settings))
 
 
 def save_gamepad_bindings(
-    help_button: Optional[int], preview_button: Optional[int], preview_mode: str
+    help_button: Optional[int],
+    preview_button: Optional[int],
+    preview_mode: str,
+    trail_button: Optional[int],
 ) -> None:
     """Persist gamepad mode-button bindings without discarding other settings."""
     save_settings(
-        gamepad_bindings_settings(help_button, preview_button, preview_mode),
+        {
+            **gamepad_bindings_settings(help_button, preview_button, preview_mode),
+            "gamepad_trail_button": trail_button,
+        },
         _settings_path(),
     )
 
@@ -331,6 +339,11 @@ class PygletUI(PygletSettingsMixin):
         self.controller = None
         self.gamepad_previous_direction = None
         self.gamepad_help_button = DEFAULT_GAMEPAD_HELP_BUTTON
+        self.gamepad_preview_button = DEFAULT_GAMEPAD_PREVIEW_BUTTON
+        self.gamepad_preview_mode = DEFAULT_GAMEPAD_PREVIEW_MODE
+        self.gamepad_trail_button = DEFAULT_GAMEPAD_TRAIL_BUTTON
+        self._gamepad_preview_held = False
+        self._gamepad_preview_changed = False
         self._gamepad_pressed_buttons = set()
         self.combat_effect_seconds = d.COMBAT_EFFECT_SECONDS
         self.floor_transition_seconds = d.FLOOR_TRANSITION_SECONDS
@@ -404,9 +417,7 @@ class PygletUI(PygletSettingsMixin):
         self.input_mouse_target = None
         self._path_group = pyglet.graphics.Group(order=1)
         self._keyboard_farthest_preview = False
-        self._gamepad_preview_held = False
         self._gamepad_preview_toggled = False
-        self._gamepad_preview_changed = False
         self.floor_view_reset_requested = False
         self._f_key_held = False
         self._escape_key_held = False
@@ -423,6 +434,7 @@ class PygletUI(PygletSettingsMixin):
             self.gamepad_help_button,
             self.gamepad_preview_button,
             self.gamepad_preview_mode,
+            self.gamepad_trail_button,
         ) = load_gamepad_bindings()
         self._held_direction: Optional[tuple[int, int]] = None
         self._held_direction_keys: set[int] = set()
@@ -562,6 +574,7 @@ class PygletUI(PygletSettingsMixin):
         help_button: Optional[int],
         preview_button: Optional[int],
         preview_mode: str,
+        trail_button: Optional[int],
     ) -> None:
         was_preview_active = self._gamepad_preview_held
         self._gamepad_preview_changed = False
@@ -570,12 +583,16 @@ class PygletUI(PygletSettingsMixin):
         self.gamepad_help_button = help_button
         self.gamepad_preview_button = preview_button
         self.gamepad_preview_mode = preview_mode
+        self.gamepad_trail_button = gamepad_trail_button({
+            **gamepad_bindings_settings(help_button, preview_button, preview_mode),
+            "gamepad_trail_button": trail_button,
+        })
         self._gamepad_preview_toggled = False
         self._gamepad_preview_held = False
         if was_preview_active:
             self._gamepad_preview_changed = True
             self.floor_view_reset_requested = True
-        save_gamepad_bindings(help_button, preview_button, preview_mode)
+        save_gamepad_bindings(help_button, preview_button, preview_mode, self.gamepad_trail_button)
 
     def _gamepad_is_connected(self) -> bool:
         controller = self.controller
@@ -2297,7 +2314,7 @@ class PygletUI(PygletSettingsMixin):
                 return (0, 0)
 
             if (
-                GAMEPAD_TRAIL_RETURN_BUTTON in self._gamepad_pressed_buttons
+                self.gamepad_trail_button in self._gamepad_pressed_buttons
                 and self._path_stage_draw
                 and self._path_stage_draw["stage_num"] == 7
             ):
@@ -2621,11 +2638,18 @@ class PygletUI(PygletSettingsMixin):
                 else "Toggle {button}, then Up/Down: view another floor (Stages 3–7)"
             ).format(button=_gamepad_button_label(self.gamepad_preview_button))
         )
+        trail_line = (
+            tr("B: follow your trail one step toward base (Stage 7)")
+            if self.gamepad_trail_button is None
+            else tr("B / {button}: follow your trail one step toward base (Stage 7)").format(
+                button=_gamepad_button_label(self.gamepad_trail_button)
+            )
+        )
         controls = (
             ("Arrow keys / WASD / Gamepad D-pad / left stick: move; button 0 confirm", False),
             (help_line, help_changed),
             ("F: toggle reachable-area preview", False),
-            ("B / Left shoulder: follow your trail one step toward base (Stage 7)", False),
+            (trail_line, self.gamepad_trail_button != DEFAULT_GAMEPAD_TRAIL_BUTTON),
             (preview_line, preview_changed),
             ("M: enter map and entity display mode (cannot be undone)", False),
             ("Shift + Up/Down: view another floor (Stages 3–7)", False),

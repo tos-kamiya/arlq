@@ -81,10 +81,13 @@ class BlessedSettingsMixin:
         def apply():
             # Save only what was changed here (or everything after a reset),
             # so command-line settings for this run are not saved by accident.
-            save_settings({
+            changes = {
                 name: value for name, value in values.items()
                 if reset_all or value != initial[name]
-            }, path)
+            }
+            if "gamepad_help_button" in changes or "gamepad_preview_button" in changes:
+                changes["gamepad_trail_button"] = values["gamepad_trail_button"]
+            save_settings(changes, path)
             if reset_all:
                 clear_default_settings(path)
             self.combat_effect_seconds = combat_effect_seconds(values)
@@ -188,6 +191,7 @@ class BlessedSettingsMixin:
         help_button = values["gamepad_help_button"]
         preview_button = values["gamepad_preview_button"]
         preview_mode = values["gamepad_preview_mode"]
+        trail_button = values["gamepad_trail_button"]
         defaults = default_settings()
         row = 0
         while True:
@@ -196,6 +200,7 @@ class BlessedSettingsMixin:
                 (tr("Range / floor preview button") + " *", gamepad_button_label(preview_button)),
                 (tr("Range / floor preview behavior") + " *",
                  tr("Hold") if preview_mode == "hold" else tr("Toggle")),
+                (tr("Trail return button (Stage 7)") + " *", gamepad_button_label(trail_button)),
                 (f"{tr('Load default settings')} ->", ""),
             ]
             self._draw_settings_screen(tr("Gamepad button settings"), rows, row, [
@@ -205,7 +210,10 @@ class BlessedSettingsMixin:
             ])
             command = self._settings_key()
             if command == "enter":
-                return gamepad_bindings_settings(help_button, preview_button, preview_mode)
+                return {
+                    **gamepad_bindings_settings(help_button, preview_button, preview_mode),
+                    "gamepad_trail_button": trail_button,
+                }
             if command == "cancel":
                 return None
             if command == "up":
@@ -214,13 +222,16 @@ class BlessedSettingsMixin:
                 row = (row + 1) % len(rows)
             elif command in ("left", "right"):
                 step = -1 if command == "left" else 1
-                if row == 3 and step > 0:
+                if row == 4 and step > 0:
                     help_button = defaults["gamepad_help_button"]
                     preview_button = defaults["gamepad_preview_button"]
                     preview_mode = defaults["gamepad_preview_mode"]
+                    trail_button = defaults["gamepad_trail_button"]
                 elif row == 0:
-                    help_button = next_gamepad_button(help_button, step, preview_button)
+                    help_button = next_gamepad_button(help_button, step, preview_button, trail_button)
                 elif row == 1:
-                    preview_button = next_gamepad_button(preview_button, step, help_button)
+                    preview_button = next_gamepad_button(preview_button, step, help_button, trail_button)
                 elif row == 2:
                     preview_mode = "toggle" if preview_mode == "hold" else "hold"
+                elif row == 3:
+                    trail_button = next_gamepad_button(trail_button, step, help_button, preview_button)
