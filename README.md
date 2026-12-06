@@ -159,8 +159,8 @@ are not on is dimmed, and the shared row shows your current floor's side of it.
 The pair changes only when you move to a floor outside it. Shift+Up/Down (Shift+W/S
 in `arlq-cli`) moves the pair one floor; a pair that holds your floor stays, and
 any other pair is shown until your next move. This view needs a
-terminal of at least 45 lines; until it is that tall, the Stage 7 screen and the
-stage selection and settings screens ask you to resize it.
+terminal of at least 45 lines; until it is that tall, the Stage 7 screen asks you
+to resize it (Esc or `q` still quits). Menus and the other stages still need only 24 lines.
 
 ### Sprite GUI version: `arlq-sprites`
 

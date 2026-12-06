@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from arlq.blessed_funcs import BlessedUI
 
 
@@ -44,27 +46,33 @@ def test_a_large_enough_terminal_does_not_redraw(capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_menus_ask_for_the_two_floor_rows_while_that_view_is_on(capsys):
+def test_menus_need_only_24_lines_with_the_two_floor_view_on(capsys):
     ui = _ui()
-    ui.term.height = 30
-    grown = []
+    ui.two_floor_view_enabled = True
+    ui.term.inkey = lambda timeout=None: pytest.fail("waited for a resize")
+    ui._show_screen("<stage selection>")
+    assert capsys.readouterr().out == "<stage selection>"
+
+
+@pytest.mark.parametrize("quit_key", ["q", "\x1b"])
+def test_the_quit_key_works_while_the_terminal_is_too_small(capsys, quit_key):
+    from blessed.keyboard import Keystroke
+
+    ui = _ui()
+    ui.term.height = 20
+    ui.term.KEY_ESCAPE = 361
+    buffered = []
+    pressed = iter([Keystroke(""), Keystroke(quit_key, code=361 if quit_key == "\x1b" else None)])
 
     def inkey(timeout=None):
-        grown.append(True)
-        ui.term.height = 45
-        return ""
+        if buffered:
+            return Keystroke(buffered.pop(0))
+        return next(pressed)
 
     ui.term.inkey = inkey
-    ui._show_screen("<stage selection>", menu=True)
-    assert not grown
-
-    ui.two_floor_view_enabled = True
-    ui._show_screen("<stage selection>", menu=True)
+    ui.term.ungetch = buffered.append
+    ui._show_screen("<stage>")
     out = capsys.readouterr().out
-    assert grown and "80x45" in out
-    assert out.endswith("<stage selection>")
-
-    # Other screens, such as a confirmation, still need only 24 lines.
-    ui.term.height = 30
-    ui._show_screen("<confirm>")
-    assert capsys.readouterr().out == "<confirm>"
+    # The screen is not drawn into the small terminal, and q is read next.
+    assert "80x24" in out and "<stage>" not in out
+    assert str(ui._read_key()) == "q"

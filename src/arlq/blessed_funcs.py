@@ -63,6 +63,7 @@ class BlessedUI(BlessedSettingsMixin):
     _redraw_screen = None
     # Whether that screen needs the rows of a Stage 7 two-floor view.
     _screen_needs_floor_pair_rows = False
+    _quit_key_pending = False
 
     def __init__(self, term: Terminal, dots: bool = False, wide: bool = False):
         settings = load_settings()
@@ -119,7 +120,13 @@ class BlessedUI(BlessedSettingsMixin):
 
     def _wait_for_terminal_size(self) -> bool:
         """Wait while the terminal is too small for the current screen, then
-        redraw it. Return whether it was redrawn."""
+        redraw it. Return whether it was redrawn (or need not be).
+
+        Esc or q stops the wait and is handed on as q to the next key read,
+        so the game or menu can still be quit while the terminal is small."""
+        if self._quit_key_pending:
+            self._quit_key_pending = False
+            return True
         was_too_small = False
         while not self._terminal_is_large_enough():
             was_too_small = True
@@ -130,17 +137,21 @@ class BlessedUI(BlessedSettingsMixin):
                 end="",
                 flush=True,
             )
-            self.term.inkey(timeout=0.5)
+            key = self.term.inkey(timeout=0.5)
+            if key and (key.code == self.term.KEY_ESCAPE or str(key).lower() == "q"):
+                self.term.ungetch("q")
+                self._quit_key_pending = True
+                return True
         if was_too_small and self._redraw_screen is not None:
             self._redraw_screen()
             return True
         return False
 
-    def _show_screen(self, text: str, menu: bool = False) -> None:
+    def _show_screen(self, text: str) -> None:
         """Print a full screen and keep it for redrawing after a resize.
-        A menu asks for the two-floor view's rows while that view is on."""
+        Only the Stage 7 two-floor screen needs more than 24 lines."""
         self._redraw_screen = lambda: print(text, end="", flush=True)
-        self._screen_needs_floor_pair_rows = menu and self.two_floor_view_enabled
+        self._screen_needs_floor_pair_rows = False
         if not self._wait_for_terminal_size():
             self._redraw_screen()
 
@@ -176,6 +187,7 @@ class BlessedUI(BlessedSettingsMixin):
         repeats that arrived while an effect was playing."""
         while self.term.inkey(timeout=0):
             pass
+        self._quit_key_pending = False
 
     def stop_movement_repeat(self) -> None:
         # The terminal has no repeat of its own to stop; held-key repeats
@@ -1110,7 +1122,7 @@ class BlessedUI(BlessedSettingsMixin):
                 display_row = row + (2 if i == settings_index else 1 if i else 0)
                 output.append(self.term.move_xy(4 + 22 * col, 4 + display_row)
                               + (self.term.bold(text) if i == current_index else text))
-            self._show_screen("".join(output) + self.term.normal, menu=True)
+            self._show_screen("".join(output) + self.term.normal)
 
             key = self._read_key()
             if key.name == "KEY_UP":
