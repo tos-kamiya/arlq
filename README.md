@@ -93,6 +93,7 @@ Screens and controls common to `arlq-cli`, `arlq`, and `arlq-sprites`:
 - Your vision is centered on your location, and explored areas remain visible on the automap.
 - After contacting an enemy, its party composition remains in brackets, such as `[aaw]`, to the left of event messages.
 - Temporary status popups appear near the player, while event messages appear at the bottom of the screen.
+- The LP gauge is magenta while LP exceeds its maximum. The background behind `@` turns yellow at 40 LP or below and red at 20 LP or below.
 
 Controls in `arlq` and `arlq-sprites`:
 
@@ -244,13 +245,13 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
 ## Game Description
 
 * **Objective**  
-  Explore the dungeon, defeat the stage boss to unlock its treasure chest, and claim the treasure. Elves can help in the later stages.
+  Explore the dungeon and take on missions such as defeating a boss and claiming its treasure. Elves and party members can help in later stages.
 
-  LP represents the player's life and decreases with movement or damage; reaching zero ends the game. Defeating monsters restores LP. The background behind `@` turns yellow at 40 LP or below and red at 20 LP or below.
+  LP represents the player's life and decreases with movement or damage; reaching zero ends the game. Defeating monsters restores LP.
 
   Level represents the player's strength. Defeating monsters grants experience, which is added to the player's level.
 
-  Every stage starts with 120 LP, temporarily above the normal maximum of 100, to give you more time to explore. The gauge is magenta while LP exceeds its maximum. Defeating monsters cannot replenish the excess. Returning after a defeat subtracts 6 LP, then guarantees a minimum of 20 LP, without imposing an upper limit. This does not grant the starting bonus again.
+  Every stage starts with 120 LP, temporarily above the normal maximum of 100, to give you more time to explore. Defeating monsters cannot replenish the excess. Returning after a defeat subtracts 6 LP, then guarantees a minimum of 20 LP, without imposing an upper limit. This does not grant the starting bonus again.
 
 * **Player Support Features**
 
@@ -273,14 +274,14 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
 
 * **Elves**
 
-  Unidentified elves appear as `&`; contact reveals their type. Most appear from Stage 3 onward and provide support when you meet certain conditions. Contact with an elf clears Spores; Lifebringer also cures poison.
+  Unidentified elves appear as `&`; contact reveals their type. They appear in Stages 3 and 4 and provide support when you meet certain conditions. Contact with an elf clears Spores; Lifebringer also cures poison.
 
 * **Rare Monster Types and Empowered Monsters**  
   Rare variants have different effects: `A` (Rare Amoeba) grants extra levels, `C` (Rare Chimera) gives a cursed sword, and `E` (Rare Erebus) drains levels. Empowered monsters appear from Stage 2 onward. Rank 2 has the normal level × 3 + 10; rank 3 has three times the rank-2 level. Their rank marks (`b'` and `b"`) identify them as stronger, separate monster types.
 
 * **Party Members**
 
-  In Stages 5 and 6, you can recruit up to two party members whose abilities support combat and exploration. The first stays with you; each later recruit replaces the second member. Jester is an exception: J leaves at level 100 or above, but can rejoin if your level falls below 100. Members follow the path you take, in joining order, and move to your landing cell when you jump with Pegasus.
+  Stages 5, 6, and 7 feature party members whose abilities support combat and exploration. Up to two can accompany you at a time. The first stays with you; each later recruit replaces the second member. Members follow the path you take, in joining order, and move to your landing cell when you jump with Pegasus.
 
 <details>
   <summary>Fairy List</summary>
@@ -299,9 +300,9 @@ Note on the Loop Fairy: The destination becomes the new anchor, and subsequent r
 </details>
 
 <details>
-  <summary>Stage List</summary>
+  <summary>Stages, Monsters, and Party Members</summary>
 
-## Stage List
+## Stages, Monsters, and Party Members
 
 ### Stage 1: The First Dungeon
 
@@ -454,7 +455,6 @@ The status line shows how many shards you have recovered.
 
 The trail of your last expedition (your route from leaving the bridgehead until you returned) is shown in the dungeon as cyan dots.
 On a cell with the trail, press **B** or the assigned gamepad button (default: **left shoulder**, button 4) to take one step back toward the bridgehead along the trail.
-Holding the gamepad button repeats this action according to the movement repeat interval and automatic stop settings.
 If no connected route reaches the bridgehead, you stay in place.
 
 #### Party members
