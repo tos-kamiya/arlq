@@ -153,6 +153,11 @@ This mode requires at least 154 columns by
 status messages retain their normal text size. Braille effects use two characters
 per map cell for finer horizontal detail. The mode stays fixed for the entire run.
 
+In Stage 7, a terminal of at least 45 lines shows two adjacent floors, one above
+the other, joined at the row they share. The floor you are not on is dimmed, and
+the shared row shows your current floor's side of it. The pair changes only when
+you move to a floor outside it. The view switches as the terminal is resized.
+
 ### Sprite GUI version: `arlq-sprites`
 
 After you select a stage, the game shows its opening message while it prepares

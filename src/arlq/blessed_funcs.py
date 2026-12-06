@@ -30,6 +30,9 @@ from .treasure_particles import (
 MIN_TERMINAL_WIDTH = 80
 WIDE_TERMINAL_WIDTH = d.FIELD_WIDTH * 2 + d.FIELD_SIDEBAR_GAP + 2
 MIN_TERMINAL_HEIGHT = 24
+# Stage 7 stacks two floors that share one row, above the two status rows.
+FLOOR_PAIR_FIELD_HEIGHT = 2 * d.FIELD_HEIGHT - 1
+FLOOR_PAIR_TERMINAL_HEIGHT = FLOOR_PAIR_FIELD_HEIGHT + 2
 TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 80x24."
 WIDE_TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 154x24."
 
@@ -47,6 +50,12 @@ def key_to_dir(key: str) -> Optional[d.Point]:
 
 
 class BlessedUI(BlessedSettingsMixin):
+    supports_floor_pair_view = True
+    # Rows above the player's floor, and rows of field shown above the
+    # status bar: two floors in a tall enough Stage 7 terminal.
+    _map_y_offset = 0
+    _field_rows = d.FIELD_HEIGHT
+
     def __init__(self, term: Terminal, dots: bool = False, wide: bool = False):
         self.combat_effect_seconds = combat_effect_seconds(load_settings())
         # Command-line settings for this run only; never saved by themselves.
@@ -68,7 +77,15 @@ class BlessedUI(BlessedSettingsMixin):
 
     @property
     def _map(self) -> BlessedMap:
-        return BlessedMap(self.term, cell_width=2 if getattr(self, "wide", False) else 1)
+        """Map drawing primitives at the player's floor."""
+        return self._map_at(self._map_y_offset)
+
+    def _map_at(self, y_offset: int) -> BlessedMap:
+        return BlessedMap(self.term, cell_width=2 if getattr(self, "wide", False) else 1,
+                          y_offset=y_offset)
+
+    def _floor_pair_fits(self) -> bool:
+        return self.term.height >= FLOOR_PAIR_TERMINAL_HEIGHT
 
     def _terminal_is_large_enough(self) -> bool:
         width = WIDE_TERMINAL_WIDTH if getattr(self, "wide", False) else MIN_TERMINAL_WIDTH
@@ -87,15 +104,37 @@ class BlessedUI(BlessedSettingsMixin):
                 flush=True,
             )
             self.term.inkey(timeout=0.5)
-        if was_too_small and self._last_stage is not None:
+        if self._last_stage is None:
+            return
+        pair_shown = self._field_rows != d.FIELD_HEIGHT
+        if was_too_small or (self._last_stage[2] is not None
+                             and pair_shown != self._floor_pair_fits()):
             self._render_last_stage()
 
     def _render_last_stage(self) -> None:
         if self._last_stage is None:
             return
-        self._stage_snapshot = (
-            self._draw_stage(*self._last_stage[0]) + self._draw_status_bar(*self._last_stage[1])
-        )
+        stage_args, status_args, companion = self._last_stage
+        if companion is None or not self._floor_pair_fits():
+            self._map_y_offset = 0
+            self._field_rows = d.FIELD_HEIGHT
+            stage = self._draw_stage(*stage_args)
+        else:
+            # The player's floor is drawn last, so the shared row follows it.
+            companion_args, above = companion
+            shared = d.FIELD_HEIGHT - 1
+            self._map_y_offset = 0 if above else shared
+            other = self._draw_stage(
+                *companion_args, clear=True, dimmed=True,
+                skip_row=shared if above else 0,
+                label_row=0 if above else None, sidebar=False,
+            )
+            self._map_y_offset = shared if above else 0
+            stage = other + self._draw_stage(
+                *stage_args, clear=False, label_row=None if above else 0,
+            )
+            self._field_rows = FLOOR_PAIR_FIELD_HEIGHT
+        self._stage_snapshot = stage + self._draw_status_bar(*status_args)
         print(self._stage_snapshot, end="", flush=True)
 
     def _discard_pending_keys(self) -> None:
@@ -174,8 +213,19 @@ class BlessedUI(BlessedSettingsMixin):
         decor: Optional[list[list[str]]] = None,
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
+        *,
+        clear: bool = True,
+        dimmed: bool = False,
+        skip_row: Optional[int] = None,
+        label_row: Optional[int] = None,
+        sidebar: bool = True,
     ) -> str:
-        output = [self.term.home + self.term.clear]
+        """Draw one floor. For a Stage 7 two-floor view, the floor the player
+        is not on is drawn first, dimmed and without its shared row
+        (skip_row), and the player's floor over it without clearing."""
+        output = [self.term.home + self.term.clear] if clear else []
+        field_map = self._map
+        top_map = self._map_at(0)
         reveal_disguises = debug_show_entities or monochrome
         highlighted_cells = reachable_cells or set()
         loop_markers = loop_trail_markers or set()
@@ -190,21 +240,28 @@ class BlessedUI(BlessedSettingsMixin):
             dim: bool = False,
             bg: Optional[str] = None,
             rank: bool = False,
+            target: Optional[BlessedMap] = None,
         ):
+            if y == skip_row and target is None:
+                return
+            target = target or field_map
             if rank:
-                text = self._map.rank_text(text)
-            output.append(self._map.map_text(
+                text = target.rank_text(text)
+            output.append(target.map_text(
                 x, y, text, lambda value: self._style(
-                    value, None if render_monochrome else color, bold, dim,
+                    value, None if render_monochrome else color, bold, dim or dimmed,
                     None if render_monochrome else bg,
                 ),
             ))
 
         def put_info(x: int, y: int, text: str, color: Optional[str] = None,
-                     bold: bool = False, dim: bool = False):
-            output.append(self._map.screen_text(
+                     bold: bool = False, dim: bool = False,
+                     target: Optional[BlessedMap] = None):
+            if y == skip_row and target is None:
+                return
+            output.append((target or field_map).screen_text(
                 x, y, text, lambda value: self._style(
-                    value, None if render_monochrome else color, bold, dim, None,
+                    value, None if render_monochrome else color, bold, dim or dimmed, None,
                 ),
             ))
 
@@ -325,7 +382,7 @@ class BlessedUI(BlessedSettingsMixin):
                         else:
                             put(x, y, display_cell,
                                 bg="blue" if (x, y) in highlighted_cells else None)
-                    elif (x + y) % 2 == 1:
+                    elif (x + y + field_map.y_offset) % 2 == 1:
                         put(x, y, ".", dim=True)
                 else:
                     color = (
@@ -513,7 +570,7 @@ class BlessedUI(BlessedSettingsMixin):
                 bg=player_background,
             )
             if player.status_popup and player.status_popup_ticks > 0:
-                output.append(self._map.status_popup(
+                output.append(field_map.status_popup(
                     px, py, player.status_popup, player.status_popup_tone,
                     d.FIELD_WIDTH, d.FIELD_HEIGHT, render_monochrome))
         if not floor_view and player.fairy and px + 1 < d.FIELD_WIDTH:
@@ -530,17 +587,23 @@ class BlessedUI(BlessedSettingsMixin):
             d.get_stage_roster_tribes(stage_num) if stage_num in (1, 2) else []
         )
         ranking_attack = d.current_player_attack(player)
-        for y, (strength_char, is_player) in enumerate(ui_display.build_strength_column(tribes, ranking_attack, d.FIELD_HEIGHT)):
+        strength_column = (
+            ui_display.build_strength_column(tribes, ranking_attack, d.FIELD_HEIGHT)
+            if sidebar else []
+        )
+        for y, (strength_char, is_player) in enumerate(strength_column):
             if strength_char is None:
                 continue
             gauge_x = d.FIELD_WIDTH + d.FIELD_SIDEBAR_GAP + 2 - len(strength_char)
             known = is_player or ui_display.strength_label_known(strength_char, known_types)
+            # Always beside the top rows, whichever floor the player is on.
             if getattr(self, "wide", False):
                 right = WIDE_TERMINAL_WIDTH
                 put_info(right - len(strength_char), y, strength_char, "white",
-                         bold=is_player, dim=not known)
+                         bold=is_player, dim=not known, target=top_map)
             else:
-                put(gauge_x, y, strength_char, "white", bold=is_player, dim=not known, rank=True)
+                put(gauge_x, y, strength_char, "white", bold=is_player, dim=not known,
+                    rank=True, target=top_map)
 
         if stage_num in d.ELF_STAGES:
             progress_x = 0
@@ -576,18 +639,20 @@ class BlessedUI(BlessedSettingsMixin):
                 put_info(progress_width, d.FIELD_HEIGHT - 1, " ")
 
         if floor_label:
+            if label_row is None:
+                label_row = d.FIELD_HEIGHT - 1
             if getattr(self, "wide", False):
                 if len(floor_label) % 2:
                     floor_label = " " + floor_label
-                put_info(self._map.map_x(d.FIELD_WIDTH) - len(floor_label),
-                         d.FIELD_HEIGHT - 1, floor_label)
+                put_info(field_map.map_x(d.FIELD_WIDTH) - len(floor_label),
+                         label_row, floor_label)
             else:
-                put(d.FIELD_WIDTH - len(floor_label) - 2, d.FIELD_HEIGHT - 1, floor_label)
+                put(d.FIELD_WIDTH - len(floor_label) - 2, label_row, floor_label)
 
         from .stage5 import TrialDialogue
 
         if isinstance(message, TrialDialogue) and not floor_view:
-            output.append(self._map.dialogue(
+            output.append(field_map.dialogue(
                 px, py, str(message), d.FIELD_WIDTH, d.FIELD_HEIGHT, render_monochrome))
 
         return "".join(output) + self.term.normal
@@ -602,11 +667,12 @@ class BlessedUI(BlessedSettingsMixin):
         game_start_turn: Optional[int] = None,
     ) -> str:
         output = []
-        x, y = 0, d.FIELD_HEIGHT
+        x, y = 0, self._field_rows
+        screen = self._map_at(0)
 
         def add(text: str, color: Optional[str] = None, bold: bool = False, dim: bool = False):
             nonlocal x
-            output.append(self._map.screen_text(
+            output.append(screen.screen_text(
                 x, y, text, lambda value: self._style(value, color, bold, dim)))
             x += self.term.length(text)
 
@@ -672,10 +738,15 @@ class BlessedUI(BlessedSettingsMixin):
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
         view_floor: Optional[int] = None,
+        companion: Optional[dict[str, Any]] = None,
+        companion_above: bool = False,
     ):
         # Respawn glows are not drawn in the terminal.
         self._wait_for_terminal_size()
         show_entities = show_entities or self.map_mode
+        companion_args = None
+        if companion is not None:
+            companion_args = (self._companion_stage_args(companion), companion_above)
         stage_args = (
             entities, field, cur_torched, torched, known_types, show_entities,
             debug_show_entities, checkpoint, self.map_mode, dim_types,
@@ -723,8 +794,21 @@ class BlessedUI(BlessedSettingsMixin):
             confetti_cells(player, entities, field, torched, decor, blocked)
             if confetti else []
         )
-        self._last_stage = (stage_args, status_args)
+        self._last_stage = (stage_args, status_args, companion_args)
         self._render_last_stage()
+
+    def _companion_stage_args(self, view: dict[str, Any]) -> tuple:
+        """_draw_stage arguments for the other floor of a two-floor view."""
+        return (
+            view["entities"], view["field"], view["cur_torched"], view["torched"],
+            view["known_types"], view["show_entities"] or self.map_mode,
+            view.get("debug_show_entities", False), view.get("checkpoint"),
+            self.map_mode, view.get("dim_types"), view.get("stage_num", 0),
+            view.get("stage_roster"), True, view.get("floor_label"),
+            None, view.get("loop_trail_markers"), view.get("d_gates"),
+            None, view.get("decor"), view.get("target_floors"),
+            view.get("dim_trail_markers"),
+        )
 
     def draw_combat_effect(self, pos, won: bool) -> None:
         seconds = self.combat_effect_seconds
@@ -811,7 +895,7 @@ class BlessedUI(BlessedSettingsMixin):
     def draw_rewind_transition(self, message: str) -> None:
         """Show the Loop Fairy transition before the next stage frame."""
         self._wait_for_terminal_size()
-        print(self._map.rewind_transition(message, d.FIELD_WIDTH, d.FIELD_HEIGHT),
+        print(self._map_at(0).rewind_transition(message, d.FIELD_WIDTH, self._field_rows),
               end="", flush=True)
 
     def input_direction(self) -> d.Point | str | None:

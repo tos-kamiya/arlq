@@ -122,6 +122,23 @@ class GameSession:
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
         self._iris_intro_pending = stage_num == 7
+        # Stage 7 two-floor view (presentation only, never traced). A UI that
+        # can stack two floors sets floor_pair_view; see
+        # docs/stage7-two-floor-view-spec.md.
+        self.floor_pair_view = False
+        self._pair_top = 0
+        self._pair_last_floor = self.floor[0]
+
+    def floor_pair_top(self) -> int:
+        """The upper floor of the shown pair, following the player's floor:
+        it changes only when the player leaves the pair, and then pairs the
+        new floor with its neighbor on the side the player came from."""
+        current = self.floor[0]
+        if current not in (self._pair_top, self._pair_top + 1):
+            top = current - 1 if current > self._pair_last_floor else current
+            self._pair_top = max(0, min(len(self.floors) - 2, top))
+        self._pair_last_floor = current
+        return self._pair_top
 
     def advance_message(self) -> None:
         self.message = engine.tick_message(self.message)
@@ -221,6 +238,12 @@ class GameSession:
         dark = self.last_expedition_dark.get(view_floor)
         if dark:
             options["dim_trail_markers"] = dark
+        if (self.floor_pair_view and self.stage_num == 7
+                and view_floor == self.floor[0] and len(self.floors) > 1):
+            top = self.floor_pair_top()
+            other = top + 1 if top == view_floor else top
+            options["companion"] = self.view(other, map_mode=map_mode)
+            options["companion_above"] = other < view_floor
         if self.phase == "game_over":
             options["extra_keys"] = True
             options["floor_view"] = floor_view

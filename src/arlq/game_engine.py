@@ -2172,6 +2172,7 @@ def run_game(
         trace=trace,
         debug_show_entities=debug_show_entities,
     )
+    session.floor_pair_view = bool(getattr(ui, "supports_floor_pair_view", False))
     view_floor = 0
     while session.phase == "playing":
         if session.player.lp <= 0 and not session.iris_rescue_pending:

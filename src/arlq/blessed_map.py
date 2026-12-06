@@ -34,11 +34,14 @@ class EffectAnimation:
 
 
 class BlessedMap:
-    def __init__(self, terminal: Terminal, cell_width: int = 1):
+    def __init__(self, terminal: Terminal, cell_width: int = 1, y_offset: int = 0):
         if cell_width not in (1, 2):
             raise ValueError("cell_width must be 1 or 2")
         self.terminal = terminal
         self.cell_width = cell_width
+        # Rows above the field drawn through this map, such as the upper
+        # floor of a Stage 7 two-floor view.
+        self.y_offset = y_offset
 
     def __getattr__(self, name):
         return getattr(self.terminal, name)
@@ -70,7 +73,7 @@ class BlessedMap:
             text = "".join(self._wide_char(char) for char in text)
         if style is not None:
             text = style(text)
-        return self.terminal.move_xy(self.map_x(x), y) + text
+        return self.terminal.move_xy(self.map_x(x), y + self.y_offset) + text
 
     def map_cell(self, x: int, y: int, char: str,
                  style: Callable[[str], str] | None = None) -> str:
@@ -123,10 +126,10 @@ class BlessedMap:
 
     def screen_text(self, x: int, y: int, text: str,
                     style: Callable[[str], str] | None = None) -> str:
-        """Draw unchanged text at terminal coordinates."""
+        """Draw unchanged text at terminal coordinates, below y_offset rows."""
         if style is not None:
             text = style(text)
-        return self.terminal.move_xy(x, y) + text
+        return self.terminal.move_xy(x, y + self.y_offset) + text
 
     def dialogue(self, x: int, y: int, text: str, field_width: int,
                  field_height: int, monochrome: bool = False) -> str:
