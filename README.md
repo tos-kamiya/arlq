@@ -462,7 +462,9 @@ Iris.v2, a new member, is in your party from the start.
 
 #### Monsters
 
-The Hurlhorn (`h'`) is new. Every floor also has `a`, `A`, `b`, `B`, `c`, `d`, `E`, `g`, and `k`. `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–6, chosen per game.
+The Hurlhorn (`h'`) is new. Every floor also has `a`, `A`, `b`, `B`, `c`, `d`, `E`, `g`, and `k`.
+
+The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–6, chosen per game.
 
 | Display & Name | Description |
 | --- | --- |
