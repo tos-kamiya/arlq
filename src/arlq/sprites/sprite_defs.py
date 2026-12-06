@@ -34,6 +34,11 @@ ROCK_SPRITE = 'golem rock'
 SPRITE_CELL_SIZE_X = 15
 # Keep an integer 30x40 pixel grid per field cell at every window size.
 LOW_RESOLUTION_DETAIL_SCALE = 2.0
+# The most of the screen's height the window grows to for Stage 7's two
+# floors (the rest is left to the title bar and panels).
+FLOOR_PAIR_SCREEN_SHARE = 0.95
+# Opacity of the black over the floor the player is not on.
+FLOOR_PAIR_DIM_ALPHA = 110
 # Radius in cell widths of the ground disc under each sprite (see
 # sprite_images.ground_disc_image).
 GROUND_DISC_RADIUS = 1.3

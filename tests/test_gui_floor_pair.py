@@ -27,7 +27,7 @@ def _ui(screen_height=2000):
     calls = []
     ui._clear_drawables = lambda: None
     ui._flip = lambda: None
-    ui._draw_floor = lambda **kw: calls.append(
+    ui._draw_floor_view = lambda **kw: calls.append(
         ("floor", kw["field"], ui._origin_rows, ui._dimmed_drawing,
          kw.get("skip_row"), kw.get("label_row")))
     ui.draw_status_bar = lambda *args: calls.append(("status", ui._origin_rows))
@@ -81,9 +81,116 @@ def test_one_floor_when_two_do_not_fit_on_the_screen():
     assert sizes == []
 
 
-def test_sprite_ui_does_not_use_the_two_floor_view():
+def _sprite_ui(height):
     from arlq.sprites.sprite_funcs import SpriteUI
 
     ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    ui.field_width, ui.field_height = d.FIELD_WIDTH, d.FIELD_HEIGHT
+    ui._menu_cell_size_y = 20
+    ui._hud_row_height = 20
+    ui.scale = 1.0
+    ui.cell_size_x, ui.cell_size_y = 15, 20
+    ui._horizontal_scroll_px = 0
+    ui._camera_follow_player = True
+    ui._last_camera_player_pos = None
+    ui._menu_active = False
+    ui._map_pixel_width = 0
+    ui.strength_column_padding = 4
+    ui._select_font_size = lambda: None
+    ui._update_strength_column_width = lambda: None
+    ui._draw_rebuilding_message = lambda: None
+    ui.window_width, ui.window_height = 1200, height
     ui.two_floor_view_enabled = True
-    assert ui.supports_floor_pair_view is False
+    return ui
+
+
+def test_sprite_ui_shows_two_floors_from_twice_the_smallest_window_height():
+    ui = _sprite_ui(0)
+    _sprite_window(ui, fullscreen=True)
+    smallest = ui._minimum_window_height()
+    ui.window_height = 2 * smallest
+    assert ui.supports_floor_pair_view and ui._floor_pair_fits()
+    ui.window_height = 2 * smallest - 1
+    assert not ui._floor_pair_fits()
+    # The setting decides whether the session pairs floors; the window
+    # decides each frame.
+    assert ui.supports_floor_pair_view
+    ui.two_floor_view_enabled = False
+    assert not ui.supports_floor_pair_view
+
+
+def _sprite_window(ui, screen_height=2000, fullscreen=False):
+    ui.resize_events = []
+
+    def set_size(width, height):
+        ui.resize_events.append((width, height))
+        ui.window.size = (width, height)
+
+    ui.window = SimpleNamespace(
+        fullscreen=fullscreen, screen=SimpleNamespace(height=screen_height),
+        size=(ui.window_width, ui.window_height), set_size=set_size,
+        dispatch_events=lambda: None,
+    )
+    ui.window.get_size = lambda: ui.window.size
+
+
+def test_sprite_window_grows_to_two_floors_at_the_same_scale_and_back():
+    ui = _sprite_ui(480)
+    _sprite_window(ui)
+    ui._on_window_resize(1200, 480, relayout=True)
+    scale = ui.scale
+    assert ui._floor_pair_fits()
+    ui._set_floor_pair_window(True)
+    assert ui.scale == pytest.approx(scale, abs=0.01)
+    assert ui.window_height == round(FLOOR_PAIR_FIELD_ROWS * ui.cell_size_y
+                                     + 2 * ui._hud_row_height)
+    # Once per stage: back to one floor and two again keeps the window.
+    ui._set_floor_pair_window(False)
+    ui._set_floor_pair_window(True)
+    assert len(ui.resize_events) == 1
+    ui._leave_floor_pair_view()
+    assert ui.window.get_size() == (1200, 480)
+    assert ui.window_height == 480 and not ui._floor_pair_window
+
+
+def test_sprite_window_grows_only_within_the_screen():
+    ui = _sprite_ui(480)
+    _sprite_window(ui, screen_height=700)
+    ui._on_window_resize(1200, 480, relayout=True)
+    scale = ui.scale
+    ui._set_floor_pair_window(True)
+    assert ui.window_height == 665
+    assert ui.scale < scale
+    assert FLOOR_PAIR_FIELD_ROWS * ui.cell_size_y + 2 * ui._hud_row_height == pytest.approx(665)
+
+
+def test_sprite_full_screen_fits_two_floors_by_scale():
+    ui = _sprite_ui(1000)
+    _sprite_window(ui, fullscreen=True)
+    ui._set_floor_pair_window(True)
+    assert ui.resize_events == []
+    assert FLOOR_PAIR_FIELD_ROWS * ui.cell_size_y + 2 * ui._hud_row_height == pytest.approx(1000)
+
+
+def test_sprite_one_floor_when_even_the_grown_window_is_too_low():
+    ui = _sprite_ui(400)
+    _sprite_window(ui, screen_height=500)
+    assert not ui._floor_pair_fits()
+
+
+def test_sprite_rows_of_the_lower_floor_are_painted_after_the_upper_floor():
+    ui = _sprite_ui(1000)
+    ui._row_groups = {}
+    upper_last = ui._row_group(d.FIELD_HEIGHT - 2, 'mark').order
+    ui._origin_rows = d.FIELD_HEIGHT - 1
+    assert ui._row_group(0, 'wall').order > upper_last
+
+
+def test_the_sprite_ui_draws_floors_with_the_shared_floor_view_method():
+    # The sprite terrain's own _draw_floor (one floor cell) must not hide it.
+    from arlq.sprites.sprite_funcs import SpriteUI
+    from arlq.sprites.sprite_terrain import SpriteTerrainMixin
+
+    assert '_draw_floor_view' not in SpriteTerrainMixin.__dict__
+    assert SpriteUI._draw_floor_view.__qualname__ == 'SpriteUI._draw_floor_view'

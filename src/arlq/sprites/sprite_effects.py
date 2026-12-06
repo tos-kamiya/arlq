@@ -387,7 +387,7 @@ class SpriteEffectsMixin:
                 cy = (y + 0.5) * self.cell_size_y
                 effect = pyglet.sprite.Sprite(
                     image, x=cx - image.width * scale / 2,
-                    y=self.window_height - cy - (
+                    y=self._draw_top - cy - (
                         image.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale,
                     batch=self.batch, group=pyglet.graphics.Group(order=100000), **blend,
                 )
@@ -414,7 +414,7 @@ class SpriteEffectsMixin:
         def create():
             storm = pyglet.sprite.Sprite(
                 image, x=self._field_col_x(x) + self.cell_size_x / 2,
-                y=self.window_height - (y + 0.5) * self.cell_size_y,
+                y=self._draw_top - (y + 0.5) * self.cell_size_y,
                 batch=self.batch, group=pyglet.graphics.Group(order=100000),
             )
             storm.scale_x = horizontal * VORTEX_RADIUS_RATIO * self.cell_size_x / reach
@@ -482,7 +482,7 @@ class SpriteEffectsMixin:
         def update(progress):
             cell_x, cell_y = self.cell_size_x, self.cell_size_y
             gx = self._field_col_x(x) + cell_x / 2
-            gy = self.window_height - (y + 0.5) * cell_y
+            gy = self._draw_top - (y + 0.5) * cell_y
             image = self._disc_image
             rise = 1 - (1 - min(1.0, progress / BOSS_PILLAR_RISE)) ** 3
             after = max(0.0, (progress - BOSS_PILLAR_RISE) / (1 - BOSS_PILLAR_RISE))
@@ -585,7 +585,7 @@ class SpriteEffectsMixin:
             appear = 1 - (1 - min(1.0, progress / 0.25)) ** 3
             fade = 1 - max(0.0, (progress - 0.75) / 0.25)
             low, high = IRIS_RATION_HEIGHT
-            cy = (self.window_height - (y + 0.5) * self.cell_size_y
+            cy = (self._draw_top - (y + 0.5) * self.cell_size_y
                   + (low + (high - low) * appear) * self.cell_size_y)
 
             ration = parts['ration']
@@ -674,7 +674,7 @@ class SpriteEffectsMixin:
         def update(progress):
             cell_x = self.cell_size_x
             gx = self._field_col_x(x) + cell_x / 2
-            gy = self.window_height - (y + 0.5) * self.cell_size_y
+            gy = self._draw_top - (y + 0.5) * self.cell_size_y
             swell = min(1.0, progress / CORE_BURST_SWELL)
             after = max(0.0, (progress - CORE_BURST_SWELL) / (1 - CORE_BURST_SWELL))
             grow = 1 - (1 - swell) ** 3
@@ -780,7 +780,7 @@ class SpriteEffectsMixin:
             vertical = horizontal / d.FOV_WIDTH_EXPANSION_RATIO
             reach = CORE_CALAMITY_REACH * smoke_image.width
             gx = self._field_col_x(x) + self.cell_size_x / 2
-            gy = self.window_height - (y + 0.5) * self.cell_size_y
+            gy = self._draw_top - (y + 0.5) * self.cell_size_y
             for sprite, image in ((parts['smoke'], smoke_image),
                                   (parts['light'], light_image)):
                 if sprite.image is not image:
@@ -851,7 +851,7 @@ class SpriteEffectsMixin:
         x, y = glow['pos']
         cell_x = self.cell_size_x
         gx = self._field_col_x(x) + cell_x / 2
-        gy = self.window_height - (y + 0.5) * self.cell_size_y
+        gy = self._draw_top - (y + 0.5) * self.cell_size_y
         grow = 1 - (1 - min(1.0, t / TREASURE_GLOW_SWELL)) ** 3
         breath = 1 - TREASURE_GLOW_BREATH * (
             0.5 + 0.5 * math.cos(2 * math.pi * t / TREASURE_GLOW_BREATH_SECONDS))
@@ -935,7 +935,7 @@ class SpriteEffectsMixin:
         cx, cy = confetti['center']
         cell_x, cell_y = self.cell_size_x, self.cell_size_y
         gx = self._field_col_x(cx) + cell_x / 2
-        gy = self.window_height - (cy + 0.5) * cell_y
+        gy = self._draw_top - (cy + 0.5) * cell_y
         top = gy + CONFETTI_TOP * cell_y
         drop = (CONFETTI_TOP + CONFETTI_BOTTOM) * cell_y
         width, height = CONFETTI_SIZE[0] * cell_x, CONFETTI_SIZE[1] * cell_x
@@ -1003,7 +1003,7 @@ class SpriteEffectsMixin:
             and of the floor below them."""
             ax = self._field_col_x(x0) + self.cell_size_x / 2
             bx = self._field_col_x(x1) + self.cell_size_x / 2
-            floor = self.window_height - (y0 + (y1 - y0) * t + 0.5) * self.cell_size_y
+            floor = self._draw_top - (y0 + (y1 - y0) * t + 0.5) * self.cell_size_y
             lift = peak * 4 * t * (1 - t) * self.cell_size_y
             return ax + (bx - ax) * t, floor + lift, floor
 
@@ -1073,7 +1073,7 @@ class SpriteEffectsMixin:
         def create():
             unit = self._sprite_unit()
             cx = self._field_col_x(x) + self.cell_size_x / 2
-            ground = self.window_height - (y + 0.5) * self.cell_size_y
+            ground = self._draw_top - (y + 0.5) * self.cell_size_y
             radius = RESPAWN_COLUMN_RADIUS * unit
             walls = []
             for side, order in (('back', 100000), ('front', 100002)):
@@ -1148,7 +1148,7 @@ class SpriteEffectsMixin:
             cx = self._field_col_x(x) + self.cell_size_x / 2
             # Rising faster at first, easing to a stop.
             rise = 1 - (1 - progress) ** 2
-            feet = (self.window_height - (y + 0.5) * self.cell_size_y
+            feet = (self._draw_top - (y + 0.5) * self.cell_size_y
                     + SHARD_RISE * rise * self.cell_size_y)
             fade = min(1.0, (1 - progress) / SHARD_FADE)
             flare = (progress / SHARD_FLARE_PEAK if progress < SHARD_FLARE_PEAK
@@ -1181,7 +1181,10 @@ class SpriteEffectsMixin:
         if seconds == 0 or '@' not in self._sprite_images:
             return
         if self._seam_crossing(kind, exit_point):
-            self._draw_seam_transition(kind, player, exit_point)
+            # Both floors stay on screen in the two-floor view: the player
+            # just appears on the other one.
+            if not self._floor_pair_window:
+                self._draw_seam_transition(kind, player, exit_point)
             return
         revealed = []
 
@@ -1275,7 +1278,7 @@ class SpriteEffectsMixin:
             figure, scale = parts['figure'], parts['scale']
             if figure.image is not picture:
                 figure.image = picture
-            feet = self.window_height - (y + offset + 0.5) * self.cell_size_y
+            feet = self._draw_top - (y + offset + 0.5) * self.cell_size_y
             figure.x = self._field_col_x(x) + self.cell_size_x / 2 - picture.width * scale / 2
             figure.y = feet - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale
             figure.opacity = round(255 * alpha)
@@ -1316,14 +1319,15 @@ class SpriteEffectsMixin:
         scale *= size
         figure.scale = scale
         figure.x = cx + side * self.cell_size_x - picture.width * scale / 2
-        figure.y = (self.window_height - cy + offset * self.cell_size_y
+        figure.y = (self._draw_top - cy + offset * self.cell_size_y
                     - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale)
         figure.opacity = round(255 * alpha * fade)
         for obj, opacity in parts['fading']:
             obj.opacity = round(opacity * fade)
 
     def _create_floor_transition(self, kind, player, exit_point):
-        field_height = self.field_height * self.cell_size_y
+        # Over every floor shown.
+        field_height = self._shown_field_rows() * self.cell_size_y
         shapes = [pyglet.shapes.Rectangle(
             # The whole window's width: the scrolled field can show past
             # field_pixel_width.
@@ -1343,7 +1347,7 @@ class SpriteEffectsMixin:
             cell_bottom = (row + 1) * cell_y
             landing = pyglet.sprite.Sprite(
                 image, x=left - TERRAIN_SIDE * cell_x,
-                y=self.window_height - cell_bottom, batch=self.batch,
+                y=self._draw_top - cell_bottom, batch=self.batch,
                 group=pyglet.graphics.Group(order=99999),
             )
             landing.scale_x = cell_x / cell_pixels
@@ -1363,7 +1367,7 @@ class SpriteEffectsMixin:
         scale = 1.8 * max(1, self._sprite_unit() - 2 * padding) / SPRITE_REFERENCE_PIXELS
         figure = pyglet.sprite.Sprite(
             picture, x=cx - picture.width * scale / 2,
-            y=self.window_height - cy - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale,
+            y=self._draw_top - cy - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale,
             batch=self.batch, group=pyglet.graphics.Group(order=100000),
         )
         figure.scale = scale
@@ -1387,7 +1391,7 @@ class SpriteEffectsMixin:
             glow_width, glow_length = ROPE_GLOW_WIDTH * cell_x, ROPE_GLOW_LENGTH * length
             glow = pyglet.sprite.Sprite(
                 glow_image, x=rope_x - glow_width / 2,
-                y=self.window_height - rope_middle - glow_length / 2,
+                y=self._draw_top - rope_middle - glow_length / 2,
                 batch=self.batch, group=pyglet.graphics.Group(order=99999),
             )
             glow.scale_x = glow_width / glow_image.width
@@ -1397,7 +1401,7 @@ class SpriteEffectsMixin:
             shapes.append(glow)
             rope = pyglet.shapes.Rectangle(
                 round(rope_x - width / 2),
-                self.window_height - (rope_middle + length / 2),
+                self._draw_top - (rope_middle + length / 2),
                 width, length, color=self._display_color(ROPE_COLOR),
                 batch=self.batch, group=pyglet.graphics.Group(order=100001),
             )

@@ -306,7 +306,7 @@ class SpriteTerrainMixin:
         images = (self._smoke_images if cooled else self._reduced_barrier_images
                   if look == 'reduced' else self._barrier_images)
         image = images[(x + y) % 2]
-        bottom = self.window_height - (y + 1 - BARRIER_BASE) * self.cell_size_y
+        bottom = self._draw_top - (y + 1 - BARRIER_BASE) * self.cell_size_y
         group = self._row_group(y, 'pillar-back')
         blend_dest = pyglet.gl.GL_ONE_MINUS_SRC_ALPHA if cooled else pyglet.gl.GL_ONE
         scale_x = (self._field_col_width(x) + 1) / image.width
@@ -384,7 +384,7 @@ class SpriteTerrainMixin:
         x, y = pos
         reach, span = self._bridgehead_spans[part]
         left = self._field_col_x(x) - reach * self.cell_size_x
-        bottom = self.window_height - (y + 1 + self._bridgehead_under) * self.cell_size_y
+        bottom = self._draw_top - (y + 1 + self._bridgehead_under) * self.cell_size_y
         scale_x = span * self.cell_size_x / image.width
         scale_y = self._bridgehead_height * self.cell_size_y / image.height
         shade = 1 if visible else TERRAIN_EXPLORED_SHADE
@@ -444,7 +444,7 @@ class SpriteTerrainMixin:
         base = tint or ((220, 220, 220) if self.map_mode else TERRAIN_TINT)
         draw_tint = self._display_color(tuple(round(c * shade) for c in base))
         left = self._field_col_x(x)
-        bottom = self.window_height - (y + 1) * self.cell_size_y
+        bottom = self._draw_top - (y + 1) * self.cell_size_y
         sides = self._open_floor(x - 1, y), self._open_floor(x + 1, y)
         cell_pixels = image.width / (1 + 2 * TERRAIN_SIDE)
         image = self._terrain_region(char, image, sides, round(TERRAIN_SIDE * cell_pixels))
@@ -528,7 +528,7 @@ class SpriteTerrainMixin:
                 if show:
                     image = self._wall_images[part]
                     group = self._row_group(y, 'column' if part == 'column' else 'wall')
-                    bottom = self.window_height - (y + 1) * self.cell_size_y
+                    bottom = self._draw_top - (y + 1) * self.cell_size_y
                     scale_x = width / image.width
                     scale_y = height / image.height
                     draw_tint = self._display_color(tint)
@@ -569,7 +569,7 @@ class SpriteTerrainMixin:
         if images is None:
             return
         torch, light = images
-        bottom = self.window_height - (y + 1) * self.cell_size_y
+        bottom = self._draw_top - (y + 1) * self.cell_size_y
         light_shade = 1 if tile_color == VISIBLE_WALL else WALL_TORCH_EXPLORED_LIGHT
         for kind, image, layer, tint, blend in (
                 ('wall-torch', torch, 'wall-torch', self._wall_tints[tile_color], {}),
@@ -625,7 +625,7 @@ class SpriteTerrainMixin:
         tint = tuple(round(c * shade * self._floor_depth_shade)
                      for c in self._floor_tints[tile_color])
         left = self._field_col_x(x)
-        bottom = self.window_height - (y + 1) * self.cell_size_y
+        bottom = self._draw_top - (y + 1) * self.cell_size_y
         scale_x = (self._field_col_width(x) + 1) / image.width
         scale_y = (self.cell_size_y + 1) / image.height
         draw_tint = self._display_color(tint)
@@ -661,7 +661,7 @@ class SpriteTerrainMixin:
                                            pitch=width * 4).get_texture()
             self._floor_backdrops[key] = image
         left = self._field_col_x(0)
-        bottom = self.window_height - self.field_height * self.cell_size_y
+        bottom = self._draw_top - self.field_height * self.cell_size_y
         scale_x = self.cell_size_x / (SPRITE_CELL_SIZE_X * LOW_RESOLUTION_DETAIL_SCALE)
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
         color = self._floor_depth_color()
@@ -698,7 +698,7 @@ class SpriteTerrainMixin:
 
     def _copy_floor_tile(self, x, y, rows, image):
         left = self._field_col_x(x)
-        bottom = self.window_height - (y + rows) * self.cell_size_y
+        bottom = self._draw_top - (y + rows) * self.cell_size_y
         scale_x = self.cell_size_x / (SPRITE_CELL_SIZE_X * LOW_RESOLUTION_DETAIL_SCALE)
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
         color = self._floor_depth_color()
@@ -725,7 +725,7 @@ class SpriteTerrainMixin:
         if draw_color is None:
             draw_color = self._display_color(tuple(min(255, round(c * shade)) for c in color))
             self._wall_rect_colors[key] = draw_color
-        bottom = self.window_height - y - height
+        bottom = self._draw_top - y - height
         signature = ('rectangle', x, bottom, width, height, draw_color, id(group))
         self._draw_bounded_object(
             x, width, signature,
@@ -783,7 +783,7 @@ class SpriteTerrainMixin:
             if width <= 0 or height <= 0:
                 continue
             left = origin_x + col * scale_x
-            bottom = self.window_height - (row + height) * scale_y
+            bottom = self._draw_top - (row + height) * scale_y
             # Texture rows run bottom-up; the shade data was laid out top-down.
             region = (col, image.height - row - height, width, height)
             signature = ('edge-shade', id(image), region, bottom, scale_x, scale_y,

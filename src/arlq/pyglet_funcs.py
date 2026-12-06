@@ -333,6 +333,10 @@ class PygletUI(PygletSettingsMixin):
     _floor_pair_window = False
     _origin_rows = 0
     _dimmed_drawing = False
+    # Whether the floor being drawn is the other floor of the pair, and the
+    # row its floor label is on.
+    _drawing_companion = False
+    _floor_label_row = d.FIELD_HEIGHT - 1
     supports_idle_bob = False
     supports_move_glide = False
 
@@ -667,6 +671,8 @@ class PygletUI(PygletSettingsMixin):
     @property
     def _draw_top(self) -> float:
         """Pixel y of the top of field row 0 for the current drawing."""
+        if not self._origin_rows:
+            return self.window_height
         return self.window_height - self._origin_rows * self.cell_size_y
 
     def _shown_field_rows(self) -> int:
@@ -691,6 +697,10 @@ class PygletUI(PygletSettingsMixin):
         if not self.window.fullscreen:
             self.window.set_size(self.window_width, self.window_height)
             self.window.dispatch_events()
+
+    def _leave_floor_pair_view(self) -> None:
+        """The stage is over: back to the one-floor window."""
+        self._set_floor_pair_window(False)
 
     def _set_scaled_dimensions(self) -> None:
         self.cell_size_x = max(1, round(CELL_SIZE_X * self.scale))
@@ -1684,8 +1694,8 @@ class PygletUI(PygletSettingsMixin):
                                      companion_above=companion_above)
         self._path_hover_dirty = False
         pair = companion is not None and self._floor_pair_fits()
-        if pair:
-            self._set_floor_pair_window(True)
+        if companion is not None:
+            self._set_floor_pair_window(pair)
         self._clear_drawables()
         shared = d.FIELD_HEIGHT - 1
         player_origin = 0
@@ -1696,17 +1706,19 @@ class PygletUI(PygletSettingsMixin):
             # Dimmed beside the player's floor; a browsed pair without the
             # player is drawn evenly.
             self._dimmed_drawing = not floor_view
+            self._drawing_companion = True
             try:
-                self._draw_floor(
+                self._draw_floor_view(
                     **{key: companion.get(key) for key in floor_args if key in companion},
                     skip_row=shared if companion_above else 0,
                     label_row=0 if companion_above else None, sidebar=False,
                 )
             finally:
                 self._dimmed_drawing = False
+                self._drawing_companion = False
             player_origin = shared if companion_above else 0
         self._origin_rows = player_origin
-        self._draw_floor(**floor_args, label_row=0 if pair and not companion_above else None)
+        self._draw_floor_view(**floor_args, label_row=0 if pair and not companion_above else None)
 
         # Draw the status bar at the bottom of the window.
         self._origin_rows = self._shown_field_rows() - self.field_height
@@ -1721,7 +1733,7 @@ class PygletUI(PygletSettingsMixin):
 
         self._flip()
 
-    def _draw_floor(
+    def _draw_floor_view(
         self,
         *,
         turn: int,
@@ -2053,6 +2065,7 @@ class PygletUI(PygletSettingsMixin):
                 floor_label, size_scale=overlay_font_scale
             )
             label_x = self._floor_label_x(label_width, overlay_cell_width)
+            self._floor_label_row = self.field_height - 1 if label_row is None else label_row
             self._draw_floor_label_panel(floor_label, label_x, label_width)
             self._draw_text(
                 (0, self.field_height - 1 if label_row is None else label_row),
@@ -2859,7 +2872,7 @@ class PygletUI(PygletSettingsMixin):
         """
         assert len(stage_numbers) <= 9
         # Back to a one-floor window after a Stage 7 two-floor view.
-        self._set_floor_pair_window(False)
+        self._leave_floor_pair_view()
 
         options = [tr("[q]uit")]
         for n in stage_numbers:

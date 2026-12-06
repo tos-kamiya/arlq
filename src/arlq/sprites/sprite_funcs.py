@@ -22,6 +22,7 @@ from ..pyglet_funcs import (
     CI_GREEN,
     CI_YELLOW,
     COLOR_MAP,
+    FLOOR_PAIR_FIELD_ROWS,
     FONT_HEIGHT_RATIO,
     MAX_UI_SCALE,
     MESSAGE_FONT_SIZE_SCALE,
@@ -32,6 +33,8 @@ from ..pyglet_funcs import (
 )
 from .sprite_defs import (
     DUNGEON_CORE_CELL_UNITS,
+    FLOOR_PAIR_DIM_ALPHA,
+    FLOOR_PAIR_SCREEN_SHARE,
     GROUND_DISC_RADIUS,
     LOW_RESOLUTION_DETAIL_SCALE,
     NEIGHBOR_SCALE,
@@ -290,8 +293,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     """Reuse input, menus, visibility and glyph selection without duplicating rules."""
 
     supports_horizontal_view = True
-    # The two-floor view is not drawn with sprites yet.
-    supports_floor_pair_view = False
     supports_fullscreen_toggle = True
     show_treasure_brackets = False
     show_core_brackets = False
@@ -361,6 +362,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _player_hidden = False
     stairs_under_checkpoint = True
     _seam_stairs = False
+    # The window's height before Stage 7's two-floor view grew it.
+    _floor_pair_restore_height = None
 
     def _initialize_state(self):
         super()._initialize_state()
@@ -603,7 +606,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         elif layer == 'hover-name':
             order = 9502
         else:
-            order = 10 + len(self.ROW_LAYERS) * y + self.ROW_LAYERS.index(layer)
+            order = (10 + len(self.ROW_LAYERS) * (y + self._origin_rows)
+                     + self.ROW_LAYERS.index(layer))
         if order not in self._row_groups:
             self._row_groups[order] = pyglet.graphics.Group(order=order)
         return self._row_groups[order]
@@ -708,7 +712,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                 pos, text, color, bold, x_offset, size_scale, group, y_offset, opacity,
             )
         x = pos[0] * self.cell_size_x + x_offset
-        y = self.window_height - pos[1] * self.cell_size_y + y_offset
+        y = self._draw_top - pos[1] * self.cell_size_y + y_offset
         hud_bottom = 2 * self._hud_row_height
         if (
             not self._drawing_hud
@@ -951,7 +955,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._hovered_cell()
 
     def _path_cell_at(self, x, y):
-        field_y = self.window_height - y
+        field_y = self._draw_top - y
         if not (0 <= x < self.field_pixel_width
                 and 0 <= field_y < self.field_height * self.cell_size_y):
             return None
@@ -1061,7 +1065,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             return
         radius = height / 2 + frame
         pitch = 2 * radius + frame
-        cy = self.window_height - top - height / 2
+        cy = self._draw_top - top - height / 2
         rim = self._display_color(LP_GAUGE_BACKING)
         fill = self._display_color(LP_GAUGE_RATION)
         for index in range(rations):
@@ -1112,7 +1116,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         for x, y, w, h, color in rects:
             if w <= 0:
                 continue
-            bottom = self.window_height - y - h
+            bottom = self._draw_top - y - h
             alpha = color[3] if len(color) == 4 else 255
             draw_color = self._display_color((*color[:3], round(alpha * LP_GAUGE_OPACITY)))
             signature = ('rectangle', x, bottom, w, h, draw_color, id(self._lp_gauge_group))
@@ -1220,13 +1224,15 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             + 2 * max_padding
         )
         minimum_width = math.ceil(max_strength_width + SPRITE_CELL_SIZE_X * MAX_UI_SCALE)
-        minimum_height = math.ceil(
-            self.field_height * CELL_SIZE_Y * MIN_UI_SCALE
-            + 2 * self._menu_cell_size_y
-        )
         self.window.set_minimum_size(
             minimum_width,
-            minimum_height,
+            self._minimum_window_height(),
+        )
+
+    def _minimum_window_height(self):
+        return math.ceil(
+            self.field_height * CELL_SIZE_Y * MIN_UI_SCALE
+            + 2 * self._menu_cell_size_y
         )
 
     def _draw_rect(self, x, y, width, height, color, group=None):
@@ -1274,7 +1280,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             return
 
         # Visibility boundaries and other field lines stay above sprites.
-        y1, y2 = self.window_height - y1, self.window_height - y2
+        y1, y2 = self._draw_top - y1, self._draw_top - y2
         draw_color = self._display_color(color)
         signature = ('line', x1, y1, x2, y2, thickness, draw_color,
                      id(self._overlay_group))
@@ -1364,7 +1370,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         screen = max(screens, key=overlap, default=window.screen)
         return screen if overlap(screen) > 0 else window.screen
 
-    def _on_window_resize(self, width, height):
+    def _on_window_resize(self, width, height, relayout=False):
         if self._switching_fullscreen:
             return
         if (width, height) != (self.window_width, self.window_height):
@@ -1374,7 +1380,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         old_scroll_cells = self._horizontal_scroll_px / old_cell_width
         follow_player = self._camera_follow_player
         last_player_pos = self._last_camera_player_pos
-        height_changed = height != self.window_height
+        height_changed = relayout or height != self.window_height
         hud_row_height = self._row_height_for_width(width)
         if height_changed:
             self._set_resized_dimensions(width, height, hud_row_height)
@@ -1409,7 +1415,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _set_resized_dimensions(self, width, height, hud_row_height):
         field_pixel_height = height - 2 * hud_row_height
         self.scale = max(
-            MIN_UI_SCALE, field_pixel_height / (self.field_height * CELL_SIZE_Y)
+            MIN_UI_SCALE, field_pixel_height / (self._shown_field_rows() * CELL_SIZE_Y)
         )
         self.cell_size_x = SPRITE_CELL_SIZE_X * self.scale
         self.cell_size_y = self.scale * CELL_SIZE_Y
@@ -1423,6 +1429,116 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # Keep the WM's actual size even below the minimum drawing scale.
         # Requesting another size here can overwrite its restore geometry.
         self.window_height = height
+
+    @property
+    def supports_floor_pair_view(self):
+        # Whether both floors fit depends on the window, which can be resized
+        # during play: each frame decides (see _floor_pair_fits).
+        return self.two_floor_view_enabled
+
+    def _floor_pair_fits(self):
+        # The scale follows the window's height: from twice the smallest
+        # window up, two floors are still drawn at least at the smallest scale.
+        height = max(self.window_height, self._floor_pair_grown_height() or 0)
+        return height >= 2 * self._minimum_window_height()
+
+    def _floor_pair_grown_height(self):
+        """The height the window grows to for two floors at the current
+        scale, as the text GUI's window does, within the screen; None when
+        it does not grow (full screen, or grown already this stage)."""
+        if self.window.fullscreen or self._floor_pair_restore_height is not None:
+            return None
+        height = round(FLOOR_PAIR_FIELD_ROWS * self.cell_size_y + 2 * self._hud_row_height)
+        screen = getattr(self.window, 'screen', None)
+        if screen is not None:
+            height = min(height, int(screen.height * FLOOR_PAIR_SCREEN_SHARE))
+        return height if height > self.window_height else None
+
+    def _set_floor_pair_window(self, enabled):
+        """Two floors (or one) in the window. Stage 7's first two-floor frame
+        grows the window to two floors' height; two floors then fit into it
+        by scale, also after the player resizes it."""
+        if enabled == self._floor_pair_window:
+            return
+        height = self._floor_pair_grown_height() if enabled else None
+        # Set first: the resize below lays the field out for these rows.
+        self._floor_pair_window = enabled
+        self._origin_rows = 0
+        if height is not None:
+            self._floor_pair_restore_height = self.window_height
+            self.window.set_size(self.window_width, height)
+            self.window.dispatch_events()
+        self._on_window_resize(*self.window.get_size(), relayout=True)
+
+    def _leave_floor_pair_view(self):
+        restore = self._floor_pair_restore_height
+        self._floor_pair_restore_height = None
+        self._set_floor_pair_window(False)
+        if restore is not None and not self.window.fullscreen:
+            self.window.set_size(self.window_width, restore)
+            self.window.dispatch_events()
+            self._on_window_resize(*self.window.get_size())
+
+    def _draw_floor_view(self, **kwargs):
+        if not self._drawing_companion:
+            return super()._draw_floor_view(**kwargs)
+        # The other floor of the pair: its own terrain decorations, view and
+        # depth, and none of the player's surroundings. Its deferred floor
+        # layers are drawn now, at its place on screen.
+        saved = (self._decor, self._respawn_glows, self._cur_torched,
+                 self._floor_depth_shade, self._cooling_center, self._cooling_damage,
+                 self._won_chest_cell, self._confetti_cell, self._edge_shade_bounds,
+                 self._edge_shade_image, self._dimmed_drawing)
+        dimmed = self._dimmed_drawing
+        self._decor = kwargs.get('decor')
+        self._respawn_glows = kwargs.get('respawn_glows') or set()
+        self._cur_torched = kwargs.get('cur_torched')
+        self._floor_depth_shade = floor_depth_shade(kwargs.get('stage_num'),
+                                                    kwargs.get('view_floor'))
+        self._cooling_center = self._cooling_damage = None
+        self._won_chest_cell = self._confetti_cell = None
+        # Dimmed by a dark cover instead of per color, so sprites dim too.
+        self._dimmed_drawing = False
+        if kwargs.get('field'):
+            self._set_edge_shade_field(kwargs['field'])
+        try:
+            result = super()._draw_floor_view(**kwargs)
+            self._draw_field_layers()
+            if dimmed:
+                self._draw_floor_pair_dim(kwargs.get('skip_row'))
+        finally:
+            (self._decor, self._respawn_glows, self._cur_torched,
+             self._floor_depth_shade, self._cooling_center, self._cooling_damage,
+             self._won_chest_cell, self._confetti_cell, self._edge_shade_bounds,
+             self._edge_shade_image, self._dimmed_drawing) = saved
+            self._sprite_cells.clear()
+            self._field_text_cells = frozenset()
+            self._respawn_columns_drawn = frozenset()
+            self._fallen_rock_draws = ()
+            self._respawn_draws = ()
+        return result
+
+    def _draw_floor_pair_dim(self, skip_row):
+        """Cover the other floor's rows (not the shared one) with black,
+        above its own rows and below the player's floor's."""
+        rows = range(self.field_height)
+        first = min(y for y in rows if y != skip_row)
+        last = max(y for y in rows if y != skip_row)
+        top = self._draw_top - first * self.cell_size_y
+        height = (last - first + 1) * self.cell_size_y
+        order = 10 + len(self.ROW_LAYERS) * (last + self._origin_rows + 1) - 1
+        group = self._row_groups.get(order)
+        if group is None:
+            group = self._row_groups[order] = pyglet.graphics.Group(order=order)
+        width = max(self.field_pixel_width, self.window_width or 0)
+        self._draw_object(
+            ('floor-pair-dim', top, height, width),
+            lambda: pyglet.shapes.Rectangle(
+                0, top - height, width, height,
+                color=self._display_color((0, 0, 0, FLOOR_PAIR_DIM_ALPHA)),
+                batch=self.batch, group=group,
+            ),
+        )
 
     def _intersects_window(self, left, width):
         # The translucent sidebar still reveals the scene behind it.
@@ -1655,6 +1771,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _finish_drawables(self):
         if self._frame_drawable_cache is None:
             return
+        self._draw_field_layers()
+        super()._finish_drawables()
+
+    def _draw_field_layers(self):
+        """Draw the floor layers and decorations put off until the field's
+        characters are known."""
         occupied = set(self._sprite_cells) | self._field_text_cells | {self._player_cell}
         for pos in self._fallen_rock_draws:
             if pos not in occupied:
@@ -1671,7 +1793,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if self._edge_shade_pending:
             self._edge_shade_pending = False
             self._draw_edge_shade()
-        super()._finish_drawables()
 
     def _progress_mark_group(self):
         return self._text_overlay_group
@@ -1723,8 +1844,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _draw_text_panel(self, kind, x, width):
         padding = max(1, round(TEXT_PANEL_PADDING * self._menu_scale))
         left = max(0, x - padding)
-        row = self.field_height - 1
-        top = (self.window_height - row * self.cell_size_y
+        row = self._floor_label_row if kind == 'floor' else self.field_height - 1
+        top = (self._draw_top - row * self.cell_size_y
                + self._field_overlay_y_offset())
         bottom = top - self._menu_font_size - padding
         panel_width = width + 2 * padding
@@ -1809,7 +1930,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                  * max(1, self._sprite_unit() - 2 * max(1, round(self.scale))))
         factor = width / (cells * self.cell_size_x)
         left = self._field_col_x(x) + (self.cell_size_x - width) / 2
-        bottom = self.window_height - (
+        bottom = self._draw_top - (
             y + 0.5 + (0.5 + self._dungeon_core_under) * factor
         ) * self.cell_size_y
         scale_x = width / image.width
@@ -1940,7 +2061,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         dx, dy = (size * offset for offset in MARK_OFFSET)
         left = (self._field_col_x(x) + 0.5 * self.cell_size_x + dx * self._sprite_unit()
                 - image.width * scale / 2)
-        bottom = self.window_height - (y + 0.5 - dy) * self.cell_size_y - image.height * scale / 2
+        bottom = self._draw_top - (y + 0.5 - dy) * self.cell_size_y - image.height * scale / 2
         group = self._row_group(y, 'hover-mark' if pos == self._hovered_cell() else 'mark')
         # White like the strength column, not the strength color; only the
         # half-bright dimming of the glyph is kept.
@@ -2038,11 +2159,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             font_name, ratio = self._non_ascii_font(self.font_size)
             font_size *= ratio
         cx = self._field_col_x(pos[0]) + self.cell_size_x / 2
-        bottom = self.window_height - head_top + LP_GAUGE_GAP * self._sprite_unit()
+        bottom = self._draw_top - head_top + LP_GAUGE_GAP * self._sprite_unit()
         anchor_y = 'bottom'
         # The first walkable row sits just below the dungeon's top wall.
         if pos[1] <= 1:
-            bottom = (self.window_height - (pos[1] + 0.5) * self.cell_size_y
+            bottom = (self._draw_top - (pos[1] + 0.5) * self.cell_size_y
                       - LP_GAUGE_GAP * self._sprite_unit())
             anchor_y = 'top'
         group = self._row_group(pos[1], 'hover-name')
@@ -2076,7 +2197,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         width = max(1, self._sprite_unit() - 2 * padding)
         scale = size * 1.8 * width / SPRITE_REFERENCE_PIXELS
         left = cx - picture.width * scale / 2
-        bottom = (self.window_height - cy - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale
+        bottom = (self._draw_top - cy - (picture.height / 2 - SPRITE_GROUND_OFFSET_PIXELS) * scale
                   - sink)
         group = self._row_group(row, layer)
         tint = ((128, 128, 128) if dimmed else
@@ -2129,7 +2250,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         radius *= unit
         layer = 'pillar-back' if side == 'back' else 'pillar-front'
         left = cx - radius
-        bottom = self.window_height - cy - radius * GROUND_DISC_FLATTEN
+        bottom = self._draw_top - cy - radius * GROUND_DISC_FLATTEN
         scale_x = 2 * radius / image.width
         scale_y = (height * unit + 2 * radius * GROUND_DISC_FLATTEN) / image.height
         group = self._row_group(row, 'familiar-front' if familiar and side == 'front'
@@ -2160,7 +2281,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             parts = list(zip(self._disc_halves, (color, upper_right_color)))
         ry = radius * GROUND_DISC_FLATTEN
         for image, tint in parts:
-            left, bottom = cx - radius, self.window_height - cy - ry
+            left, bottom = cx - radius, self._draw_top - cy - ry
             scale_x = 2 * radius / image.width
             scale_y = 2 * ry / image.height
             draw_tint = self._display_color(tint)
