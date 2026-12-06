@@ -915,9 +915,27 @@ def test_strength_label_uses_popup_font_and_overlay_position(monkeypatch):
     assert calls[0]['y_offset'] == pytest.approx(5 - ui._strength_row_center(3))
     assert not calls[0].get('bold', False)
     assert calls[0]['opacity'] == sprite_funcs.STRENGTH_OPACITY
+    assert calls[0]['font_override'] == ('Courier Prime', 17)
     assert calls[0]['size_scale'] == (ui._status_font_scale()
                                       * sprite_funcs.MESSAGE_FONT_SIZE_SCALE
                                       * sprite_funcs.STRENGTH_TEXT_SCALE)
+
+
+def test_strength_column_width_uses_courier_prime_metrics(monkeypatch):
+    ui, _ = _strength_column_ui(monkeypatch, {'b'})
+    ui._courier_hud_size = 15
+
+    def metrics(font_name, size, weight):
+        assert font_name == 'Courier Prime'
+        assert size == pytest.approx(
+            15 * sprite_funcs.MESSAGE_FONT_SIZE_SCALE * sprite_funcs.STRENGTH_TEXT_SCALE
+        )
+        return (8 if weight == 'bold' else 7), 12, 14
+
+    monkeypatch.setattr(sprite_funcs, '_font_glyph_metrics', metrics)
+    ui._update_strength_column_width()
+
+    assert ui.strength_column_width == 42
 
 
 def test_strength_labels_are_right_aligned(monkeypatch):

@@ -304,7 +304,8 @@ _DIGIT_KEYS = {getattr(pgkey, "_%d" % n): "%d" % n for n in range(1, 10)}
 
 
 class PygletUI(PygletSettingsMixin):
-    _map_font_name = "Courier Prime"
+    _courier_font_name = "Courier Prime"
+    _map_font_name = _courier_font_name
     _map_font = None
     _hud_font = None
     supports_horizontal_view = False
@@ -385,10 +386,9 @@ class PygletUI(PygletSettingsMixin):
 
         self.scale = self._valid_scale(load_ui_scale() if scale is None else scale)
         self.font_name = "monospace"
-        if self._map_font_name:
-            fonts_dir = Path(__file__).with_name("fonts")
-            for filename in ("CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"):
-                pyglet.font.add_file(str(fonts_dir / filename))
+        fonts_dir = Path(__file__).with_name("fonts")
+        for filename in ("CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"):
+            pyglet.font.add_file(str(fonts_dir / filename))
         self._set_scaled_dimensions()
 
         self.window = pyglet.window.Window(

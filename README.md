@@ -173,6 +173,11 @@ to resize it (Esc or `q` still quits). Menus and the other stages still need onl
 
 ### Sprite GUI version: `arlq-sprites`
 
+The sprite GUI uses bundled Courier Prime for map text, status statistics and
+shard count, strength labels, and short status popups. The right-side strength
+column reserves space based on Courier Prime's measured glyph widths. Menus,
+dialogue, the message log, and hover names use the system's monospace font.
+
 After you select a stage, the game shows its opening message while it prepares
 the sprites and terrain for play. Stages without an opening message show
 “[Preparing display...]”.

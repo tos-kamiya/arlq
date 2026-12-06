@@ -293,6 +293,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     """Reuse input, menus, visibility and glyph selection without duplicating rules."""
 
     _map_font_name = None
+    _courier_hud_size = None
     supports_horizontal_view = True
     supports_fullscreen_toggle = True
     show_treasure_brackets = False
@@ -1186,6 +1187,22 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
 
     def _select_font_size(self):
         self.font_size = self._font_size_for_cells(self._sprite_unit(), self.cell_size_y)
+        self._map_font = self._courier_font_name, self._font_size_for_cells(
+            self._sprite_unit(), self.cell_size_y, font_name=self._courier_font_name
+        )
+
+    def _update_menu_metrics(self):
+        super()._update_menu_metrics()
+        self._courier_hud_size = self._font_size_for_cells(
+            None, self._menu_cell_size_y, font_name=self._courier_font_name
+        )
+
+    @property
+    def _hud_font(self):
+        if self._courier_hud_size is None:
+            return self._courier_font_name, self.font_size
+        # HUD rows keep the menu scale while the map follows the window height.
+        return self._courier_font_name, self._courier_hud_size / self._status_font_scale()
 
     def _row_height_for_width(self, width):
         return self._menu_cell_size_y
@@ -1199,14 +1216,15 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._status_font_scale() * MESSAGE_FONT_SIZE_SCALE * STRENGTH_TEXT_SCALE
 
     def _update_strength_column_width(self):
+        font_name, font_size = self._hud_font
+        text_scale = self._strength_text_scale()
         try:
-            font_size = self.font_size * self._strength_text_scale()
             text_width = 2 * max(
-                _font_glyph_metrics(self.font_name, font_size, weight)[0]
+                _font_glyph_metrics(font_name, font_size * text_scale, weight)[0]
                 for weight in ('normal', 'bold')
             )
         except (AttributeError, OSError, RuntimeError, ValueError):
-            text_width = 2 * self._sprite_unit() * self._strength_text_scale()
+            text_width = 2 * self._sprite_unit() * text_scale
         self.strength_column_width = math.ceil(
             text_width + STRENGTH_SPRITE_CELLS * self._sprite_unit()
             + 2 * self.strength_column_padding
@@ -1682,14 +1700,17 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         box_width = STRENGTH_SPRITE_CELLS * self._sprite_unit()
         text_scale = self._strength_text_scale()
         right = self.window_width - self.strength_column_padding - box_width
-        left = right - self._text_width(label, size_scale=text_scale)
-        font = pyglet.font.load(self.font_name, size=self.font_size * text_scale)
+        font_override = self._hud_font
+        left = right - self._text_width(label, size_scale=text_scale, font_override=font_override)
+        font_name, font_size = font_override
+        font = pyglet.font.load(font_name, size=font_size * text_scale)
         line_height = font.ascent - font.descent
         center_y = self._strength_row_center(row)
         y_offset = line_height / 2 - center_y
         self._draw_text((0, 0), label, COLOR_MAP["default"],
                         x_offset=left, size_scale=text_scale,
-                        y_offset=y_offset, group=self._overlay_group, opacity=STRENGTH_OPACITY)
+                        y_offset=y_offset, group=self._overlay_group, opacity=STRENGTH_OPACITY,
+                        font_override=font_override)
         base, mark = label[0], label[1:]
         type_key = base + {"'": '2', '"': '3'}.get(mark, '')
         if base not in self._sprite_images or not (is_player or type_key in self._known_types):
@@ -1906,8 +1927,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             if self.window_width is not None:
                 left = x * self.cell_size_x + self._field_text_x_offset()
                 padding = self.cell_size_x
-                if not self._intersects_window(left - padding,
-                                               self._text_width(text, bold) + 2 * padding):
+                font = self._map_font if text.isascii() else None
+                width = self._text_width(text, bold, font_override=font)
+                if not self._intersects_window(left - padding, width + 2 * padding):
                     return
             if text == '+':
                 # The respawn mark stands over a Stage 7 stair drawn on its cell.
