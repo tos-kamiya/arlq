@@ -128,6 +128,9 @@ class GameSession:
         self.floor_pair_view = False
         self._pair_top = 0
         self._pair_last_floor = self.floor[0]
+        # A pair shown with Shift+Up/Down that does not hold the player's
+        # floor; cleared by the next turn.
+        self._pair_browse_top: int | None = None
 
     def floor_pair_top(self) -> int:
         """The upper floor of the shown pair, following the player's floor:
@@ -139,6 +142,27 @@ class GameSession:
             self._pair_top = max(0, min(len(self.floors) - 2, top))
         self._pair_last_floor = current
         return self._pair_top
+
+    def shows_floor_pairs(self) -> bool:
+        return self.floor_pair_view and self.stage_num == 7 and len(self.floors) > 1
+
+    def shift_floor_pair(self, dy: int) -> None:
+        """Show the pair one floor up or down (Shift+Up/Down). A pair that
+        holds the player's floor stays shown; any other pair is shown only
+        until the next turn."""
+        shown = self._pair_browse_top
+        if shown is None:
+            shown = self.floor_pair_top()
+        top = max(0, min(len(self.floors) - 2, shown + dy))
+        if self.floor[0] in (top, top + 1):
+            self._pair_top = top
+            self._pair_last_floor = self.floor[0]
+            self._pair_browse_top = None
+        else:
+            self._pair_browse_top = top
+
+    def end_floor_pair_browse(self) -> None:
+        self._pair_browse_top = None
 
     def advance_message(self) -> None:
         self.message = engine.tick_message(self.message)
@@ -158,6 +182,14 @@ class GameSession:
         """Build draw_stage arguments, updating discoveries during play."""
         if view_floor is None:
             view_floor = self.floor[0]
+        if (self._pair_browse_top is not None and view_floor == self.floor[0]
+                and self.shows_floor_pairs()):
+            # Neither floor holds the player: the upper one leads.
+            top = self._pair_browse_top
+            options = self.view(top, map_mode=map_mode)
+            options["companion"] = self.view(top + 1, map_mode=map_mode)
+            options["companion_above"] = False
+            return options
         current = self.floors[self.floor[0]]
         display_floor = self.floors[view_floor]
         cur = (
@@ -238,8 +270,7 @@ class GameSession:
         dark = self.last_expedition_dark.get(view_floor)
         if dark:
             options["dim_trail_markers"] = dark
-        if (self.floor_pair_view and self.stage_num == 7
-                and view_floor == self.floor[0] and len(self.floors) > 1):
+        if view_floor == self.floor[0] and self.shows_floor_pairs():
             top = self.floor_pair_top()
             other = top + 1 if top == view_floor else top
             options["companion"] = self.view(other, map_mode=map_mode)
@@ -379,6 +410,8 @@ class GameSession:
         Disabling collection leaves gameplay unchanged.
         """
         floor_before = self.floor[0]
+        if move != (0, 0):
+            self._pair_browse_top = None
         if self.iris_rescue_pending and self.phase == "playing" and move != (0, 0):
             self.iris_rescue_pending = False
             self.player.lp = d.IRIS_RATION_LP

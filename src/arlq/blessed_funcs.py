@@ -154,11 +154,11 @@ class BlessedUI(BlessedSettingsMixin):
             stage = self._draw_stage(*stage_args)
         else:
             # The player's floor is drawn last, so the shared row follows it.
-            companion_args, above = companion
+            companion_args, above, dimmed = companion
             shared = d.FIELD_HEIGHT - 1
             self._map_y_offset = 0 if above else shared
             other = self._draw_stage(
-                *companion_args, clear=True, dimmed=True,
+                *companion_args, clear=True, dimmed=dimmed,
                 skip_row=shared if above else 0,
                 label_row=0 if above else None, sidebar=False,
             )
@@ -779,7 +779,8 @@ class BlessedUI(BlessedSettingsMixin):
         show_entities = show_entities or self.map_mode
         companion_args = None
         if companion is not None:
-            companion_args = (self._companion_stage_args(companion), companion_above)
+            companion_args = (self._companion_stage_args(companion), companion_above,
+                              not floor_view)
         stage_args = (
             entities, field, cur_torched, torched, known_types, show_entities,
             debug_show_entities, checkpoint, self.map_mode, dim_types,

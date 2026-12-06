@@ -156,7 +156,9 @@ per map cell for finer horizontal detail. The mode stays fixed for the entire ru
 With `Two-floor view (Stage 7)` turned on (see `Settings`), Stage 7 shows two
 adjacent floors, one above the other, joined at the row they share. The floor you
 are not on is dimmed, and the shared row shows your current floor's side of it.
-The pair changes only when you move to a floor outside it. This view needs a
+The pair changes only when you move to a floor outside it. Shift+Up/Down (Shift+W/S
+in `arlq-cli`) moves the pair one floor; a pair that holds your floor stays, and
+any other pair is shown until your next move. This view needs a
 terminal of at least 45 lines; until it is that tall, the Stage 7 screen and the
 stage selection and settings screens ask you to resize it.
 

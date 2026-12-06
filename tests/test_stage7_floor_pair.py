@@ -144,3 +144,87 @@ def test_one_floor_when_the_setting_is_off():
 def test_other_screens_need_only_24_lines():
     _, ui, output = _draw(30, 1, enabled=False)
     assert "80x" not in output
+
+
+def test_shift_keeps_a_pair_that_holds_the_players_floor():
+    session = GameSession(7, seed_str="pair-shift")
+    session.floor_pair_view = True
+    _move_to(session, 1)
+    session.floor_pair_top()
+    session.shift_floor_pair(1)
+    # Floors 2-3 hold the player on floor 2, so they stay after a turn.
+    assert session.view()["companion"]["field"] is session.floors[2].field
+    session.step((0, 0))
+    session.shift_floor_pair(-1)
+    session.shift_floor_pair(1)
+    assert session.floor_pair_top() == 1
+    assert session.view()["floor_view"] is False
+
+
+def test_shift_shows_a_pair_without_the_player_until_the_next_turn():
+    session = GameSession(7, seed_str="pair-browse")
+    session.floor_pair_view = True
+    session.shift_floor_pair(1)
+    session.shift_floor_pair(1)
+    view = session.view()
+    # Floors 3-4: the upper floor leads, and neither holds the player.
+    assert view["field"] is session.floors[2].field
+    assert view["floor_view"] is True
+    assert view["companion"]["field"] is session.floors[3].field
+    assert view["companion_above"] is False
+    # Shifting back one more step reaches floors 2-3, still without the player.
+    session.shift_floor_pair(-1)
+    assert session.view()["field"] is session.floors[1].field
+    # Back to the pair of the player's floor after a turn.
+    session.end_floor_pair_browse()
+    view = session.view()
+    assert view["field"] is session.floors[0].field
+    assert view["companion"]["field"] is session.floors[1].field
+
+
+def test_the_floor_pair_stays_within_the_stage():
+    session = GameSession(7, seed_str="pair-edge")
+    session.floor_pair_view = True
+    session.shift_floor_pair(-1)
+    assert session.floor_pair_top() == 0
+    for _ in range(10):
+        session.shift_floor_pair(1)
+    assert session._pair_browse_top == len(session.floors) - 2
+
+
+def test_a_browsed_pair_is_drawn_without_dimming():
+    ui = BlessedUI(_terminal(FLOOR_PAIR_TERMINAL_HEIGHT))
+    ui.two_floor_view_enabled = True
+    session = GameSession(7, seed_str="pair-browse-draw")
+    session.floor_pair_view = True
+    session.shift_floor_pair(2)
+    with contextlib.redirect_stdout(io.StringIO()):
+        ui.draw_stage(**session.view())
+    assert ui._last_stage[2][2] is False
+    session.end_floor_pair_browse()
+    with contextlib.redirect_stdout(io.StringIO()):
+        ui.draw_stage(**session.view())
+    assert ui._last_stage[2][2] is True
+
+
+def test_shift_moves_the_floor_pair_in_the_game_loop():
+    from types import SimpleNamespace
+
+    from arlq import game_engine
+
+    draws = []
+    moves = iter([(0, 1), (0, 1), (0, -1), None])
+    ui = SimpleNamespace(
+        draw_stage=lambda **view: draws.append(view),
+        input_direction=moves.__next__,
+        shift_direction=True,
+        map_mode=False,
+        supports_floor_pair_view=True,
+    )
+    game_engine.run_game(ui, "pair-loop", stage_num=7)
+
+    n = d.STAGE7_FLOORS
+    pairs = [(view["floor_label"], view["companion"]["floor_label"]) for view in draws]
+    assert pairs == [(f"1/{n}", f"2/{n}"), (f"2/{n}", f"3/{n}"),
+                     (f"3/{n}", f"4/{n}"), (f"2/{n}", f"3/{n}")]
+    assert all(view["player"].current_floor == 0 for view in draws)

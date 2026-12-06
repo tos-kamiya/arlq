@@ -661,7 +661,8 @@ class PygletUI(PygletSettingsMixin):
 
     @property
     def supports_floor_pair_view(self) -> bool:
-        return self.two_floor_view_enabled
+        # One floor when two do not fit on the screen.
+        return self.two_floor_view_enabled and self._floor_pair_fits()
 
     @property
     def _draw_top(self) -> float:
@@ -1692,7 +1693,9 @@ class PygletUI(PygletSettingsMixin):
             # The floor the player is not on first, so the player's floor
             # (and the shared row) is drawn over it.
             self._origin_rows = 0 if companion_above else shared
-            self._dimmed_drawing = True
+            # Dimmed beside the player's floor; a browsed pair without the
+            # player is drawn evenly.
+            self._dimmed_drawing = not floor_view
             try:
                 self._draw_floor(
                     **{key: companion.get(key) for key in floor_args if key in companion},

@@ -2206,16 +2206,22 @@ def run_game(
                     return
                 ui.farthest_preview = True
                 view_floor = session.floor[0]
+                session.end_floor_pair_browse()
                 continue
         if getattr(ui, "floor_view_reset_requested", False):
             view_floor = session.floor[0]
+            session.end_floor_pair_browse()
             ui.floor_view_reset_requested = False
         if move == (0, 0):
             continue
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False
         if not using_return_key and getattr(ui, "shift_direction", False):
-            view_floor = max(0, min(len(session.floors) - 1, view_floor + move[1]))
+            if session.shows_floor_pairs():
+                if move[1]:
+                    session.shift_floor_pair(move[1])
+            else:
+                view_floor = max(0, min(len(session.floors) - 1, view_floor + move[1]))
             continue
         result = session.step(
             move,
@@ -2270,5 +2276,8 @@ def run_game(
             session.message = (-1, session.seed_message())
         elif isinstance(key, tuple) and len(key) == 3:
             _, dy, shifted = key
-            if shifted:
+            if shifted and session.shows_floor_pairs():
+                if dy:
+                    session.shift_floor_pair(dy)
+            elif shifted:
                 view_floor = max(0, min(len(session.floors) - 1, view_floor + dy))
