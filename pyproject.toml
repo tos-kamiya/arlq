@@ -49,6 +49,7 @@ content-type = "text/markdown"
 Homepage = "https://github.com/tos-kamiya/arlq"
 Repository = "https://github.com/tos-kamiya/arlq"
 Issues = "https://github.com/tos-kamiya/arlq/issues"
+"Release notes" = "https://github.com/tos-kamiya/arlq/blob/main/release-notes.md"
 
 [tool.hatch.version]
 path = "src/arlq/__about__.py"
