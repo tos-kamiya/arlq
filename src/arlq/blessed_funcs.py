@@ -993,11 +993,8 @@ class BlessedUI(BlessedSettingsMixin):
         self.shift_direction = False
         while True:
             key = self._read_key()
-            if getattr(self, "_stage_num", 0) == 8:
-                if str(key) == " ":
-                    return "wait"
-                if str(key).lower() == "v":
-                    return "v"
+            if getattr(self, "_stage_num", 0) == 8 and str(key).lower() == "v":
+                return "v"
             if str(key).lower() == "b":
                 return "b"
             if key.code == self.term.KEY_ESCAPE or str(key).lower() == "q":

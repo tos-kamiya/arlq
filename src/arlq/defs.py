@@ -184,7 +184,7 @@ FIELD_HEIGHT: int = (TILE_HEIGHT + 1) * TILE_NUM_Y + 1
 # Stages available from the game's UI and command line.
 PUBLIC_STAGE_NUMBERS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7)
 # Stages under development: reachable only with --stage, not from the menu.
-DEV_STAGE_NUMBERS: tuple[int, ...] = ()
+DEV_STAGE_NUMBERS: tuple[int, ...] = (8,)
 PLAYABLE_STAGE_NUMBERS: tuple[int, ...] = PUBLIC_STAGE_NUMBERS + DEV_STAGE_NUMBERS
 MEMBER_JESTER = "Jester"
 MEMBER_JAVELIN_ELF = "Javelin Elf"
@@ -201,7 +201,8 @@ MEMBER_IRIS = "Iris"
 # Stage 7's upgraded Iris: more supplies, an escape spell, and few words.
 # It shares Iris's glyph; the sprite GUI draws it with its own sprite.
 MEMBER_IRIS_V2 = "Iris.v2"
-IRIS_ROLES = frozenset({MEMBER_IRIS, MEMBER_IRIS_V2})
+MEMBER_IRIS_V3 = "Iris.v3"
+IRIS_ROLES = frozenset({MEMBER_IRIS, MEMBER_IRIS_V2, MEMBER_IRIS_V3})
 MEMBERS_BLOCKED_BY_BARRIERS = frozenset({MEMBER_FAIRY_SEER, MEMBER_HEALER, MEMBER_JESTER})
 CAT_EXPLORE_INTERVAL = 20
 CAT_EXPLORE_SIZE = 2
@@ -217,6 +218,7 @@ STAGE8_CALAMITY_LEVEL = 400
 STAGE8_INITIAL_KNIGHTS = 3
 STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 STAGE8_KNIGHT_BASE_DISTANCE = 12
+STAGE8_IRIS_RATIONS = 3
 JESTER_DEPARTURE_LEVEL = 100
 HEALER_MOVE_COST = 0.75
 HEALER_RESPAWN_COST = 3
@@ -233,6 +235,7 @@ MEMBER_GLYPHS = {
     MEMBER_FAIRY_SEER: "S",
     MEMBER_IRIS: "I",
     MEMBER_IRIS_V2: "I",
+    MEMBER_IRIS_V3: "I",
 }
 # Stages that feature elves and share the multi-floor progress state.
 ELF_STAGES = frozenset({3, 4})
@@ -602,10 +605,12 @@ class PartyMember(Entity):
         self.exploration_turns = 0
         self.origin_floor = origin_floor
         self.level: float = KNIGHT_INITIAL_LEVEL if role == MEMBER_KNIGHT else 0
-        self.returned_to_base = False
         # Iris's supplies. Entering a bridgehead refills both to capacity.
-        self.ration_capacity: int = (
-            STAGE7_IRIS_RATIONS if role == MEMBER_IRIS_V2 else int(role == MEMBER_IRIS))
+        self.ration_capacity: int = {
+            MEMBER_IRIS: 1,
+            MEMBER_IRIS_V2: STAGE7_IRIS_RATIONS,
+            MEMBER_IRIS_V3: STAGE8_IRIS_RATIONS,
+        }.get(role, 0)
         self.escape_capacity: int = STAGE7_IRIS_ESCAPES if role == MEMBER_IRIS_V2 else 0
         self.rations: int = self.ration_capacity
         self.escapes: int = self.escape_capacity
@@ -1063,7 +1068,7 @@ STAGE8_ROSTER = [
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
         and char not in {"w", "W", CHAR_FIRE_DRAKE, "E", "V"}
-    ] + [("b", 4, 1), ("d", 2, 1), ("B", 2, 1), ("f", 2, 1)]
+    ] + [("d", 1, 1), ("B", 1, 1), ("f", 2, 1)]
     + ([("f", 1, 2)] if index > 0 else [])
     for index, floor in enumerate(STAGE4_ROSTER[:4])
 ]

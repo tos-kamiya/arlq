@@ -797,7 +797,7 @@ def generate_seed_string(args):
 
 
 def parse_seed_string(args, seed_str, enforce_version: bool = True):
-    parts = seed_str.split("-")
+    parts = seed_str.split("-", 3)
     if len(parts) != 4:
         exit(
             "Error: Seed string format is invalid. Expected format: v<version>-<flags>-<stage>-<seed>"
@@ -844,7 +844,7 @@ def parse_seed_string(args, seed_str, enforce_version: bool = True):
     except ValueError:
         exit("Error: Stage value in seed string is not a valid integer.")
     if args.stage not in d.PLAYABLE_STAGE_NUMBERS:
-        exit("Error: Stage value in seed string must be between 1 and 6.")
+        exit(f"Error: Stage value in seed string must be between 1 and {max(d.PLAYABLE_STAGE_NUMBERS)}.")
 
     try:
         args.seed = int(seed_value_str)

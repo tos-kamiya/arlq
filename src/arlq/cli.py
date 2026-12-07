@@ -264,12 +264,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
 
     set_language(args.lang)
 
-    if args.stage == 8:
-        if not args.terminal:
-            parser.error("--stage 8 requires terminal mode (arlq-cli)")
-        if args.rematch or args.trace_output:
-            parser.error("--stage 8 does not support --rematch or --output")
-    elif args.stage != 0 and args.stage not in d.PLAYABLE_STAGE_NUMBERS:
+    if args.stage != 0 and args.stage not in d.PLAYABLE_STAGE_NUMBERS:
         parser.error("--stage must be between 1 and 8")
 
     if args.continue_trace and not args.trace_path:
@@ -380,6 +375,8 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         else:
             args.seed = int(time.time()) % 100000
 
+    if args.stage == 8 and not args.terminal:
+        parser.error("Stage 8 requires terminal mode (arlq-cli)")
     if trace_data is not None:
         args.include_iris = trace_includes_iris(trace_data)
     game.rand.set_seed(args.seed)
@@ -389,9 +386,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         game_config = replace(game_config, include_iris=False)
 
     trace_recorder: Optional[TraceRecorder] = None
-    if args.stage != 8 and (
-        trace_data is None or args.continue_trace or args.checkpoint_index is not None
-    ):
+    if trace_data is None or args.continue_trace or args.checkpoint_index is not None:
         trace_recorder = TraceRecorder(
             params={
                 "stage": args.stage,
@@ -438,7 +433,7 @@ def main(terminal_only=False, sprites_only=False):
                 seed_str,
                 args.stage,
                 args.debug_show_entities,
-                args.seed if args.stage != 8 else None,
+                args.seed,
                 trace=trace_recorder,
                 config=game_config,
             )

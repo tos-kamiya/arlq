@@ -130,7 +130,7 @@ class GameSession:
         if self.calamity is not None:
             self.message = (
                 12,
-                engine.trp("Seed: {seed}  The vanguard fell. Rescue its Knights.", 5)
+                engine.trp("Seed: {seed}  The vanguard fell. Heal and recruit its Knights.", 5)
                 .format(seed=self.initial_seed),
             )
         self._iris_intro_pending = stage_num == 7
@@ -436,7 +436,7 @@ class GameSession:
             return TurnResult(False, self.message, True, floor_before, floor_before)
         if self.phase == "playing" and self.player.lp <= 0 and not self.iris_rescue_pending:
             self._finish()
-        if self.phase != "playing" or (move == (0, 0) and self.calamity is None):
+        if self.phase != "playing" or move == (0, 0):
             return TurnResult(False, self.message, False, floor_before, floor_before)
         stop_repeat = False
         events: list[GameEvent] | None = [] if collect_events else None
@@ -659,8 +659,7 @@ class GameSession:
             breaking = set(self.calamity.breaking)
             action = self.calamity.advance(self.construction.terrain(self.floors), self.turn)
             if breaking and not self.calamity.breaking:
-                self.construction.rubble.update(breaking & self.construction.walls)
-                self.construction.walls.difference_update(breaking)
+                self.construction.finish_breach(self.floors, breaking)
             if self.calamity.position == stage8.EXIT:
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
@@ -685,14 +684,16 @@ class GameSession:
                 point_before_step,
             )
         escape_origin = (self.floor[0], (self.player.x, self.player.y))
-        if self.stage_num == 7 and engine.stage56.take_iris_ration(self.player):
-            # The dots beside the LP gauge count Iris.v2's rations, so she
-            # hands one over at once, with no collapse or sparkle.
+        if self.stage_num in (7, 8) and engine.stage56.take_iris_ration(self.player):
+            # Iris hands over a ration immediately in the later stages.
             self.player.lp = d.IRIS_RATION_LP
-            iris = next(m for m in self.player.members if m.role == d.MEMBER_IRIS_V2)
             stop_repeat = True
-            self.message = (engine.MESSAGE_TICKS, engine.iris_v2.line(
-                "ration" if iris.rations else "rations_out"))
+            if self.stage_num == 7:
+                iris = next(m for m in self.player.members if m.role == d.MEMBER_IRIS_V2)
+                message = engine.iris_v2.line("ration" if iris.rations else "rations_out")
+            else:
+                message = engine.trp("-- Iris.v3 gave you a ration.", 5)
+            self.message = (engine.MESSAGE_TICKS, message)
         elif engine.stage56.take_iris_ration(self.player):
             self.iris_rescue_pending = True
             stop_repeat = True

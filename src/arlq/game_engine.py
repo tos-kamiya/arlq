@@ -1331,12 +1331,9 @@ def _resolve_contact(
     entity = current.entities[hit]
 
     if isinstance(entity, d.PartyMember):
-        if stage_num == 8 and entity.role == d.MEMBER_KNIGHT and not entity.returned_to_base:
-            returned = stage8.return_knight_to_base(floors, current, player, entity)
-            return _ContactResult(
-                trp("-- The Knight used a return talisman to reach base.", 5)
-                if returned else trp("-- There is no room for the Knight at base.", 5)
-            )
+        wounded_knight = stage_num == 8 and entity.role == d.MEMBER_KNIGHT
+        if wounded_knight and not d.has_member(player, d.MEMBER_IRIS_V3):
+            return _ContactResult(trp("-- The wounded Knight needs Iris.v3's potion.", 5))
         if (entity.role == d.MEMBER_JESTER
                 and player.level >= d.JESTER_DEPARTURE_LEVEL):
             if trace is not None:
@@ -1350,6 +1347,8 @@ def _resolve_contact(
         )
         if stage_num == 8:
             player.members.sort(key=lambda member: member.role == d.MEMBER_PLASTERER)
+        if wounded_knight:
+            result = trp("-- Iris.v3 healed the Knight, and the Knight joined you.", 5)
         if entity.role == d.MEMBER_IRIS_V2:
             result = iris_v2.line("rejoin" if rejoined else "join")
         if departed is not None:
@@ -2235,9 +2234,7 @@ def run_game(
             view_floor = session.floor[0]
             session.end_floor_pair_browse()
             ui.floor_view_reset_requested = False
-        if move == "wait" and session.calamity is not None:
-            move = (0, 0)
-        elif move == (0, 0):
+        if move == (0, 0):
             continue
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False

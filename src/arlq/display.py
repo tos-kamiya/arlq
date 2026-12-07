@@ -7,10 +7,9 @@ from . import defs as d
 
 
 def iris_rations_left(player: d.Player) -> int:
-    """Rations Iris.v2 (Stage 7) has left, shown as dots beside the LP gauge,
-    while she is in the party; 0 otherwise."""
+    """Rations of Iris.v2 or Iris.v3, shown as dots beside the LP gauge."""
     return next((member.rations for member in player.members
-                 if member.role == d.MEMBER_IRIS_V2), 0)
+                 if member.role in (d.MEMBER_IRIS_V2, d.MEMBER_IRIS_V3)), 0)
 
 
 # Status line marks for the treasure chest and the Stage 6 Dungeon Core,
@@ -315,7 +314,9 @@ def member_glyphs(player: d.Player) -> list[FieldGlyph]:
 
 def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
     knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
-    label = "K" if knights else ""
+    label = "I" if d.has_member(player, d.MEMBER_IRIS_V3) else ""
+    if knights:
+        label += "K"
     if knights >= 2:
         label += str(knights)
     if d.has_member(player, d.MEMBER_PLASTERER):
@@ -325,8 +326,8 @@ def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
         if (member.x, member.y) != (player.x, player.y)
         and 0 <= member.x < d.FIELD_WIDTH and 0 <= member.y < d.FIELD_HEIGHT
     )
-    if knights >= 2 and label.endswith("P") and len(positions) == 2:
-        label = "KP"
+    if knights >= 2 and len(positions) < len(label):
+        label = label.replace(str(knights), "", 1)
     return [
         FieldGlyph(x, y, glyph, "member")
         for (x, y), glyph in zip(positions, label)
