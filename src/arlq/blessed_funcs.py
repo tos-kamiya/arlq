@@ -277,6 +277,7 @@ class BlessedUI(BlessedSettingsMixin):
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
         calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
         *,
         clear: bool = True,
         dimmed: bool = False,
@@ -466,6 +467,10 @@ class BlessedUI(BlessedSettingsMixin):
                     put(x, y, display_cell if discovered else " ", color,
                         bg=background)
 
+        for (x, y), glyph in barricade_glyphs:
+            if show_entities or torched[y][x]:
+                put(x, y, glyph, "yellow", bg=cell_background(x, y))
+
         for (x, y), glyph in calamity_glyphs:
             put(x, y, glyph, "magenta", bold=True, bg=cell_background(x, y))
 
@@ -587,9 +592,14 @@ class BlessedUI(BlessedSettingsMixin):
             if is_bracket(entity, glyph):
                 bracket_owners.setdefault((glyph.x, glyph.y), set()).add(id(entity))
         occupied.update(point for point, owners in bracket_owners.items() if len(owners) > 1)
+        member_glyphs = []
         if not floor_view:
+            member_glyphs = (
+                ui_display.stage8_party_glyphs(player) if stage_num == 8
+                else ui_display.member_glyphs(player)
+            )
             occupied.add((px, py))
-            occupied.update((glyph.x, glyph.y) for glyph in ui_display.member_glyphs(player))
+            occupied.update((glyph.x, glyph.y) for glyph in member_glyphs)
             wall_break = ui_display.player_wall_break_glyph(player)
             if wall_break is not None:
                 occupied.add((wall_break.x, wall_break.y))
@@ -609,7 +619,7 @@ class BlessedUI(BlessedSettingsMixin):
                                and glyph.char in ("'", '"')))
 
         if not floor_view:
-            for glyph in ui_display.member_glyphs(player):
+            for glyph in member_glyphs:
                 paint(glyph)
             wall_break_glyph = ui_display.player_wall_break_glyph(player)
             if wall_break_glyph is not None:
@@ -744,6 +754,11 @@ class BlessedUI(BlessedSettingsMixin):
             x += self.term.length(text)
 
         add(ui_display.status_prefix(player, stage_num, turn, game_start_turn))
+        if stage_num == 8:
+            from .stage8 import KNIGHT_ROOMS
+
+            knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
+            add(f"C: Lv{d.STAGE8_CALAMITY_LEVEL}  K: {knights}/{len(KNIGHT_ROOMS)}  ")
         add(f"LP: {int(player.lp)} ")
         rations = ui_display.iris_rations_left(player)
         if rations:
@@ -808,6 +823,7 @@ class BlessedUI(BlessedSettingsMixin):
         companion: Optional[dict[str, Any]] = None,
         companion_above: bool = False,
         calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
     ):
         # Respawn glows are not drawn in the terminal.
         self._stage_num = stage_num
@@ -827,6 +843,7 @@ class BlessedUI(BlessedSettingsMixin):
             target_floors,
             dim_trail_markers,
             calamity_glyphs,
+            barricade_glyphs,
         )
         status_args = (
             player,

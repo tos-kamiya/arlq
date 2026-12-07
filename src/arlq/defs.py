@@ -191,6 +191,7 @@ MEMBER_JAVELIN_ELF = "Javelin Elf"
 MEMBER_HEALER = "Healer"
 MEMBER_ROGUE = "Rogue"
 MEMBER_KNIGHT = "Knight"
+MEMBER_PLASTERER = "Plasterer"
 MEMBER_DUNGEON_EXPLORER = "Dungeon Explorer"
 MEMBER_GUARDIAN = "Guardian"
 MEMBER_NOBLE = "Noble"
@@ -212,6 +213,8 @@ PARTY_LIMIT = 2
 IRIS_RATION_LP = 30
 MEMBER_STAGE_JESTER_EXP_MULTIPLIER = 1.5
 KNIGHT_INITIAL_LEVEL = 40
+STAGE8_CALAMITY_LEVEL = 400
+STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 JESTER_DEPARTURE_LEVEL = 100
 HEALER_MOVE_COST = 0.75
 HEALER_RESPAWN_COST = 3
@@ -222,7 +225,8 @@ RECRUITABLE_MEMBER_ROLES = (
 )
 MEMBER_GLYPHS = {
     MEMBER_JESTER: "J", MEMBER_HEALER: "H", MEMBER_ROGUE: "R",
-    MEMBER_KNIGHT: "K", MEMBER_DUNGEON_EXPLORER: "D", MEMBER_GUARDIAN: "G", MEMBER_NOBLE: "N",
+    MEMBER_KNIGHT: "K", MEMBER_PLASTERER: "P", MEMBER_DUNGEON_EXPLORER: "D",
+    MEMBER_GUARDIAN: "G", MEMBER_NOBLE: "N",
     MEMBER_YAWNING_CAT: "Y",
     MEMBER_FAIRY_SEER: "S",
     MEMBER_IRIS: "I",
@@ -596,6 +600,7 @@ class PartyMember(Entity):
         self.exploration_turns = 0
         self.origin_floor = origin_floor
         self.level: float = KNIGHT_INITIAL_LEVEL if role == MEMBER_KNIGHT else 0
+        self.returned_to_base = False
         # Iris's supplies. Entering a bridgehead refills both to capacity.
         self.ration_capacity: int = (
             STAGE7_IRIS_RATIONS if role == MEMBER_IRIS_V2 else int(role == MEMBER_IRIS))
@@ -724,6 +729,7 @@ class Player(Entity):
         self.known_elf_floors: set[str] = set()
         self.known_member_floors: dict[str, int] = {}
         self.joined_members: set[str] = set()
+        self.stack_knight_levels = False
         self.seen_members: set[str] = set()
         self.iris: Optional[PartyMember] = None
         # Shared progress for the elf stages, including Stage 3's W flag.
@@ -1152,13 +1158,11 @@ def current_player_attack(player: Player) -> float:
     Player's current attack power: level and equipped item, plus permanent
     bonuses from the Collector's flag and the Javelin Elf follower. Bonuses
     apply in every stage, and this shared calculation keeps combat and display
-    consistent. An accompanying Knight's level is added after equipment
-    and bonuses have been applied to the player's attack.
+    consistent. Knight levels are added after equipment and bonuses.
+    Stage 8 counts every Knight in the party.
     """
-    knight_level = next(
-        (member.level for member in player.members if member.role == MEMBER_KNIGHT),
-        0,
-    )
+    knights = (member.level for member in player.members if member.role == MEMBER_KNIGHT)
+    knight_level = sum(knights) if player.stack_knight_levels else next(knights, 0)
     if player.rescue_stage:
         value = player.level
         if player.item == ITEM_SWORD_X1_5:

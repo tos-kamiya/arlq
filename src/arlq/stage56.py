@@ -63,6 +63,8 @@ def recruit(
     current: Floor,
     player: d.Player,
     member: d.PartyMember,
+    *,
+    party_limit: int | None = d.PARTY_LIMIT,
 ) -> str:
     player.joined_members.add(member.role)
     player.seen_members.add(member.role)
@@ -70,7 +72,9 @@ def recruit(
         player.iris = member
     if member.origin_floor is not None:
         player.known_member_floors.setdefault(member.role, member.origin_floor + 1)
-    departed = player.members.pop(1) if len(player.members) == d.PARTY_LIMIT else None
+    departed = None
+    if party_limit is not None and len(player.members) == party_limit:
+        departed = player.members.pop(1)
     if departed is not None:
         player.seen_members.add(departed.role)
         player.known_member_floors.pop(departed.role, None)

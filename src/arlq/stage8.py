@@ -1,16 +1,24 @@
 """Stage 8 terrain and the Calamity’s movement rules."""
 
+from __future__ import annotations
+
 from collections import deque
 
 from . import defs as d
 from .arlq import create_field
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
+from .i18n import trp
 from .stage_types import Floor
 
 FLOOR_STRIDE = FIELD_HEIGHT - 1
 FLOOR_COUNT = 3
 SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
-MOVE_INTERVAL = 4
+MOVE_INTERVAL = 24
+# Floor, column and row of each Knight's room, in spawn order.
+KNIGHT_ROOMS = (
+    (0, 1, 0), (0, 4, 1), (1, 2, 0), (0, 3, 2),
+    (1, 4, 2), (2, 1, 1), (1, 0, 1), (2, 4, 1),
+)
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
 EXIT = (32, 0)
@@ -20,6 +28,7 @@ OPENINGS = ((EXIT[0],), (20, 54), (10, 54))
 BARRICADE = "B"
 RUBBLE = ":"
 BLOCKERS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, BARRICADE)
+BUILD_STEPS = 6
 
 
 def _shared_wall(openings: tuple[int, ...]) -> list[str]:
@@ -37,6 +46,83 @@ def floor_index(point: Point) -> int:
 def _calamity_cells(point: Point) -> tuple[Point, ...]:
     x, y = point
     return point, (x + 1, y), (x, y + 1), (x + 1, y + 1)
+
+
+def _room_boundary(point: Point) -> bool:
+    x, y = point
+    return y % (d.TILE_HEIGHT + 1) == 0 or (
+        (x - d.FIELD_X_MARGIN) % (d.TILE_WIDTH + 1) == 0
+    )
+
+
+class Construction:
+    def __init__(self) -> None:
+        self.walls: set[Point] = set()
+        self.rubble: set[Point] = set()
+        self.work: tuple[Point, Point, int] | None = None
+
+    def advance(
+        self, floors: list[Floor], player: d.Player, calamity: Calamity,
+        previous_floor: int, previous: Point,
+    ) -> tuple[int, str] | None:
+        floor = player.current_floor
+        offset = floor * FLOOR_STRIDE
+        point = (player.x, player.y + offset)
+        origin = (previous[0], previous[1] + offset)
+        work, self.work = self.work, None
+        if (not d.has_member(player, d.MEMBER_PLASTERER) or floor != previous_floor
+                or abs(point[0] - origin[0]) + abs(point[1] - origin[1]) != 1):
+            return None
+        if point in self.walls and point not in calamity.breaking:
+            self.walls.remove(point)
+            return 5, trp("-- The Plasterer opened the barricade.", 5)
+        occupied = _calamity_cells(calamity.position)
+
+        def can_build(target: Point) -> bool:
+            x, y = target
+            return (
+                target not in occupied and target not in self.walls and target not in self.rubble
+                and floors[floor].field[y - offset][x] == CHAR_FLOOR
+                and 0 < y - offset < FLOOR_STRIDE and _room_boundary(target)
+            )
+
+        if work is not None:
+            start, target, steps = work
+            expected = start if steps % 2 else target
+            if point == expected and can_build(target):
+                steps += 1
+                if steps == BUILD_STEPS:
+                    self.walls.add(target)
+                    return 5, trp("-- The Plasterer finished the barricade.", 5)
+                self.work = (start, target, steps)
+        if self.work is None and not _room_boundary(origin) and can_build(point):
+            self.work = (origin, point, 1)
+        if self.work is None:
+            return None
+        steps = self.work[2]
+        return 1, trp("-- Barricade construction: {steps}/6 steps.", 5).format(steps=steps)
+
+    def terrain(self, floors: list[Floor]) -> list[list[str]]:
+        field = [row for floor in floors[:-1] for row in floor.field[:-1]] + floors[-1].field
+        for y in {y for _, y in self.walls}:
+            field[y] = field[y].copy()
+        for x, y in self.walls:
+            field[y][x] = BARRICADE
+        return field
+
+    def glyphs(self, floor: Floor, index: int, show_sites: bool) -> tuple[tuple[Point, str], ...]:
+        top = index * FLOOR_STRIDE
+        markers = {}
+        if show_sites:
+            markers = {
+                (x, y): "+"
+                for y in range(1, FLOOR_STRIDE)
+                for x, cell in enumerate(floor.field[y])
+                if cell == CHAR_FLOOR and _room_boundary((x, y + top))
+            }
+        markers.update(((x, y - top), RUBBLE) for x, y in self.rubble if top < y < top + FLOOR_STRIDE)
+        markers.update(((x, y - top), BARRICADE) for x, y in self.walls if top < y < top + FLOOR_STRIDE)
+        return tuple(markers.items())
 
 
 def _shortest_route(
@@ -102,6 +188,8 @@ def _make_field() -> list[list[str]]:
 
 
 class Calamity:
+    level = d.STAGE8_CALAMITY_LEVEL
+
     def __init__(self, field: list[list[str]]):
         self.position = START
         self.original_field = [row.copy() for row in field]
@@ -186,11 +274,71 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
             down=down_stairs[0] if down_stairs else (0, 0),
             island=None, up_stairs=up_stairs, down_stairs=down_stairs,
         ))
-    return floors, d.Player(*START_PLAYER, 1, d.LP_INIT), Calamity(field)
+    floors[0].entities.append(d.PartyMember(
+        START_PLAYER[0] + 1, START_PLAYER[1], d.MEMBER_PLASTERER, origin_floor=0
+    ))
+    player = d.Player(*START_PLAYER, 1, d.LP_INIT)
+    player.stack_knight_levels = True
+    return floors, player, Calamity(field)
 
 
-def terrain(floors: list[Floor]) -> list[list[str]]:
-    return [row for floor in floors[:-1] for row in floor.field[:-1]] + floors[-1].field
+def spawn_knight(
+    floors: list[Floor], player: d.Player, calamity: Calamity, turn: int,
+) -> int | None:
+    number, remainder = divmod(turn, d.STAGE8_KNIGHT_SPAWN_INTERVAL)
+    if remainder or not 1 <= number <= len(KNIGHT_ROOMS):
+        return None
+    index, column, row = KNIGHT_ROOMS[number - 1]
+    floor = floors[index]
+    left = d.FIELD_X_MARGIN + column * (d.TILE_WIDTH + 1) + 1
+    top = row * (d.TILE_HEIGHT + 1) + 1
+    center = left + d.TILE_WIDTH // 2, top + d.TILE_HEIGHT // 2
+    occupied = {(entity.x, entity.y) for entity in floor.entities}
+    occupied.update(point for point, _ in glyphs(calamity, index))
+    if player.current_floor == index:
+        occupied.add((player.x, player.y))
+        occupied.update((member.x, member.y) for member in player.members)
+    candidates = [
+        (x, y) for y in range(top, top + d.TILE_HEIGHT)
+        for x in range(left, left + d.TILE_WIDTH)
+        if floor.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
+    ]
+    if not candidates:
+        return None
+    x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
+    floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
+    return index
+
+
+def return_knight_to_base(
+    floors: list[Floor], current: Floor, player: d.Player, knight: d.PartyMember,
+) -> bool:
+    base = floors[0]
+    bx, by = START_PLAYER
+    room_left = d.FIELD_X_MARGIN + 1 + (
+        (bx - d.FIELD_X_MARGIN - 1) // (d.TILE_WIDTH + 1)
+    ) * (d.TILE_WIDTH + 1)
+    occupied = {(entity.x, entity.y) for entity in base.entities} | {START_PLAYER}
+    if current is base:
+        occupied.add((player.x, player.y))
+        occupied.update((member.x, member.y) for member in player.members)
+    candidates = [
+        (x, y)
+        for y in range(1, d.TILE_HEIGHT + 1)
+        for x in range(room_left, room_left + d.TILE_WIDTH)
+        if base.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
+    ]
+    if not candidates:
+        return False
+    x, y = min(candidates, key=lambda point: abs(point[0] - bx) + abs(point[1] - by))
+    current.entities.remove(knight)
+    knight.x, knight.y = x, y
+    knight.returned_to_base = True
+    base.entities.append(knight)
+    base.seen[y][x] = 1
+    player.seen_members.add(d.MEMBER_KNIGHT)
+    player.known_member_floors[d.MEMBER_KNIGHT] = 1
+    return True
 
 
 def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:

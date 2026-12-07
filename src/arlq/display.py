@@ -123,7 +123,7 @@ def status_prefix(
     knight = next(
         (member for member in player.members if member.role == d.MEMBER_KNIGHT), None
     )
-    if knight is not None:
+    if knight is not None and stage_num != 8:
         text += f"K: {floor(knight.level)}  "
     if player.rescue_stage:
         text += f"ATK: {floor(d.current_player_attack(player))}  "
@@ -310,6 +310,22 @@ def member_glyphs(player: d.Player) -> list[FieldGlyph]:
         for member in reversed(player.members)
         if (member.x, member.y) != (player.x, player.y)
         and 0 <= member.x < d.FIELD_WIDTH and 0 <= member.y < d.FIELD_HEIGHT
+    ]
+
+
+def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
+    knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
+    label = "K" if knights else ""
+    if knights >= 2:
+        label += str(knights)
+    if d.has_member(player, d.MEMBER_PLASTERER):
+        label += d.MEMBER_GLYPHS[d.MEMBER_PLASTERER]
+    start = player.x + 1
+    if start + len(label) > d.FIELD_WIDTH:
+        start = player.x - len(label)
+    return [
+        FieldGlyph(start + offset, player.y, glyph, "member")
+        for offset, glyph in enumerate(label)
     ]
 
 

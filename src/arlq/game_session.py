@@ -58,6 +58,7 @@ class GameSession:
         self.initial_seed = rand.get_seed()
         self.single_floor_stage = stage_num in (1, 2)
         self.calamity = None
+        self.construction = None
         if self.single_floor_stage:
             self.floors, self.player = engine.build_single_floor(self.config, stage_num)
         elif stage_num == 6:
@@ -68,6 +69,7 @@ class GameSession:
             self.floors, self.player = engine.stage7.build(self.config)
         elif stage_num == 8:
             self.floors, self.player, self.calamity = stage8.build()
+            self.construction = stage8.Construction()
         else:
             self.floors, self.player = engine.build(
                 self.config.corridor_h_width,
@@ -126,7 +128,11 @@ class GameSession:
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
         if self.calamity is not None:
-            self.message = (12, f"Seed: {self.initial_seed}  Space: wait  V: track Calamity")
+            self.message = (
+                12,
+                engine.trp("Seed: {seed}  The vanguard fell. Rescue its Knights.", 5)
+                .format(seed=self.initial_seed),
+            )
         self._iris_intro_pending = stage_num == 7
         # Stage 7 two-floor view (presentation only, never traced). A UI that
         # can stack two floors sets floor_pair_view; see
@@ -273,8 +279,11 @@ class GameSession:
             ),
             **stage_draw_options,
         )
-        if self.calamity is not None:
+        if self.calamity is not None and self.construction is not None:
             options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
+            options["barricade_glyphs"] = self.construction.glyphs(
+                display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
+            )
         dark = self.last_expedition_dark.get(view_floor)
         if dark:
             options["dim_trail_markers"] = dark
@@ -639,12 +648,20 @@ class GameSession:
         if self.calamity is None:
             self.player.lp -= d.movement_lp_cost(self.player)
         else:
+            assert self.construction is not None
+            construction_message = self.construction.advance(
+                self.floors, self.player, self.calamity, floor_before_step, point_before_step
+            )
             point = (self.player.x, self.player.y)
             before = self.calamity.position
             contact = (self.floor[0] != floor_before_step or point != point_before_step) and any(
                 point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
             )
-            action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
+            breaking = set(self.calamity.breaking)
+            action = self.calamity.advance(self.construction.terrain(self.floors), self.turn)
+            if breaking and not self.calamity.breaking:
+                self.construction.rubble.update(breaking & self.construction.walls)
+                self.construction.walls.difference_update(breaking)
             if self.calamity.position == stage8.EXIT:
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
@@ -652,10 +669,18 @@ class GameSession:
                 contact = contact or any(
                     point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
                 )
+            spawn_floor = stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
             if contact:
                 self.message = (engine.MESSAGE_TICKS, "-- Contact with the Calamity.")
             elif action:
                 self.message = (engine.MESSAGE_TICKS, action)
+            elif construction_message:
+                self.message = construction_message
+            elif spawn_floor is not None:
+                self.message = (
+                    engine.MESSAGE_TICKS,
+                    engine.trp("-- A Knight appeared on floor {n}.", 5).format(n=spawn_floor + 1),
+                )
         bridgehead_entered = False
         if not isinstance(step_result, engine._RewindRequest):
             bridgehead_entered = engine.bridgehead.recover_at_bridgehead(

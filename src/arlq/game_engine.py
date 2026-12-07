@@ -1331,6 +1331,12 @@ def _resolve_contact(
     entity = current.entities[hit]
 
     if isinstance(entity, d.PartyMember):
+        if stage_num == 8 and entity.role == d.MEMBER_KNIGHT and not entity.returned_to_base:
+            returned = stage8.return_knight_to_base(floors, current, player, entity)
+            return _ContactResult(
+                trp("-- The Knight used a return talisman to reach base.", 5)
+                if returned else trp("-- There is no room for the Knight at base.", 5)
+            )
         if (entity.role == d.MEMBER_JESTER
                 and player.level >= d.JESTER_DEPARTURE_LEVEL):
             if trace is not None:
@@ -1339,7 +1345,11 @@ def _resolve_contact(
         departed = (player.members[1] if stage_num in (6, 7)
                     and len(player.members) == d.PARTY_LIMIT else None)
         rejoined = entity.role in player.joined_members
-        result = stage56.recruit(current, player, entity)
+        result = stage56.recruit(
+            current, player, entity, party_limit=None if stage_num == 8 else d.PARTY_LIMIT
+        )
+        if stage_num == 8:
+            player.members.sort(key=lambda member: member.role == d.MEMBER_PLASTERER)
         if entity.role == d.MEMBER_IRIS_V2:
             result = iris_v2.line("rejoin" if rejoined else "join")
         if departed is not None:
