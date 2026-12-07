@@ -758,7 +758,7 @@ class BlessedUI(BlessedSettingsMixin):
             from .stage8 import KNIGHT_ROOMS
 
             knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
-            add(f"C: Lv{d.STAGE8_CALAMITY_LEVEL}  K: {knights}/{len(KNIGHT_ROOMS)}  ")
+            add(f"K: {knights}/{len(KNIGHT_ROOMS)}  ")
         add(f"LP: {int(player.lp)} ")
         rations = ui_display.iris_rations_left(player)
         if rations:

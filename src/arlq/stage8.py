@@ -5,26 +5,29 @@ from __future__ import annotations
 from collections import deque
 
 from . import defs as d
-from .arlq import create_field
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
 from .i18n import trp
+from .stage_maze import generate_floor_field, tile_at
 from .stage_types import Floor
+from .stage_world import _has_spawn_position, _spawn
+from .utils import player_spawn_exclusion, rand
 
 FLOOR_STRIDE = FIELD_HEIGHT - 1
-FLOOR_COUNT = 3
+FLOOR_COUNT = len(d.STAGE8_ROSTER)
 SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
-MOVE_INTERVAL = 24
-# Floor, column and row of each Knight's room, in spawn order.
-KNIGHT_ROOMS = (
-    (0, 1, 0), (0, 4, 1), (1, 2, 0), (0, 3, 2),
-    (1, 4, 2), (2, 1, 1), (1, 0, 1), (2, 4, 1),
+MOVE_INTERVAL = 12
+EXTRA_CORRIDORS = 3
+# Floor, column and row in spawn order. None means a random room on 1F.
+KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
+    None, None, (1, 2, 0), (2, 3, 2),
+    (1, 4, 2), (3, 1, 1), (2, 0, 1), (3, 4, 1),
 )
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
 EXIT = (32, 0)
 START_PLAYER = (EXIT[0], 1)
 DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
-OPENINGS = ((EXIT[0],), (20, 54), (10, 54))
+OPENINGS = ((EXIT[0],), (20, 54), (10, 54), (20, 54))
 BARRICADE = "B"
 RUBBLE = ":"
 BLOCKERS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, BARRICADE)
@@ -168,8 +171,17 @@ def _has_initial_routes(field: list[list[str]]) -> bool:
 def _make_field() -> list[list[str]]:
     # Three-cell doorways leave room for the 2x2 footprint at clipped room corners.
     field: list[list[str]] = []
-    for _ in range(FLOOR_COUNT):
-        floor_field, _, _ = create_field(3, 3, "#")
+    for index, openings in enumerate(OPENINGS):
+        south_openings = OPENINGS[index + 1] if index + 1 < FLOOR_COUNT else (START[0],)
+        floor_field, *_ = generate_floor_field(
+            up_point=(openings[0], 1),
+            down_point=(south_openings[0], FLOOR_STRIDE - 1),
+            corridor_h_width=3,
+            corridor_v_width=3,
+            island_room_count=0,
+            filled_room_count=0,
+            extra_corridors=EXTRA_CORRIDORS,
+        )
         field.extend(floor_field[:-1])
     field.append(_shared_wall(()))
     for floor, openings in enumerate(OPENINGS):
@@ -279,33 +291,76 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
     ))
     player = d.Player(*START_PLAYER, 1, d.LP_INIT)
     player.stack_knight_levels = True
-    return floors, player, Calamity(field)
+    calamity = Calamity(field)
+    for room in KNIGHT_ROOMS[:d.STAGE8_INITIAL_KNIGHTS]:
+        _place_knight(floors, player, calamity, room)
+    for index, (floor, roster) in enumerate(zip(floors, d.STAGE8_ROSTER, strict=True)):
+        avoid = {point for point, _ in glyphs(calamity, index)}
+        if index == 0:
+            avoid.update(player_spawn_exclusion(START_PLAYER))
+        for fairy in d.FAIRY_TRIBES:
+            if fairy.char != "l":
+                _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
+        for char, count, empowered in roster:
+            for _ in range(count):
+                if not _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
+                    break
+                _spawn(floor.entities, floor.field, char, avoid,
+                       floor_index=index, empowered=empowered)
+    return floors, player, calamity
 
 
 def spawn_knight(
     floors: list[Floor], player: d.Player, calamity: Calamity, turn: int,
 ) -> int | None:
     number, remainder = divmod(turn, d.STAGE8_KNIGHT_SPAWN_INTERVAL)
-    if remainder or not 1 <= number <= len(KNIGHT_ROOMS):
+    room_index = d.STAGE8_INITIAL_KNIGHTS + number - 1
+    if remainder or number < 1 or room_index >= len(KNIGHT_ROOMS):
         return None
-    index, column, row = KNIGHT_ROOMS[number - 1]
+    return _place_knight(floors, player, calamity, KNIGHT_ROOMS[room_index])
+
+
+def _place_knight(
+    floors: list[Floor], player: d.Player, calamity: Calamity,
+    room: tuple[int, int, int] | None,
+) -> int | None:
+    index = room[0] if room is not None else 0
     floor = floors[index]
-    left = d.FIELD_X_MARGIN + column * (d.TILE_WIDTH + 1) + 1
-    top = row * (d.TILE_HEIGHT + 1) + 1
-    center = left + d.TILE_WIDTH // 2, top + d.TILE_HEIGHT // 2
     occupied = {(entity.x, entity.y) for entity in floor.entities}
     occupied.update(point for point, _ in glyphs(calamity, index))
     if player.current_floor == index:
         occupied.add((player.x, player.y))
         occupied.update((member.x, member.y) for member in player.members)
-    candidates = [
-        (x, y) for y in range(top, top + d.TILE_HEIGHT)
-        for x in range(left, left + d.TILE_WIDTH)
-        if floor.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
-    ]
-    if not candidates:
-        return None
-    x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
+    if room is None:
+        knight_rooms = {
+            tile_at((entity.x, entity.y)) for entity in floor.entities
+            if isinstance(entity, d.PartyMember) and entity.role == d.MEMBER_KNIGHT
+        }
+        bx, by = START_PLAYER
+        candidates = [
+            (x, y) for y in range(1, FLOOR_STRIDE)
+            for x, cell in enumerate(floor.field[y])
+            if cell == CHAR_FLOOR and (x, y) not in occupied
+            and abs(x - bx) + abs(y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
+            and tile_at((x, y)) not in knight_rooms
+            and not _room_boundary((x, y))
+        ]
+        if not candidates:
+            return None
+        x, y = rand.choice(candidates)
+    else:
+        _, column, row = room
+        left = d.FIELD_X_MARGIN + column * (d.TILE_WIDTH + 1) + 1
+        top = row * (d.TILE_HEIGHT + 1) + 1
+        center = left + d.TILE_WIDTH // 2, top + d.TILE_HEIGHT // 2
+        candidates = [
+            (x, y) for y in range(top, top + d.TILE_HEIGHT)
+            for x in range(left, left + d.TILE_WIDTH)
+            if floor.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
+        ]
+        if not candidates:
+            return None
+        x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
     floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
     return index
 

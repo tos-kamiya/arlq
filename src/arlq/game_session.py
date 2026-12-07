@@ -645,9 +645,8 @@ class GameSession:
             ]
             self.trace_known_monsters_recorded = set(self.player.known_monsters)
         self.turn += 1
-        if self.calamity is None:
-            self.player.lp -= d.movement_lp_cost(self.player)
-        else:
+        self.player.lp -= d.movement_lp_cost(self.player)
+        if self.calamity is not None:
             assert self.construction is not None
             construction_message = self.construction.advance(
                 self.floors, self.player, self.calamity, floor_before_step, point_before_step

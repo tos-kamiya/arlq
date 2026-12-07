@@ -2140,7 +2140,10 @@ def _stage_draw_options(
     if single_floor_stage:
         return {}
     if stage_num == 8:
-        return {"floor_label": f"{view_floor + 1}/{len(floors)}"}
+        return {
+            "floor_label": f"{view_floor + 1}/{len(floors)}",
+            "stage_roster": d.STAGE8_ROSTER_TRIBES,
+        }
     if stage_num in (5, 6, 7):
         return {
             "stage_roster": (d.STAGE7_ROSTER_TRIBES if stage_num == 7
