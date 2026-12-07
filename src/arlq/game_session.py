@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from . import defs as d
 from . import game_engine as engine
+from . import stage8
 from .arlq import GameConfig
 from .game_events import (Escaped, FloorChanged, GameEvent, IrisRation, PlayerRespawned, Rewound,
                           _emit)
@@ -56,6 +57,7 @@ class GameSession:
         self.stage_num = stage_num
         self.initial_seed = rand.get_seed()
         self.single_floor_stage = stage_num in (1, 2)
+        self.calamity = None
         if self.single_floor_stage:
             self.floors, self.player = engine.build_single_floor(self.config, stage_num)
         elif stage_num == 6:
@@ -64,6 +66,8 @@ class GameSession:
             self.floors, self.player = engine.stage5.build_member_trial()
         elif stage_num == 7:
             self.floors, self.player = engine.stage7.build(self.config)
+        elif stage_num == 8:
+            self.floors, self.player, self.calamity = stage8.build()
         else:
             self.floors, self.player = engine.build(
                 self.config.corridor_h_width,
@@ -93,7 +97,7 @@ class GameSession:
         self.iris_chatter = IrisChatter()
         self.replay_context = (
             engine.ReplayContext(self.stage_num, self.initial_seed, self.config)
-            if not self.single_floor_stage
+            if not self.single_floor_stage and self.calamity is None
             else None
         )
         self.game_start_turn = 0
@@ -121,6 +125,8 @@ class GameSession:
         self.queue: engine.Counter[tuple[int, str]] = engine.Counter()
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
+        if self.calamity is not None:
+            self.message = (12, f"Seed: {self.initial_seed}  Space: wait  V: track Calamity")
         self._iris_intro_pending = stage_num == 7
         # Stage 7 two-floor view (presentation only, never traced). A UI that
         # can stack two floors sets floor_pair_view; see
@@ -267,6 +273,8 @@ class GameSession:
             ),
             **stage_draw_options,
         )
+        if self.calamity is not None:
+            options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
         dark = self.last_expedition_dark.get(view_floor)
         if dark:
             options["dim_trail_markers"] = dark
@@ -419,7 +427,7 @@ class GameSession:
             return TurnResult(False, self.message, True, floor_before, floor_before)
         if self.phase == "playing" and self.player.lp <= 0 and not self.iris_rescue_pending:
             self._finish()
-        if self.phase != "playing" or move == (0, 0):
+        if self.phase != "playing" or (move == (0, 0) and self.calamity is None):
             return TurnResult(False, self.message, False, floor_before, floor_before)
         stop_repeat = False
         events: list[GameEvent] | None = [] if collect_events else None
@@ -628,7 +636,26 @@ class GameSession:
             ]
             self.trace_known_monsters_recorded = set(self.player.known_monsters)
         self.turn += 1
-        self.player.lp -= d.movement_lp_cost(self.player)
+        if self.calamity is None:
+            self.player.lp -= d.movement_lp_cost(self.player)
+        else:
+            point = (self.player.x, self.player.y)
+            before = self.calamity.position
+            contact = (self.floor[0] != floor_before_step or point != point_before_step) and any(
+                point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
+            )
+            action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
+            if self.calamity.position == stage8.EXIT:
+                self._finish()
+                return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
+            if self.calamity.position != before:
+                contact = contact or any(
+                    point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
+                )
+            if contact:
+                self.message = (engine.MESSAGE_TICKS, "-- Contact with the Calamity.")
+            elif action:
+                self.message = (engine.MESSAGE_TICKS, action)
         bridgehead_entered = False
         if not isinstance(step_result, engine._RewindRequest):
             bridgehead_entered = engine.bridgehead.recover_at_bridgehead(
@@ -740,7 +767,9 @@ class GameSession:
         self.outcome = "win" if won else "time_up" if time_up else "lose"
         if self.trace is not None:
             self.trace.set_outcome("win" if won else "lose")
-        if time_up:
+        if self.calamity is not None and self.calamity.position == stage8.EXIT:
+            self.message = (-1, ">> Game over: The Calamity reached the surface! <<")
+        elif time_up:
             self.message = (
                 -1,
                 engine.trp(">> The Dungeon Core ran wild and the capital fell! <<", 9),

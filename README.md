@@ -505,6 +505,12 @@ The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–
 
 </details>
 
+### Stage 8 prototype
+
+Run `arlq-cli --stage 8` to try the Calamity in the regular game loop. The Calamity (`C` and three `c` cells) starts on 3F and moves every four turns, even when you are on another floor. Reaching the north edge of 1F triggers game over.
+
+Use Space to wait and V to switch between tracking the Calamity and viewing your own floor. M shows the map. The opening message shows the seed. Use `arlq-cli --stage 8 --seed 12345` to reproduce a map. Contact displays a message. Combat with the Calamity, barricade construction, and hunger are outside this integration trial.
+
 ## Troubleshooting
 
 ### The player flickers back to the previous cell (Linux, Wayland)

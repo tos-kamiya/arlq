@@ -6,7 +6,7 @@ from collections import Counter
 from copy import deepcopy
 from typing import Any, Optional, Union
 
-from . import bridgehead, iris_v2, stage5, stage6, stage7, stage56
+from . import bridgehead, iris_v2, stage5, stage6, stage7, stage8, stage56
 from . import defs as d
 from . import display as ui_display
 from .arlq import (
@@ -1668,12 +1668,12 @@ def _process_multi_floor_turn(
         wall_result = _move_player(direction, current, player, trace=trace)
     # A wall broken on a floor seam (by sword, Rogue, or a Pegasus landing on
     # a Golem wall) opens as the shared stair. open_seam ignores other cells.
-    if (stage_num == 7 and wall_result is not None
+    if (stage_num in (7, 8) and wall_result is not None
             and wall_result.result in ("sword_break", "golem_wall_break",
                                        "pegasus_phase")):
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     crossing_seam = (
-        stage_num == 7 and wall_result is not None
+        stage_num in (7, 8) and wall_result is not None
         and wall_result.result == "blocked"
         and stage7.pushes_across_seam(current, previous, direction)
     )
@@ -1976,7 +1976,7 @@ def _process_multi_floor_turn(
             or (movement_destination == previous and not crossing_seam)
             # Stage 7 seam stairs sit side by side: stepping along them
             # from one to the next keeps the player on this floor.
-            or (stage_num == 7 and player.y == previous[1] and not crossing_seam)
+            or (stage_num in (7, 8) and player.y == previous[1] and not crossing_seam)
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
@@ -2129,6 +2129,8 @@ def _stage_draw_options(
 ) -> dict[str, Any]:
     if single_floor_stage:
         return {}
+    if stage_num == 8:
+        return {"floor_label": f"{view_floor + 1}/{len(floors)}"}
     if stage_num in (5, 6, 7):
         return {
             "stage_roster": (d.STAGE7_ROSTER_TRIBES if stage_num == 7
@@ -2174,6 +2176,7 @@ def run_game(
     )
     session.floor_pair_view = bool(getattr(ui, "supports_floor_pair_view", False))
     view_floor = 0
+    track_calamity = False
     while session.phase == "playing":
         if session.player.lp <= 0 and not session.iris_rescue_pending:
             _stop_movement_repeat(ui)
@@ -2188,6 +2191,13 @@ def run_game(
             )
         )
         move = ui.input_direction()
+        if session.calamity is not None and move == "v":
+            track_calamity = not track_calamity
+            view_floor = (
+                stage8.floor_index(session.calamity.position)
+                if track_calamity else session.floor[0]
+            )
+            continue
         using_return_key = move == "b"
         if using_return_key:
             move = session.return_direction()
@@ -2212,11 +2222,14 @@ def run_game(
             view_floor = session.floor[0]
             session.end_floor_pair_browse()
             ui.floor_view_reset_requested = False
-        if move == (0, 0):
+        if move == "wait" and session.calamity is not None:
+            move = (0, 0)
+        elif move == (0, 0):
             continue
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False
         if not using_return_key and getattr(ui, "shift_direction", False):
+            track_calamity = False
             if session.shows_floor_pairs():
                 if move[1]:
                     session.shift_floor_pair(move[1])
@@ -2253,12 +2266,15 @@ def run_game(
             if iris_ration_events(result):
                 ui.draw_stage(**session.view(result.floor_after))
                 play_iris_ration(ui, result)
-        view_floor = result.floor_after
+        view_floor = (
+            stage8.floor_index(session.calamity.position)
+            if track_calamity and session.calamity is not None else result.floor_after
+        )
     calamity = session.core_calamity()
     present_calamity = getattr(ui, "present_core_calamity", None)
     if calamity is not None and present_calamity is not None:
         present_calamity(*calamity)
-    view_floor = session.floor[0]
+    view_floor = session.floor[0] if session.calamity is None else view_floor
     while True:
         ui.draw_stage(
             **session.view(view_floor, map_mode=getattr(ui, "map_mode", False))

@@ -276,6 +276,7 @@ class BlessedUI(BlessedSettingsMixin):
         decor: Optional[list[list[str]]] = None,
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
+        calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
         *,
         clear: bool = True,
         dimmed: bool = False,
@@ -464,6 +465,9 @@ class BlessedUI(BlessedSettingsMixin):
                     background = cell_background(x, y)
                     put(x, y, display_cell if discovered else " ", color,
                         bg=background)
+
+        for (x, y), glyph in calamity_glyphs:
+            put(x, y, glyph, "magenta", bold=True, bg=cell_background(x, y))
 
         for (x, y), glyph in (d_gates or {}).items():
             if field[y][x] == d.CHAR_D_GATE:
@@ -803,8 +807,10 @@ class BlessedUI(BlessedSettingsMixin):
         view_floor: Optional[int] = None,
         companion: Optional[dict[str, Any]] = None,
         companion_above: bool = False,
+        calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
     ):
         # Respawn glows are not drawn in the terminal.
+        self._stage_num = stage_num
         show_entities = show_entities or self.map_mode
         companion_args = None
         if companion is not None:
@@ -820,6 +826,7 @@ class BlessedUI(BlessedSettingsMixin):
             decor,
             target_floors,
             dim_trail_markers,
+            calamity_glyphs,
         )
         status_args = (
             player,
@@ -969,6 +976,11 @@ class BlessedUI(BlessedSettingsMixin):
         self.shift_direction = False
         while True:
             key = self._read_key()
+            if getattr(self, "_stage_num", 0) == 8:
+                if str(key) == " ":
+                    return "wait"
+                if str(key).lower() == "v":
+                    return "v"
             if str(key).lower() == "b":
                 return "b"
             if key.code == self.term.KEY_ESCAPE or str(key).lower() == "q":

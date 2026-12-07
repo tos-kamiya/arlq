@@ -144,9 +144,13 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         help="Replay the last stage with the same seed.",
     )
     general.add_argument(
-        "--stage", action="store", type=int, default=0, help="Stage (1 through 6)."
+        "--stage", action="store", type=int, default=0,
+        help="Stage (1 through 7, or 8 for the terminal prototype).",
     )
-    general.add_argument("--seed", action="store", help="Seed value or seed string")
+    general.add_argument(
+        "--seed", action="store",
+        help="Seed value or seed string. Use an integer with --stage 8.",
+    )
     g = general.add_mutually_exclusive_group()
     g.add_argument("-T", "--large-torch", action="store_true", help="Large torch.")
     g.add_argument("-t", "--small-torch", action="store_true", help="Small torch.")
@@ -260,8 +264,13 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
 
     set_language(args.lang)
 
-    if args.stage != 0 and args.stage not in d.PLAYABLE_STAGE_NUMBERS:
-        parser.error("--stage must be 1, 2, 3, 4, 5, 6, or 7")
+    if args.stage == 8:
+        if not args.terminal:
+            parser.error("--stage 8 requires terminal mode (arlq-cli)")
+        if args.rematch or args.trace_output:
+            parser.error("--stage 8 does not support --rematch or --output")
+    elif args.stage != 0 and args.stage not in d.PLAYABLE_STAGE_NUMBERS:
+        parser.error("--stage must be between 1 and 8")
 
     if args.continue_trace and not args.trace_path:
         parser.error("--continue requires --trace")
@@ -344,6 +353,11 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
                     file=sys.stderr,
                 )
             args.stage = rematch_stage
+        elif args.stage == 8 and args.seed is not None:
+            try:
+                args.seed = int(args.seed)
+            except ValueError:
+                parser.error("--stage 8 requires an integer --seed")
         elif args.seed is not None:
             # Check if any conflicting flags are provided
             if any(
@@ -375,7 +389,9 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         game_config = replace(game_config, include_iris=False)
 
     trace_recorder: Optional[TraceRecorder] = None
-    if trace_data is None or args.continue_trace or args.checkpoint_index is not None:
+    if args.stage != 8 and (
+        trace_data is None or args.continue_trace or args.checkpoint_index is not None
+    ):
         trace_recorder = TraceRecorder(
             params={
                 "stage": args.stage,
@@ -422,7 +438,7 @@ def main(terminal_only=False, sprites_only=False):
                 seed_str,
                 args.stage,
                 args.debug_show_entities,
-                args.seed,
+                args.seed if args.stage != 8 else None,
                 trace=trace_recorder,
                 config=game_config,
             )
