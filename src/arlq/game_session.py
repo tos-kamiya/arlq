@@ -281,6 +281,7 @@ class GameSession:
         )
         if self.calamity is not None and self.construction is not None:
             options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
+            options["calamity_route"] = stage8.route_on_floor(self.calamity, view_floor)
             options["barricade_glyphs"] = self.construction.glyphs(
                 display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
             )

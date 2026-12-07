@@ -278,6 +278,7 @@ class BlessedUI(BlessedSettingsMixin):
         dim_trail_markers: Optional[set[d.Point]] = None,
         calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        calamity_route: tuple[d.Point, ...] = (),
         *,
         clear: bool = True,
         dimmed: bool = False,
@@ -306,6 +307,7 @@ class BlessedUI(BlessedSettingsMixin):
             bg: Optional[str] = None,
             rank: bool = False,
             target: Optional[BlessedMap] = None,
+            keep_color: bool = False,
         ):
             if y == skip_row and target is None:
                 return
@@ -314,7 +316,7 @@ class BlessedUI(BlessedSettingsMixin):
                 text = target.rank_text(text)
             output.append(target.map_text(
                 x, y, text, lambda value: self._style(
-                    value, None if render_monochrome else color, bold, dim or dimmed,
+                    value, None if render_monochrome and not keep_color else color, bold, dim or dimmed,
                     None if render_monochrome else bg,
                 ),
             ))
@@ -467,7 +469,17 @@ class BlessedUI(BlessedSettingsMixin):
                     put(x, y, display_cell if discovered else " ", color,
                         bg=background)
 
+        route_cells = {
+            (x, y) for x, y in calamity_route
+            if field[y][x] in (d.CHAR_FLOOR, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
+        }
+        for x, y in calamity_route:
+            if (x, y) in route_cells:
+                put(x, y, ".", "red", bg=cell_background(x, y), keep_color=True)
+
         for (x, y), glyph in barricade_glyphs:
+            if glyph == "+" and (x, y) in route_cells:
+                continue
             if show_entities or torched[y][x]:
                 put(x, y, glyph, "yellow", bg=cell_background(x, y))
 
@@ -824,6 +836,7 @@ class BlessedUI(BlessedSettingsMixin):
         companion_above: bool = False,
         calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        calamity_route: tuple[d.Point, ...] = (),
     ):
         # Respawn glows are not drawn in the terminal.
         self._stage_num = stage_num
@@ -844,6 +857,7 @@ class BlessedUI(BlessedSettingsMixin):
             dim_trail_markers,
             calamity_glyphs,
             barricade_glyphs,
+            calamity_route,
         )
         status_args = (
             player,

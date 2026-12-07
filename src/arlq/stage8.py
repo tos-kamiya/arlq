@@ -418,3 +418,10 @@ def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
         for (x, y), glyph in zip(_calamity_cells(calamity.position), "Cccc")
         if top <= y < top + FIELD_HEIGHT
     )
+
+
+def route_on_floor(calamity: Calamity, floor: int) -> tuple[Point, ...]:
+    if floor != floor_index(calamity.position):
+        return ()
+    top = floor * FLOOR_STRIDE
+    return tuple((x, y - top) for x, y in calamity.route if top <= y < top + FIELD_HEIGHT)
