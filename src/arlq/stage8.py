@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 
 from . import defs as d
+from .arlq import iterate_ellipse_points
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
 from .i18n import trp
 from .stage_maze import generate_floor_field, tile_at
@@ -312,18 +313,18 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
 
 def spawn_knight(
     floors: list[Floor], player: d.Player, calamity: Calamity, turn: int,
-) -> int | None:
+) -> None:
     number, remainder = divmod(turn, d.STAGE8_KNIGHT_SPAWN_INTERVAL)
     room_index = d.STAGE8_INITIAL_KNIGHTS + number - 1
     if remainder or number < 1 or room_index >= len(KNIGHT_ROOMS):
-        return None
-    return _place_knight(floors, player, calamity, KNIGHT_ROOMS[room_index])
+        return
+    _place_knight(floors, player, calamity, KNIGHT_ROOMS[room_index])
 
 
 def _place_knight(
     floors: list[Floor], player: d.Player, calamity: Calamity,
     room: tuple[int, int, int] | None,
-) -> int | None:
+) -> None:
     index = room[0] if room is not None else 0
     floor = floors[index]
     occupied = {(entity.x, entity.y) for entity in floor.entities}
@@ -346,7 +347,7 @@ def _place_knight(
             and not _room_boundary((x, y))
         ]
         if not candidates:
-            return None
+            return
         x, y = rand.choice(candidates)
     else:
         _, column, row = room
@@ -359,10 +360,11 @@ def _place_knight(
             if floor.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
         ]
         if not candidates:
-            return None
+            return
         x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
     floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
-    return index
+    for sx, sy in iterate_ellipse_points(x, y, radius=2, width_expansion_ratio=1.0):
+        floor.seen[sy][sx] = 1
 
 
 def return_knight_to_base(

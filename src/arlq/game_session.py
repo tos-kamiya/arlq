@@ -668,18 +668,13 @@ class GameSession:
                 contact = contact or any(
                     point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
                 )
-            spawn_floor = stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
+            stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
             if contact:
                 self.message = (engine.MESSAGE_TICKS, "-- Contact with the Calamity.")
             elif action:
                 self.message = (engine.MESSAGE_TICKS, action)
             elif construction_message:
                 self.message = construction_message
-            elif spawn_floor is not None:
-                self.message = (
-                    engine.MESSAGE_TICKS,
-                    engine.trp("-- A Knight appeared on floor {n}.", 5).format(n=spawn_floor + 1),
-                )
         bridgehead_entered = False
         if not isinstance(step_result, engine._RewindRequest):
             bridgehead_entered = engine.bridgehead.recover_at_bridgehead(
