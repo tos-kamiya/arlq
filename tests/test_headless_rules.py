@@ -1329,15 +1329,26 @@ def test_caltrop_plant_rank_two_spreads_one_tile_farther(rank):
     )
 
 
-def test_fairy_identity_is_tracked_on_the_instance():
+@pytest.mark.parametrize("stage_num", [1, 3, 8])
+def test_fairy_identity_is_shared_by_type_within_its_floor(stage_num):
     player = d.Player(2, 2, 100, 90)
-    fairy = d.Fairy(3, 2, d.CHAR_TO_FAIRY_TRIBE["n"])
-    floors, _ = stage3_state(player, [fairy])
+    fairy = d.Fairy(3, 2, d.CHAR_TO_FAIRY_TRIBE["p"])
+    same_type = d.Fairy(5, 2, d.CHAR_TO_FAIRY_TRIBE["p"])
+    different_type = d.Fairy(6, 2, d.CHAR_TO_FAIRY_TRIBE["n"])
+    other_floor = d.Fairy(5, 2, d.CHAR_TO_FAIRY_TRIBE["p"])
+    floors, _ = stage3_state(player, [fairy, same_type, different_type])
+    lower_floors, _ = stage3_state(player, [other_floor])
+    if stage_num != 1:
+        floors.extend(lower_floors)
 
-    run_stage3_keys("R", floors, player, [0], [(2, 2)], Counter(), stage_num=1)
+    run_stage3_keys("R", floors, player, [0], [(2, 2)], Counter(), stage_num=stage_num)
 
     assert player.fairy is fairy
     assert fairy.revealed
+    assert same_type.revealed
+    assert not different_type.revealed
+    assert not other_floor.revealed
+    assert player.known_fairies_by_floor == {0: {"p"}}
 
 
 @pytest.mark.parametrize("char", [d.CHAR_DRAGON, d.CHAR_FIRE_DRAKE, "W"])
@@ -1581,7 +1592,7 @@ def test_stage2_spawns_a_monster_decoy_instead_of_an_elf():
     assert not isinstance(high_elf, d.Elf)
 
 
-def test_loop_fairy_rewinds_world_and_per_instance_fairy_knowledge(monkeypatch):
+def test_loop_fairy_rewinds_world_and_preserves_fairy_knowledge(monkeypatch):
     player = d.Player(2, 2, 100, 90)
     player.known_monsters = {"a", "W"}
     player.known_c_floors = {2}
@@ -1592,6 +1603,7 @@ def test_loop_fairy_rewinds_world_and_per_instance_fairy_knowledge(monkeypatch):
     loop = d.Fairy(3, 2, d.CHAR_TO_FAIRY_TRIBE["l"])
     known_fairy = d.Fairy(4, 2, d.CHAR_TO_FAIRY_TRIBE["n"])
     known_fairy.revealed = True
+    player.known_fairies_by_floor = {0: {"n"}}
     current_treasure = d.Treasure(5, 2, "TW")
     current_treasure.unlocked = True
     current_floors, current_field = stage3_state(
@@ -1646,7 +1658,8 @@ def test_loop_fairy_rewinds_world_and_per_instance_fairy_knowledge(monkeypatch):
         for entity in current_floors[0].entities
         if isinstance(entity, d.Fairy) and entity.tribe.char == "n"
     )
-    assert not restored_fairy.revealed
+    assert restored_fairy.revealed
+    assert player.known_fairies_by_floor == {0: {"l", "n"}}
     assert player.elf_stage_floors == {"I": 1, "J": 3, "K": 2, "H": 1}
     assert not player.stage_won
     assert len(current_floors[0].entities) == 3

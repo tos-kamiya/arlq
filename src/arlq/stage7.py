@@ -450,9 +450,9 @@ def _hurlhorn_flights(current: Floor, point: d.Point, axis: d.Point) -> list[lis
 
 
 def _place_hurlhorns(
-    current: Floor, count: int, avoid: set[d.Point], *, axis: d.Point = (0, 1),
+    current: Floor, count: int, avoid: set[d.Point], *, axis: d.Point = (0, 1), rank: int = 2,
 ) -> None:
-    """Place lone h' off existing flight paths, preferring long throws along the axis."""
+    """Place lone Hurlhorns off existing flight paths, preferring long throws along the axis."""
     for _ in range(count):
         monsters = {(e.x, e.y) for e in current.entities if isinstance(e, d.Monster)}
         flown = {point for e in current.entities
@@ -476,7 +476,7 @@ def _place_hurlhorns(
             x, y = rand.choice(sorted(good))
         else:
             x, y = max(sorted(candidates), key=lambda point: reach[point])
-        current.entities.append(d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2))
+        current.entities.append(d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=rank))
 
 
 def _shuffled(items):

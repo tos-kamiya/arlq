@@ -4,7 +4,7 @@ import pytest
 
 from arlq import defs as d
 from arlq import game_engine, stage7, stage8, stage56
-from arlq.game_events import Combat, Hurled
+from arlq.game_events import Combat, Hurled, PlayerRespawned
 from arlq.game_session import GameSession
 from arlq.stage_types import Floor
 from arlq.trace import TraceRecorder
@@ -16,45 +16,50 @@ def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
     for floor in session.floors:
         for row in floor.seen:
             row[:] = [1] * len(row)
-    assert not session.view(4)["calamity_route"]
+    assert not session.view(3)["calamity_route"]
 
     field = stage8.terrain(session.floors)
     rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
     all_seen = {index: rooms.copy() for index in range(len(session.floors))}
-    forecast = stage8.route_on_floor(session.calamity, 2, field, all_seen)
+    forecast = stage8.route_on_floor(session.calamity, 1, field, all_seen)
     x, y = next(point for point in forecast if not stage8._room_boundary(point))
-    session.floor[0] = session.player.current_floor = 2
+    session.floor[0] = session.player.current_floor = 1
     session.player.x, session.player.y = x, y
-    assert not session.view(2)["calamity_route"]
-    assert stage8.tile_at((x, y)) in session.calamity_seen_rooms[2]
+    assert not session.view(1)["calamity_route"]
+    assert stage8.tile_at((x, y)) in session.calamity_seen_rooms[1]
 
     session.floor[0] = session.player.current_floor = 0
     session.player.x, session.player.y = stage8.START_PLAYER
-    session.calamity_seen_rooms.update({3: all_seen[3], 4: all_seen[4]})
-    assert (x, y) in session.view(2)["calamity_route"]
-    session.calamity_seen_rooms[3].clear()
-    assert not session.view(2)["calamity_route"]
-    assert session.view(4)["calamity_route"]
+    session.calamity_seen_rooms.update({2: all_seen[2], 3: all_seen[3]})
+    assert (x, y) in session.view(1)["calamity_route"]
+    session.calamity_seen_rooms[2].clear()
+    assert not session.view(1)["calamity_route"]
+    assert session.view(3)["calamity_route"]
 
 
-def test_stage8_has_five_floors_and_lp_suppliers_spawn_alone():
+def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
     floors, _, calamity = stage8.build()
-    assert len(floors) == 5
-    assert stage8.floor_index(calamity.position) == 4
+    assert len(floors) == 4
+    assert stage8.floor_index(calamity.position) == 3
     assert len(floors[-1].up_stairs) == 4
 
     for index, floor in enumerate(floors):
         monsters = [entity for entity in floor.entities if isinstance(entity, d.Monster)]
         assert monsters
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "c"] == [1, 1]
         assert [monster.empowered for monster in monsters if monster.tribe.char == "w"] == (
-            [1, 1] if index == 3 else []
+            [1, 1] if index == 2 else []
         )
-        assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == [2, 2]
-        for char, count in (("b", (7, 6, 6, 6, 6)[index]), ("d", (7, 6, 7, 7, 5)[index])):
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == (
+            [3, 3] if index >= 2 else []
+        )
+        assert sum(isinstance(entity, d.Fairy) and entity.tribe.char == d.CHAR_PEGASUS
+                   for entity in floor.entities) == 2
+        for char, count in (("b", (7, 6, 6, 6)[index]), ("d", (7, 7, 7, 5)[index])):
             assert [monster.empowered for monster in monsters if monster.tribe.char == char] == [1] * count
         for monster in monsters:
             party = stage56.monster_party(floor, monster, stage8_parties=True)
-            if monster.tribe.char in ("b", "d", "h", "V") or (index == 0 and monster.tribe.char == "a"):
+            if monster.tribe.char in ("b", "c", "d", "h", "V") or (index == 0 and monster.tribe.char == "a"):
                 assert party == [monster]
             else:
                 assert len(party) <= 3
@@ -62,7 +67,7 @@ def test_stage8_has_five_floors_and_lp_suppliers_spawn_alone():
 
 
 @pytest.mark.parametrize(("char", "horizontal_step"), [("a", 0), ("k", 1)])
-def test_stage8_respawn_can_join_same_species_of_another_rank(monkeypatch, char, horizontal_step):
+def test_stage8_respawn_can_spawn_next_to_same_species_of_another_rank(monkeypatch, char, horizontal_step):
     session = GameSession(8)
     existing = d.Monster(3, 3, d.CHAR_TO_MONSTER_TRIBE[char], 1)
     floor = Floor(
@@ -83,7 +88,11 @@ def test_stage8_respawn_can_join_same_species_of_another_rank(monkeypatch, char,
     spawned = floor.entities[-1]
     assert (abs(spawned.x - existing.x), abs(spawned.y - existing.y)) == (horizontal_step, 1)
     party = stage56.monster_party(floor, existing, stage8_parties=True)
-    assert sorted(monster.empowered for monster in party) == [1, 2]
+    if char == "k":
+        assert party == [existing]
+        assert stage56.monster_party(floor, spawned, stage8_parties=True) == [spawned]
+    else:
+        assert sorted(monster.empowered for monster in party) == [1, 2]
 
 
 def test_stage8_scattered_monsters_have_distinct_lower_floors():
@@ -94,8 +103,8 @@ def test_stage8_scattered_monsters_have_distinct_lower_floors():
         for entity in floor.entities
         if isinstance(entity, d.Monster) and entity.tribe.char in ("e", "m", "V")
     ]
-    assert sorted((char, rank) for char, rank, _ in placements) == [("V", 2), ("e", 1), ("m", 1)]
-    assert len({index for _, _, index in placements}) == 3
+    assert sorted((char, rank) for char, rank, _ in placements) == [("e", 1), ("m", 1)]
+    assert len({index for _, _, index in placements}) == 2
     assert all(index >= 1 for _, _, index in placements)
 
 
@@ -114,7 +123,8 @@ def test_stage8_hurlhorn_uses_shared_throw():
     assert session.player.lp == lp - d.HURLHORN_LP_DAMAGE - 1
 
 
-def test_hurlhorn_placement_prefers_the_stage_axis():
+@pytest.mark.parametrize("rank", [2, 3])
+def test_hurlhorn_placement_prefers_the_stage_axis(rank):
     field = [[d.CHAR_WALL] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
     for offset in range(2, 17):
         field[2][offset] = d.CHAR_FLOOR
@@ -130,11 +140,12 @@ def test_hurlhorn_placement_prefers_the_stage_axis():
 
     floor.entities.clear()
     player = d.Player(20, 19, 1, 100)
-    queue = Counter({(0, "h2"): 1})
+    queue = Counter({(0, f"h{rank}"): 1})
     game_engine._process_respawn_queue(
         [floor], player, [0], queue, d.MONSTER_RESPAWN_INTERVAL, stage_num=8,
     )
     assert floor.entities[0].y == 2 and floor.entities[0].x != 25
+    assert floor.entities[0].empowered == rank
 
 
 def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
@@ -143,16 +154,11 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
     player = session.player
     iris = player.iris
     assert iris is not None
-    (vortex_floor, vortex), = [
-        (index, entity)
-        for index, floor in enumerate(session.floors)
-        for entity in floor.entities
-        if isinstance(entity, d.Monster) and entity.tribe.char == "V"
-    ]
+    vortex_floor = 1
     lower = session.floors[vortex_floor]
-    assert vortex.empowered == 2
+    vortex = d.Monster(5, 5, d.CHAR_TO_MONSTER_TRIBE["V"], empowered=2)
     lower.entities = [vortex]
-    lower.field[vortex.y][vortex.x - 1] = d.CHAR_FLOOR
+    lower.field[vortex.y][vortex.x - 1:vortex.x + 1] = [d.CHAR_FLOOR] * 2
     session.floor[0] = player.current_floor = vortex_floor
     player.x, player.y = (vortex.x - 1, vortex.y)
     player.level = 100
@@ -203,9 +209,13 @@ def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, 
         calamity.route.clear()
         calamity.route.append((x, y))
         calamity.next_turn = 1
-    expected = 400 + sum(d.monster_level(monster) for monster in monsters)
+    expected = 500 + sum(d.monster_level(monster) for monster in monsters)
     session.player.level = expected if wins else expected - 1
+    if not wins:
+        session.player.item = d.ITEM_SPORES
     assert d.current_player_attack(session.player) == session.player.level
+    lp = session.player.lp
+    checkpoint = session.checkpoint[0]
 
     result = session.step((1, 0))
 
@@ -223,6 +233,30 @@ def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, 
     else:
         assert session.phase == "playing"
         assert str(expected) in result.message[1]
+        assert result.stop_repeat
+        assert (session.player.x, session.player.y) == checkpoint
+        assert all((member.x, member.y) == checkpoint for member in session.player.members)
+        assert session.player.lp == lp - d.LP_RESPAWN_COST - 1
+        assert session.player.item is None
+        assert floor.player_respawn_glow == checkpoint
+        assert PlayerRespawned(0, (x, y), checkpoint) in result.events
+        assert any(isinstance(event, Combat) and not event.won for event in result.events)
+        assert trace.turns[-1]["player"]["position"] == list(checkpoint)
+        assert trace.turns[-1]["world"][-1] == {
+            "type": "calamity_respawn", "attack": expected, "respawn_to": list(checkpoint),
+        }
+
+
+@pytest.mark.parametrize("covered", [False, True])
+def test_calamity_respawn_chooses_another_cell_on_repeat_or_covered_checkpoint(covered):
+    floors, _, calamity = stage8.build()
+    calamity.position = (3, 3)
+    floor = floors[0]
+    checkpoint = (3, 3) if covered else (2, 2)
+    destination = stage8.respawn_destination(floor, 0, calamity, checkpoint, repeated=not covered)
+    assert destination != checkpoint
+    assert destination not in dict(stage8.glyphs(calamity, 0))
+    assert floor.field[destination[1]][destination[0]] == d.CHAR_FLOOR
 
 
 def test_calamity_prefers_north_then_side_and_breaches_before_backtracking():

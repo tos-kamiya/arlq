@@ -9,16 +9,16 @@ from .stage_types import Floor
 from .utils import rand
 
 
+def reveal_fairies(current: Floor, known_types: set[str]) -> None:
+    for entity in current.entities:
+        if isinstance(entity, d.Fairy) and entity.tribe.char in known_types:
+            entity.revealed = True
+
+
 def monster_party(
     current: Floor, first: d.Monster, *, stage8_parties: bool = False,
 ) -> list[d.Monster]:
     return monster_party_entities(current.entities, first, stage8_parties=stage8_parties)
-
-
-def party_directions(char: str, stage8_parties: bool) -> tuple[d.Point, ...]:
-    if stage8_parties and char == "k":
-        return ((-1, -1), (-1, 1), (1, -1), (1, 1))
-    return ((0, -1), (0, 1))
 
 
 def monster_party_entities(
@@ -27,6 +27,7 @@ def monster_party_entities(
     *,
     positions: Optional[dict[d.Point, d.Monster]] = None,
     stage8_parties: bool = False,
+    directions: tuple[d.Point, ...] = ((0, -1), (0, 1)),
 ) -> list[d.Monster]:
     """Return the active party connected to ``first``."""
     if first.tribe.char == d.CHAR_DUNGEON_CORE:
@@ -38,7 +39,6 @@ def monster_party_entities(
     }
     party = []
     char = first.tribe.char
-    directions = party_directions(char, stage8_parties)
     pending = [first]
     visited = set()
     while pending:

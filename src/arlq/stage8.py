@@ -21,14 +21,15 @@ MOVE_INTERVAL = 8
 EXTRA_CORRIDORS = 3
 # Floor, column and row in spawn order. None means a random room on 1F.
 KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
-    None, None, (1, 2, 0), (2, 3, 2),
-    (1, 4, 2), (3, 1, 1), (2, 0, 1), (4, 4, 1),
+    None, None, (1, 2, 0), (1, 3, 2),
+    (1, 4, 2), (2, 1, 1), (1, 0, 1), (3, 4, 1),
 )
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
 START_PLAYER = (32, 1)
 DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
-OPENINGS = ((), (20, 54), (10, 54), (20, 54), (10, 54))
+DIAGONALS = ((-1, -1), (-1, 1), (1, -1), (1, 1))
+OPENINGS = ((), (10, 54), (20, 54), (10, 54))
 RUBBLE = ":"
 
 
@@ -192,7 +193,7 @@ def _make_field() -> list[list[str]]:
             corridor_h_width=3,
             corridor_v_width=3,
             island_room_count=0,
-            filled_room_count=(0, 0, 1, 2, 2)[index],
+            filled_room_count=(0, 1, 2, 2)[index],
             extra_corridors=EXTRA_CORRIDORS,
             protected_rooms=protected_rooms,
         )
@@ -352,23 +353,29 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
             avoid.update(player_spawn_exclusion(START_PLAYER))
             avoid.update(((base_x, base_y), (base_x + 1, base_y)))
         for fairy in d.FAIRY_TRIBES:
-            if fairy.char != "l":
+            if fairy.char == "l":
+                continue
+            count = d.STAGE8_PEGASI_PER_FLOOR if fairy.char == d.CHAR_PEGASUS else 1
+            for _ in range(count):
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
         floor_roster = [*roster, scattered[index]] if index in scattered else roster
         for char, count, empowered in floor_roster:
             for _ in range(count):
                 if spawn_monster(floor, index, char, empowered, avoid) is None:
                     break
-        stage7._place_hurlhorns(floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid, axis=(1, 0))
+        stage7._place_hurlhorns(
+            floor, d.STAGE8_HURLHORNS_PER_FLOOR[index], avoid,
+            axis=(1, 0), rank=d.STAGE8_HURLHORN_RANK,
+        )
     return floors, player, calamity
 
 
 def spawn_monster(
     floor: Floor, index: int, char: str, rank: int, avoid: set[Point],
 ) -> Point | None:
-    if char == "h" and rank == 2:
+    if char == "h":
         count = len(floor.entities)
-        stage7._place_hurlhorns(floor, 1, avoid, axis=(1, 0))
+        stage7._place_hurlhorns(floor, 1, avoid, axis=(1, 0), rank=rank)
         if len(floor.entities) == count:
             return None
         monster = floor.entities[-1]
@@ -392,12 +399,13 @@ def _party_spawn_point(floor: Floor, char: str, avoid: set[Point]) -> Point | No
         return None
     open_points = set(stage56._open_points(floor)) - avoid
     candidates = []
-    directions = stage56.party_directions(char, True)
+    directions = DIAGONALS if char == "k" else ((0, -1), (0, 1))
     for (x, y), monster in monsters.items():
         if monster.tribe.char != char:
             continue
         party = stage56.monster_party_entities(
             floor.entities, monster, positions=monsters, stage8_parties=True,
+            directions=directions,
         )
         if len(party) >= 3:
             continue
@@ -493,6 +501,16 @@ def contact_attack(floors: list[Floor], calamity: Calamity) -> int:
                 and not entity.tribe.is_elf and (entity.x, entity.y) in cells
             )
     return attack
+
+
+def respawn_destination(
+    floor: Floor, index: int, calamity: Calamity, checkpoint: Point, repeated: bool,
+) -> Point:
+    body = {point for point, _ in glyphs(calamity, index)}
+    if not repeated and checkpoint not in body:
+        return checkpoint
+    candidates = [point for point in stage56._open_points(floor) if point not in body and point != checkpoint]
+    return rand.choice(candidates) if candidates else checkpoint
 
 
 def rooms_in_fov(visible: list[list[int]]) -> set[Point]:

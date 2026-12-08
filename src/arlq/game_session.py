@@ -656,7 +656,7 @@ class GameSession:
             ]
             self.trace_known_monsters_recorded = set(self.player.known_monsters)
         self.turn += 1
-        self.player.lp -= d.movement_lp_cost(self.player)
+        move_cost = d.movement_lp_cost(self.player)
         if self.calamity is not None:
             assert self.construction is not None
             construction_message = self.construction.advance(
@@ -676,6 +676,7 @@ class GameSession:
                 if breaking and not self.calamity.breaking:
                     self.construction.finish_breach(self.floors, breaking)
             if self.calamity.reached_surface:
+                self.player.lp -= move_cost
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
             if contact_attack is None and self.calamity.position != before and any(
@@ -692,6 +693,7 @@ class GameSession:
                         [(EntityRef(-1, glyph, "calamity"), cell) for cell, glyph in cells],
                         True, 0, boss_at=boss_at,
                     ))
+                self.player.lp -= move_cost
                 if self.trace is not None:
                     self.trace.add_world_event({"type": "calamity_defeated", "attack": contact_attack})
                     self.trace.set_turn_end_lp(self.player.lp)
@@ -700,14 +702,13 @@ class GameSession:
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
             stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
             if contact_attack is not None:
-                self.message = (
-                    engine.MESSAGE_TICKS,
-                    t("-- Contact with the Calamity (ATK {attack}).").format(attack=contact_attack),
-                )
+                self._respawn_from_calamity(contact_attack, point, point_before_step, iris_events)
+                stop_repeat = True
             elif action:
                 self.message = (engine.MESSAGE_TICKS, action)
             elif construction_message:
                 self.message = construction_message
+        self.player.lp -= move_cost
         bridgehead_entered = False
         if not isinstance(step_result, engine._RewindRequest):
             bridgehead_entered = engine.bridgehead.recover_at_bridgehead(
@@ -807,6 +808,43 @@ class GameSession:
         return TurnResult(
             True, self.message, stop_repeat, floor_before, self.floor[0], events or [],
             move,
+        )
+
+    def _respawn_from_calamity(
+        self, attack: int, contact: d.Point, previous: d.Point, events: list[GameEvent],
+    ) -> None:
+        assert self.calamity is not None
+        player = self.player
+        index = self.floor[0]
+        current = self.floors[index]
+        contact_key = (index, -1, -1)
+        destination = stage8.respawn_destination(
+            current, index, self.calamity, self.checkpoint[0],
+            player.last_contact_monster == contact_key,
+        )
+        old_lp = player.lp
+        old_item, old_source = player.item, player.item_taken_from
+        party_positions = [previous, *((member.x, member.y) for member in player.members)]
+        player.x, player.y = destination
+        player.last_contact_monster = contact_key
+        d.apply_respawn_penalty(player)
+        d.clear_player_item(player)
+        engine.stage56.sync_members(player, destination, (0, 0), reset=True)
+        current.player_respawn_glow = destination
+        events.append(Combat(index, previous, [], False, player.lp - old_lp, party_positions))
+        events.append(PlayerRespawned(index, contact, destination))
+        if self.replay_context is not None:
+            self.operation_path[-1] = (index, destination)
+        if self.trace is not None:
+            self.trace.set_player(player, floor_index=index)
+            self.trace.add_world_event({
+                "type": "calamity_respawn", "attack": attack, "respawn_to": list(destination),
+            })
+            if old_item:
+                self.trace.add_expired({"type": "item_expired", "item": old_source, "reason": "lost_on_defeat"})
+        self.message = (
+            engine.MESSAGE_TICKS,
+            t("-- Your party lost to the Calamity (ATK {attack}) and respawned.").format(attack=attack),
         )
 
     def _finish(self):

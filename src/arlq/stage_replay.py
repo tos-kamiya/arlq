@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Optional
 
-from . import defs as d
+from . import defs as d, stage56
 from .i18n import trp
 from .stage_types import Floor, ReplayContext
 from .stage_world import _spawn
@@ -17,6 +17,7 @@ class _RewindKnowledge:
     """Discoveries carried across reconstruction; encounter state is excluded."""
 
     known_monsters: set[str]
+    known_fairies_by_floor: dict[int, set[str]]
     known_c_floors: set[int]
     elf_floors: dict[str, int]
     known_elf_floors: set[str]
@@ -29,6 +30,7 @@ class _RewindKnowledge:
     def capture(cls, floors: list[Floor], player: d.Player) -> "_RewindKnowledge":
         return cls(
             known_monsters=set(player.known_monsters),
+            known_fairies_by_floor=deepcopy(player.known_fairies_by_floor),
             known_c_floors=set(player.known_c_floors),
             elf_floors=deepcopy(player.elf_stage_floors),
             known_elf_floors=set(player.known_elf_floors),
@@ -62,7 +64,10 @@ class _RewindKnowledge:
                         continue
                 floor_data.field[y][x] = cell
             floor_data.update_outer_wall_decor()
+            if index in self.known_fairies_by_floor:
+                stage56.reveal_fairies(floor_data, self.known_fairies_by_floor[index])
         player.known_monsters = self.known_monsters
+        player.known_fairies_by_floor = self.known_fairies_by_floor
         player.known_c_floors = self.known_c_floors
         player.elf_stage_floors = self.elf_floors
         player.known_elf_floors = self.known_elf_floors
@@ -107,7 +112,7 @@ def rewind(
         if isinstance(restored, d.Fairy) and restored.tribe.char == "l":
             del restored_entities[index]
             break
-    l_position = _spawn(
+    _spawn(
         restored_entities,
         loop_floor.field,
         "l",
@@ -115,13 +120,8 @@ def rewind(
         loop_floor.island,
         respawn_floor,
     )
-    for restored in restored_entities:
-        if (
-            isinstance(restored, d.Fairy)
-            and restored.tribe.char == "l"
-            and (restored.x, restored.y) == l_position
-        ):
-            restored.revealed = True
-            break
+    known_fairies = player.known_fairies_by_floor.setdefault(respawn_floor, set())
+    known_fairies.add("l")
+    stage56.reveal_fairies(loop_floor, known_fairies)
 
     return trp("-- Time folds back to the beginning of the recorded past.", 9)
