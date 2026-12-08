@@ -105,8 +105,8 @@ def test_plasterer_toggles_only_checkerboard_sites():
 
     construction = stage8.Construction()
     glyphs = dict(construction.glyphs(floor, player.current_floor, show_sites=True))
-    assert "".join(glyphs.get((x, y), "_") for x in (4, 5, 6)) == "_+_"
-    assert "".join(glyphs.get((x, y), "_") for x in (9, 10, 11)) == "+_+"
+    assert "".join(glyphs.get((x, y), "_") for x in (4, 5, 6)) == "_._"
+    assert "".join(glyphs.get((x, y), "_") for x in (9, 10, 11)) == "._."
 
     player.x, player.y = (4, y)
     assert construction.advance(floors, player, calamity, 0, (4, y - 1)) is None

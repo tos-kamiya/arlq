@@ -175,7 +175,7 @@ def test_wide_ui_draws_map_sidebar_dialogue_and_status(monkeypatch):
     assert not ui._terminal_is_large_enough()
 
 
-@pytest.mark.parametrize("stage_num, show_checkpoint", [(6, False), (7, True)])
+@pytest.mark.parametrize("stage_num, show_checkpoint", [(6, False), (7, True), (8, True)])
 @pytest.mark.parametrize("wide", [False, True])
 def test_checkpoint_on_stairs_priority_in_terminal(stage_num, show_checkpoint, wide):
     from arlq import defs as d
@@ -193,6 +193,28 @@ def test_checkpoint_on_stairs_priority_in_terminal(stage_num, show_checkpoint, w
                             stage_num=stage_num, stage_roster=[], checkpoint=(3, 2))
     marker = f"<{3 * (2 if wide else 1)},2>" + ("＋" if wide else "+")
     assert (marker in output) == show_checkpoint
+
+
+def test_marksman_arrows_cover_construction_sites_but_barricades_cover_arrows():
+    from arlq import defs as d
+    from arlq.blessed_funcs import BlessedUI
+
+    term = TerminalStub()
+    term.home = term.clear = term.normal = ""
+    ui = BlessedUI.__new__(BlessedUI)
+    ui.term, ui.wide, ui.dots = term, False, False
+    ui._style = lambda text, *args, **kwargs: text
+    field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
+    seen = [[1] * d.FIELD_WIDTH for _ in field]
+    marksman = d.Monster(10, 2, d.CHAR_TO_MONSTER_TRIBE["k"])
+    marksman.arrow_marks = [((3, 2), "-"), ((4, 2), "-")]
+    output = ui._draw_stage(
+        [d.Player(2, 2, 1, 100), marksman], field, seen, seen, set(),
+        stage_num=8, stage_roster=[], barricade_glyphs=(((3, 2), "."), ((4, 2), "B")),
+    )
+
+    assert 0 <= output.find("<3,2>.") < output.find("<3,2>-")
+    assert 0 <= output.find("<4,2>-") < output.find("<4,2>B")
 
 
 def test_stage7_shard_count_precedes_party_and_message_in_terminal():

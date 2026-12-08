@@ -480,7 +480,7 @@ class BlessedUI(BlessedSettingsMixin):
 
         for (x, y), glyph in barricade_glyphs:
             if glyph != "B" and (show_entities or torched[y][x]):
-                on_route = glyph == "+" and (x, y) in route_cells
+                on_route = glyph == "." and (x, y) in route_cells
                 put(x, y, glyph, "red" if on_route else "yellow",
                     bg=cell_background(x, y), keep_color=on_route)
 
@@ -530,7 +530,7 @@ class BlessedUI(BlessedSettingsMixin):
             not floor_view
             and checkpoint is not None
             and checkpoint != (px, py)
-            and (stage_num == 7 or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
+            and (stage_num in (7, 8) or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
         ):
             put(
                 checkpoint[0],
