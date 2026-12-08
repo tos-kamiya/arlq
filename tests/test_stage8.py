@@ -60,7 +60,7 @@ def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
         )
         assert sum(isinstance(entity, d.Fairy) and entity.tribe.char == d.CHAR_PEGASUS
                    for entity in floor.entities) == 2
-        for char, count in (("b", (7, 6, 6, 6)[index]), ("d", (7, 7, 7, 5)[index])):
+        for char, count in (("b", (4, 3, 3, 3)[index]), ("d", (4, 4, 4, 3)[index])):
             assert [monster.empowered for monster in monsters if monster.tribe.char == char] == [1] * count
         for monster in monsters:
             party = stage56.monster_party(floor, monster, stage8_parties=True)

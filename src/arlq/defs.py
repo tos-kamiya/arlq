@@ -1071,14 +1071,14 @@ STAGE4_ROSTER_TRIBES: list[MonsterTribe] = sorted(
 )
 STAGE8_ROSTER = [
     [
-        (char, 2 if char == "c" else count, 1 if char == "d" else empowered)
+        (char, 2 if char == "c" else count, empowered)
         for char, count, empowered in STAGE4_ROSTER[index]
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
-        and char not in {"b", "e", "f", "k", "m", "W", CHAR_FIRE_DRAKE, "E", "V"}
-    ] + [("b", 7 if index == 0 else 6, 1)]
+        and char not in {"b", "d", "e", "f", "k", "m", "W", CHAR_FIRE_DRAKE, "E", "V"}
+    ] + [("b", 4 if index == 0 else 3, 1)]
     + [("B", 1, 1)]
-    + [("d", 2 if index in (2, 3) else 1, 1)]
+    + [("d", 3 if index == 4 else 4, 1)]
     + [("i", 4, 1)]
     + [("k", count, rank) for rank, count in enumerate(marksmen, 1) if count]
     for index, marksmen in zip((0, 2, 3, 4), ((1, 0), (2, 1), (1, 2), (0, 3)), strict=True)
