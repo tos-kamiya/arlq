@@ -4,9 +4,10 @@ import pytest
 
 from arlq import defs as d
 from arlq import game_engine, stage7, stage8, stage56
-from arlq.game_events import Hurled
+from arlq.game_events import Combat, Hurled
 from arlq.game_session import GameSession
 from arlq.stage_types import Floor
+from arlq.trace import TraceRecorder
 
 
 def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
@@ -180,6 +181,48 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
     session.step((0, -1))
     assert iris.rations == d.STAGE8_IRIS_RATIONS
     assert player.lp == d.BRIDGEHEAD_RECOVERY_LP
+
+
+@pytest.mark.parametrize("calamity_moves", [False, True])
+@pytest.mark.parametrize("wins", [False, True])
+def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, wins):
+    trace = TraceRecorder({"stage": 8})
+    session = GameSession(8, trace=trace)
+    calamity = session.calamity
+    floor = session.floors[0]
+    x, y = session.player.x + 1, session.player.y
+    monsters = [
+        d.Monster(x + 1, y, d.CHAR_TO_MONSTER_TRIBE["a"], 2),
+        d.Monster(x, y + 1, d.CHAR_TO_MONSTER_TRIBE["b"]),
+    ]
+    floor.entities[:] = [*monsters, d.Monster(x + 2, y + 1, d.CHAR_TO_MONSTER_TRIBE["w"])]
+    for row in floor.field[y:y + 2]:
+        row[x:x + 3] = [d.CHAR_FLOOR] * 3
+    calamity.position = (x + int(calamity_moves), y)
+    if calamity_moves:
+        calamity.route.clear()
+        calamity.route.append((x, y))
+        calamity.next_turn = 1
+    expected = 400 + sum(d.monster_level(monster) for monster in monsters)
+    session.player.level = expected if wins else expected - 1
+    assert d.current_player_attack(session.player) == session.player.level
+
+    result = session.step((1, 0))
+
+    if wins:
+        assert session.phase == "game_over"
+        assert session.outcome == trace.outcome == "win"
+        assert session.player.stage_won
+        assert not session.player.treasure_collected
+        assert not any(isinstance(entity, d.Treasure) for entity in floor.entities)
+        assert not session.view().get("calamity_glyphs")
+        assert result.stop_repeat
+        assert any(isinstance(event, Combat) and event.won and event.boss_at == (x, y)
+                   for event in result.events)
+        assert trace.turns[-1]["world"][-1] == {"type": "calamity_defeated", "attack": expected}
+    else:
+        assert session.phase == "playing"
+        assert str(expected) in result.message[1]
 
 
 def test_calamity_prefers_north_then_side_and_breaches_before_backtracking():

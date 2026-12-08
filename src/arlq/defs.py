@@ -729,6 +729,7 @@ class Player(Entity):
         self.fairy: Optional[Fairy] = fairy
         self.karma: int = 0
         self.boss_defeated: bool = False
+        self.calamity_defeated: bool = False
         self.dungeon_core_destroyed: bool = False
         self.treasure_collected: bool = False
         # Identified monster types are known across all floors.
@@ -782,6 +783,8 @@ class Player(Entity):
 
     @property
     def stage_won(self) -> bool:
+        if self.calamity_defeated:
+            return True
         if self.core_shards_needed:
             return self.core_shards >= self.core_shards_needed
         if self.rescue_stage and not self.treasure_stage:

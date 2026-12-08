@@ -10,8 +10,9 @@ from . import defs as d
 from . import game_engine as engine
 from . import stage8
 from .arlq import GameConfig
-from .game_events import (Escaped, FloorChanged, GameEvent, IrisRation, PlayerRespawned, Rewound,
-                          _emit)
+from .game_events import (Combat, EntityRef, Escaped, FloorChanged, GameEvent, IrisRation,
+                          PlayerRespawned, Rewound, _emit)
+from .i18n import t
 from .iris_dialogue import IrisChatter
 from .display import stage_target_floors
 from .pathfinding import is_route_floor
@@ -286,11 +287,12 @@ class GameSession:
             **stage_draw_options,
         )
         if self.calamity is not None and self.construction is not None:
-            options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
-            options["calamity_route"] = stage8.route_on_floor(
-                self.calamity, view_floor, stage8.terrain(self.floors),
-                self.calamity_seen_rooms,
-            )
+            if not self.player.calamity_defeated:
+                options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
+                options["calamity_route"] = stage8.route_on_floor(
+                    self.calamity, view_floor, stage8.terrain(self.floors),
+                    self.calamity_seen_rooms,
+                )
             options["barricade_glyphs"] = self.construction.glyphs(
                 display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
             )
@@ -665,20 +667,43 @@ class GameSession:
             contact = (self.floor[0] != floor_before_step or point != point_before_step) and any(
                 point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
             )
-            breaking = set(self.calamity.breaking)
-            action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
-            if breaking and not self.calamity.breaking:
-                self.construction.finish_breach(self.floors, breaking)
+            contact_attack = stage8.contact_attack(self.floors, self.calamity) if contact else None
+            player_attack = d.current_player_attack(self.player)
+            action = ""
+            if contact_attack is None or player_attack < contact_attack:
+                breaking = set(self.calamity.breaking)
+                action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
+                if breaking and not self.calamity.breaking:
+                    self.construction.finish_breach(self.floors, breaking)
             if self.calamity.reached_surface:
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
-            if self.calamity.position != before:
-                contact = contact or any(
-                    point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
-                )
+            if contact_attack is None and self.calamity.position != before and any(
+                point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
+            ):
+                contact_attack = stage8.contact_attack(self.floors, self.calamity)
+            if contact_attack is not None and player_attack >= contact_attack:
+                self.player.calamity_defeated = True
+                if events is not None:
+                    cells = stage8.glyphs(self.calamity, self.floor[0])
+                    boss_at = next((cell for cell, glyph in cells if glyph == "C"), point)
+                    events.append(Combat(
+                        self.floor[0], point_before_step,
+                        [(EntityRef(-1, glyph, "calamity"), cell) for cell, glyph in cells],
+                        True, 0, boss_at=boss_at,
+                    ))
+                if self.trace is not None:
+                    self.trace.add_world_event({"type": "calamity_defeated", "attack": contact_attack})
+                    self.trace.set_turn_end_lp(self.player.lp)
+                    self.trace.commit_turn()
+                self._finish()
+                return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
             stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
-            if contact:
-                self.message = (engine.MESSAGE_TICKS, "-- Contact with the Calamity.")
+            if contact_attack is not None:
+                self.message = (
+                    engine.MESSAGE_TICKS,
+                    t("-- Contact with the Calamity (ATK {attack}).").format(attack=contact_attack),
+                )
             elif action:
                 self.message = (engine.MESSAGE_TICKS, action)
             elif construction_message:
@@ -796,7 +821,9 @@ class GameSession:
         self.outcome = "win" if won else "time_up" if time_up else "lose"
         if self.trace is not None:
             self.trace.set_outcome("win" if won else "lose")
-        if self.calamity is not None and self.calamity.reached_surface:
+        if self.player.calamity_defeated:
+            self.message = (-1, engine.trp(">> The Calamity was defeated! <<", 9))
+        elif self.calamity is not None and self.calamity.reached_surface:
             self.message = (-1, ">> Game over: The Calamity reached the surface! <<")
         elif time_up:
             self.message = (

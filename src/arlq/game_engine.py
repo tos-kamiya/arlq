@@ -2292,7 +2292,8 @@ def run_game(
                 play_iris_ration(ui, result)
         view_floor = (
             stage8.floor_index(session.calamity.position)
-            if track_calamity and session.calamity is not None else result.floor_after
+            if track_calamity and session.calamity is not None and not session.player.calamity_defeated
+            else result.floor_after
         )
     calamity = session.core_calamity()
     present_calamity = getattr(ui, "present_core_calamity", None)
