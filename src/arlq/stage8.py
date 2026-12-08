@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections import deque
+from copy import copy
 
-from . import defs as d, stage7
-from .arlq import iterate_ellipse_points
+from . import defs as d, stage6, stage7
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
 from .i18n import trp
 from .stage_maze import generate_floor_field, tile_at
@@ -25,10 +25,9 @@ KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
 )
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
-EXIT = (32, 0)
-START_PLAYER = (EXIT[0], 1)
+START_PLAYER = (32, 1)
 DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
-OPENINGS = ((EXIT[0],), (20, 54), (10, 54), (20, 54))
+OPENINGS = ((), (20, 54), (10, 54), (20, 54))
 BARRICADE = "B"
 RUBBLE = ":"
 BLOCKERS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, BARRICADE)
@@ -149,12 +148,11 @@ class Construction:
 
 
 def _shortest_route(
-    field: list[list[str]], start: Point, goals: set[Point], *, break_walls: bool = False,
+    field: list[list[str]], start: Point, goals: set[Point],
+    columns: range, rows: range, *, break_walls: bool = False,
 ) -> list[Point]:
     if not goals:
         return []
-    north_row = floor_index(start) * FLOOR_STRIDE
-    south_row = north_row + FLOOR_STRIDE
     blockers = (d.CHAR_GOLEM_WALL,) if break_walls else BLOCKERS
     previous: dict[Point, Point] = {start: start}
     pending = deque([start])
@@ -168,9 +166,7 @@ def _shortest_route(
             return route[::-1]
         for dx, dy in DIRECTIONS:
             x, y = neighbor = point[0] + dx, point[1] + dy
-            if neighbor in previous or not (0 <= x < FIELD_WIDTH - 1 and north_row <= y < south_row):
-                continue
-            if break_walls and (not 1 <= x < FIELD_WIDTH - 2 or (y == 0 and neighbor not in goals)):
+            if neighbor in previous or x not in columns or y not in rows:
                 continue
             if any(field[cy][cx] in blockers for cx, cy in _calamity_cells(neighbor)):
                 continue
@@ -185,8 +181,11 @@ def _goals(floor: int) -> set[Point]:
 
 def _has_initial_routes(field: list[list[str]]) -> bool:
     return all(
-        _shortest_route(field, entry, _goals(floor))
-        for floor in range(FLOOR_COUNT)
+        _shortest_route(
+            field, entry, _goals(floor), range(FIELD_WIDTH - 1),
+            range(floor * FLOOR_STRIDE, (floor + 1) * FLOOR_STRIDE),
+        )
+        for floor in range(1, FLOOR_COUNT)
         for entry in ({START} if floor == FLOOR_COUNT - 1 else _goals(floor + 1))
     )
 
@@ -196,14 +195,18 @@ def _make_field() -> list[list[str]]:
     field: list[list[str]] = []
     for index, openings in enumerate(OPENINGS):
         south_openings = OPENINGS[index + 1] if index + 1 < FLOOR_COUNT else (START[0],)
+        protected_rooms = {room[1:] for room in KNIGHT_ROOMS if room is not None and room[0] == index}
+        protected_rooms.update(tile_at((x, 1)) for x in openings)
+        protected_rooms.update(tile_at((x, FLOOR_STRIDE - 1)) for x in south_openings)
         floor_field, *_ = generate_floor_field(
-            up_point=(openings[0], 1),
+            up_point=(openings[0], 1) if openings else START_PLAYER,
             down_point=(south_openings[0], FLOOR_STRIDE - 1),
             corridor_h_width=3,
             corridor_v_width=3,
             island_room_count=0,
-            filled_room_count=0,
+            filled_room_count=(0, 0, 1, 2)[index],
             extra_corridors=EXTRA_CORRIDORS,
+            protected_rooms=protected_rooms,
         )
         field.extend(floor_field[:-1])
     field.append(_shared_wall(()))
@@ -218,7 +221,7 @@ def _make_field() -> list[list[str]]:
         row[0] = row[-1] = "#"
 
     if not _has_initial_routes(field):
-        raise RuntimeError("Stage 8 maze has no route to the surface")
+        raise RuntimeError("Stage 8 maze has no initial route between floors")
     return field
 
 
@@ -227,30 +230,67 @@ class Calamity:
 
     def __init__(self, field: list[list[str]]):
         self.position = START
-        self.original_field = [row.copy() for row in field]
+        self.room = tile_at(START)
+        self.previous_room: Point | None = None
         self.next_turn = MOVE_INTERVAL
         self.breaking: list[Point] = []
-        self._enter_floor(field)
+        self._plan(field)
 
-    def _enter_floor(self, field: list[list[str]]) -> None:
-        self.breaching_north = False
-        self.goals = _goals(floor_index(self.position))
-        self.route = deque(
-            _shortest_route(field, self.position, self.goals)
-            or _shortest_route(self.original_field, self.position, self.goals)
+    @property
+    def reached_surface(self) -> bool:
+        return self.position[1] == 0
+
+    def _route_to(
+        self, field: list[list[str]], room: Point, *, break_walls: bool = False,
+    ) -> list[Point]:
+        column, row = self.room
+        width, height = d.TILE_WIDTH + 1, d.TILE_HEIGHT + 1
+        left = d.FIELD_X_MARGIN + column * width + 1
+        top = row * height + 1
+        # Keep the entire 2x2 body within these rooms. Stop just inside the target.
+        columns = range(left, left + width - 2)
+        rows = range(top, top + height - 2)
+        if room[1] < 0:
+            goals = {(x, 0) for x in columns}
+            rows = range(0, rows.stop)
+        elif room[1] < row:
+            goals = {(x, top - 3) for x in columns}
+            rows = range(top - 3, rows.stop)
+        elif room[0] < column:
+            goals = {(left - 3, y) for y in rows}
+            columns = range(left - 3, columns.stop)
+        else:
+            goals = {(left + width, y) for y in rows}
+            columns = range(left, left + width + 1)
+        return _shortest_route(
+            field, self.position, goals, columns, rows, break_walls=break_walls,
         )
 
-    def _north_route(self, field: list[list[str]]) -> deque[Point]:
-        north_row = floor_index(self.position) * FLOOR_STRIDE
-        goals = {(x, north_row) for x in range(1, FIELD_WIDTH - 2)} if north_row else {EXIT}
-        self.breaching_north = True
-        return deque(_shortest_route(field, self.position, goals, break_walls=True))
+    def _plan(self, field: list[list[str]]) -> None:
+        column, row = self.room
+        north = (column, row - 1)
+        self.target_room = north
+        route = self._route_to(field, north)
+        self.breaching_north = False
+        if not route:
+            side_routes = []
+            for side in ((column - 1, row), (column + 1, row)):
+                if 0 <= side[0] < d.TILE_NUM_X and side != self.previous_room:
+                    side_route = self._route_to(field, side)
+                    if side_route:
+                        side_routes.append((side, side_route))
+            if side_routes:
+                self.target_room, route = min(side_routes, key=lambda candidate: len(candidate[1]))
+            else:
+                route = self._route_to(field, north, break_walls=True)
+                self.breaching_north = True
+        self.route = deque(route)
 
     def _blocked_step(self, field: list[list[str]]) -> list[Point]:
         return [(x, y) for x, y in _calamity_cells(self.route[0]) if field[y][x] in BLOCKERS]
 
     def advance(self, field: list[list[str]], turn: int) -> str:
-        if turn < self.next_turn:
+        if self.reached_surface or turn < self.next_turn:
             return ""
         self.next_turn = turn + MOVE_INTERVAL
         if self.breaking:
@@ -261,48 +301,25 @@ class Calamity:
             return "Wall breached"
 
         event = ""
-        if not self.route:
-            self.route = deque(_shortest_route(field, self.position, self.goals))
-            if self.route:
-                self.breaching_north = False
-            else:
-                self.route = self._north_route(field)
-                event = "Heading north"
-                if not self.route:
-                    return "No route"
-
-        blocked = self._blocked_step(field)
-        blocked_by_fragment = any(field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked)
-        if not self.breaching_north and (len(blocked) == 2 or blocked_by_fragment):
-            goal = self.route[-1]
-            detour = _shortest_route(field, self.position, {goal})
-            if not detour:
-                detour = _shortest_route(field, self.position, self.goals - {goal})
-                if detour:
-                    self.goals.remove(goal)
-                elif not blocked_by_fragment:
-                    self.goals = {goal}
-            if detour:
-                self.route = deque(detour)
-                blocked.clear()
-                event = "Detouring"
-                blocked_by_fragment = False
-        if blocked_by_fragment:
-            self.route = self._north_route(field)
+        blocked = self._blocked_step(field) if self.route else []
+        if not self.route or (blocked and (
+            not self.breaching_north or any(field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked)
+        )):
+            self._plan(field)
             if not self.route:
                 return "No route"
             blocked = self._blocked_step(field)
-            event = "Heading north"
+            event = "Heading north" if self.breaching_north else "Detouring"
         if blocked:
             self.breaking = blocked
             duration = BREAK_TURNS * len(blocked)
             self.next_turn = turn + duration
             return f"Breaking {len(blocked)} cells"
 
-        previous_floor = floor_index(self.position)
         self.position = self.route.popleft()
-        if self.position != EXIT and floor_index(self.position) != previous_floor:
-            self._enter_floor(field)
+        if not self.route and not self.reached_surface:
+            self.previous_room, self.room = self.room, self.target_room
+            self._plan(field)
         return event
 
 
@@ -346,6 +363,8 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
         for fairy in d.FAIRY_TRIBES:
             if fairy.char != "l":
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
+        for party in d.STAGE8_MONSTER_PARTIES[index]:
+            stage6._place_party(floor, list(party), index, avoid=avoid)
         for char, count, empowered in roster:
             for _ in range(count):
                 if not _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
@@ -407,8 +426,6 @@ def _place_knight(
             return
         x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
     floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
-    for sx, sy in iterate_ellipse_points(x, y, radius=2, width_expansion_ratio=1.0):
-        floor.seen[sy][sx] = 1
 
 
 def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
@@ -420,8 +437,26 @@ def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
     )
 
 
-def route_on_floor(calamity: Calamity, floor: int) -> tuple[Point, ...]:
+def route_on_floor(
+    calamity: Calamity, floor: int, field: list[list[str]],
+) -> tuple[Point, ...]:
     if floor != floor_index(calamity.position):
         return ()
+
+    forecast = copy(calamity)
+    forecast.route = calamity.route.copy()
+    forecast.breaking = calamity.breaking.copy()
+    terrain = [row.copy() for row in field]
     top = floor * FLOOR_STRIDE
-    return tuple((x, y - top) for x, y in calamity.route if top <= y < top + FIELD_HEIGHT)
+    points = []
+    while not forecast.reached_surface:
+        before = forecast.position
+        forecast.advance(terrain, forecast.next_turn)
+        x, y = forecast.position
+        if not top <= y < top + FIELD_HEIGHT:
+            break
+        if forecast.position != before:
+            points.append((x, y - top))
+        if y == top or not forecast.route:
+            break
+    return tuple(points)

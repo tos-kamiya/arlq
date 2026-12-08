@@ -1412,7 +1412,9 @@ def _resolve_contact(
     assert isinstance(entity, d.Monster)
     if not entity.active:
         return _ContactResult(None)
-    if stage_num in (5, 6, 7):
+    if stage_num in (5, 6, 7) or (
+        stage_num == 8 and len(stage56.monster_party(current, entity)) > 1
+    ):
         return _resolve_party_contact(
             entity, current, floors, player, floor, checkpoint, queue, trace, stage_num,
         )
@@ -1891,7 +1893,7 @@ def _process_multi_floor_turn(
                 and not entity.tribe.passive
                 and (entity.tribe.char != "M" or entity.active)):
             enemies = (stage56.monster_party(current, entity)
-                       if stage_num in (5, 6, 7) else [entity])
+                       if stage_num in (5, 6, 7, 8) else [entity])
             won = d.current_player_attack(player) >= sum(
                 d.monster_level(monster) for monster in enemies
             )

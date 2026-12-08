@@ -1,6 +1,6 @@
 """Shared room-graph maze generation for the multi-floor stages."""
 
-from typing import Optional
+from typing import Collection, Optional
 
 from . import defs as d
 from .arlq import create_field
@@ -70,6 +70,7 @@ def generate_floor_field(
     detach_leaf_room: bool = False,
     tile_width: int = d.TILE_WIDTH,
     extra_corridors: int = 0,
+    protected_rooms: Collection[d.Point] = (),
 ) -> tuple[
     list[list[str]],
     d.Point,
@@ -91,7 +92,7 @@ def generate_floor_field(
         if up_tile == down_tile:
             continue
 
-        empty_candidates = all_rooms - {up_tile, down_tile}
+        empty_candidates = all_rooms.difference(protected_rooms, (up_tile, down_tile))
         island_rooms: set[d.Point] = set()
         filled_rooms: set[d.Point] = set()
         available_columns = list(range(d.TILE_NUM_X))

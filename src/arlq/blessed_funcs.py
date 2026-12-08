@@ -478,7 +478,7 @@ class BlessedUI(BlessedSettingsMixin):
                 put(x, y, ".", "red", bg=cell_background(x, y), keep_color=True)
 
         for (x, y), glyph in barricade_glyphs:
-            if glyph == "+" and (x, y) in route_cells:
+            if glyph == "B" or (glyph == "+" and (x, y) in route_cells):
                 continue
             if show_entities or torched[y][x]:
                 put(x, y, glyph, "yellow", bg=cell_background(x, y))
@@ -549,10 +549,14 @@ class BlessedUI(BlessedSettingsMixin):
                         char = "⟊"
                     put(x, y, char, "red", bold=True, bg=cell_background(x, y))
 
+        for (x, y), glyph in barricade_glyphs:
+            if glyph == "B" and (show_entities or torched[y][x]):
+                put(x, y, glyph, "yellow", bg=cell_background(x, y))
+
         player_attack = d.current_player_attack(player)
         party_tones = (
             ui_display.monster_party_tones(entities, known_types, player_attack)
-            if stage_num in (5, 6, 7) else None
+            if stage_num in (5, 6, 7, 8) else None
         )
 
         def paint(glyph: ui_display.FieldGlyph, rank: bool = False) -> None:
@@ -590,7 +594,7 @@ class BlessedUI(BlessedSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in (5, 6, 7) else None,
+                party_entities=entities if stage_num in (5, 6, 7, 8) else None,
                 party_tones=party_tones,
             ))
 
