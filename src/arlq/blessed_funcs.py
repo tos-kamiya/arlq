@@ -369,6 +369,7 @@ class BlessedUI(BlessedSettingsMixin):
             for y, row in enumerate(field) for x in range(len(row))
         }
 
+        vertical_stairs = stage_num in (7, 8)
         for y, row in enumerate(field):
             for x, cell in enumerate(row):
                 display_cell = (
@@ -380,9 +381,9 @@ class BlessedUI(BlessedSettingsMixin):
                     if cell == d.CHAR_HIDDEN_D_GATE
                     else d.CHAR_FLOOR
                     if cell in d.HIDDEN_STAIRS_CHARS
-                    else ("↑" if stage_num == 7 else "↗")
+                    else ("↑" if vertical_stairs else "↗")
                     if getattr(self, "wide", False) and cell == d.CHAR_STAIRS_UP
-                    else ("↓" if stage_num == 7 else "↘")
+                    else ("↓" if vertical_stairs else "↘")
                     if getattr(self, "wide", False) and cell == d.CHAR_STAIRS_DOWN
                     else cell
                 )
@@ -404,9 +405,9 @@ class BlessedUI(BlessedSettingsMixin):
                     )
                     if getattr(self, "wide", False):
                         stair_glyph = ("▵" if cell == d.CHAR_PIT_UP_MARKER else
-                                       ("↑" if stage_num == 7 else "↗")
+                                       ("↑" if vertical_stairs else "↗")
                                        if cell == d.CHAR_SCHOLAR_STAIRS_UP else
-                                       ("↓" if stage_num == 7 else "↘"))
+                                       ("↓" if vertical_stairs else "↘"))
                     put(
                         x,
                         y,
