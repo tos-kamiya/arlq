@@ -45,13 +45,44 @@ def test_stage8_has_five_floors_and_lp_suppliers_spawn_alone():
     for index, floor in enumerate(floors):
         monsters = [entity for entity in floor.entities if isinstance(entity, d.Monster)]
         assert monsters
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "w"] == (
+            [1, 1] if index == 3 else []
+        )
         assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == [2, 2]
+        for char, count in (("b", (7, 6, 6, 6, 6)[index]), ("d", (7, 6, 7, 7, 5)[index])):
+            assert [monster.empowered for monster in monsters if monster.tribe.char == char] == [1] * count
         for monster in monsters:
-            party = stage56.monster_party(floor, monster)
+            party = stage56.monster_party(floor, monster, stage8_parties=True)
             if monster.tribe.char in ("b", "d", "h", "V") or (index == 0 and monster.tribe.char == "a"):
                 assert party == [monster]
             else:
-                assert 2 <= len(party) <= 3
+                assert len(party) <= 3
+                assert all(member.tribe.char == monster.tribe.char for member in party)
+
+
+@pytest.mark.parametrize(("char", "horizontal_step"), [("a", 0), ("k", 1)])
+def test_stage8_respawn_can_join_same_species_of_another_rank(monkeypatch, char, horizontal_step):
+    session = GameSession(8)
+    existing = d.Monster(3, 3, d.CHAR_TO_MONSTER_TRIBE[char], 1)
+    floor = Floor(
+        field=[[d.CHAR_FLOOR] * 7 for _ in range(7)],
+        entities=[existing], seen=[[0] * 7 for _ in range(7)],
+        up=(0, 0), down=(0, 0), island=None,
+    )
+    session.floors[1] = floor
+    monkeypatch.setattr(d, "STAGE8_PARTY_JOIN_PERCENT", 100)
+    queue = Counter({(1, f"{char}2"): 1})
+
+    game_engine._process_respawn_queue(
+        session.floors, session.player, session.floor, queue,
+        d.MARKSMAN_RESPAWN_INTERVAL, stage_num=8,
+    )
+
+    assert queue[(1, f"{char}2")] == 0
+    spawned = floor.entities[-1]
+    assert (abs(spawned.x - existing.x), abs(spawned.y - existing.y)) == (horizontal_step, 1)
+    party = stage56.monster_party(floor, existing, stage8_parties=True)
+    assert sorted(monster.empowered for monster in party) == [1, 2]
 
 
 def test_stage8_scattered_monsters_have_distinct_lower_floors():

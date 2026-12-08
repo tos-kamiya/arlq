@@ -559,7 +559,9 @@ class BlessedUI(BlessedSettingsMixin):
 
         player_attack = d.current_player_attack(player)
         party_tones = (
-            ui_display.monster_party_tones(entities, known_types, player_attack)
+            ui_display.monster_party_tones(
+                entities, known_types, player_attack, stage8_parties=stage_num == 8,
+            )
             if stage_num in (5, 6, 7, 8) else None
         )
 

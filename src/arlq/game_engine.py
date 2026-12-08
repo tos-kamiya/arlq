@@ -1181,7 +1181,7 @@ def _resolve_party_contact(
     trace: Optional[TraceRecorder],
     stage_num: int,
 ) -> _ContactResult:
-    party = stage56.monster_party(current, entity)
+    party = stage56.monster_party(current, entity, stage8_parties=stage_num == 8)
     enemy_party = [monster for monster in party if not monster.tribe.is_elf]
     composition = "".join(
         d.monster_variant_label(monster.tribe.char, monster.empowered)
@@ -1420,7 +1420,7 @@ def _resolve_contact(
     if not entity.active:
         return _ContactResult(None)
     if stage_num in (5, 6, 7) or (
-        stage_num == 8 and len(stage56.monster_party(current, entity)) > 1
+        stage_num == 8 and len(stage56.monster_party(current, entity, stage8_parties=True)) > 1
     ):
         return _resolve_party_contact(
             entity, current, floors, player, floor, checkpoint, queue, trace, stage_num,
@@ -1600,12 +1600,11 @@ def _process_respawn_queue(
             if point is None:
                 continue
             x, y = point
-        elif stage_num == 8 and ch == "h" and empowered == 2:
-            current = floors[spawn_floor]
-            stage7._place_hurlhorns(current, 1, avoid, axis=(1, 0))
-            if len(current.entities) == previous_entity_count:
+        elif stage_num == 8 and is_monster:
+            point = stage8.spawn_monster(floors[spawn_floor], spawn_floor, ch, empowered, avoid)
+            if point is None:
                 continue
-            x, y = current.entities[-1].x, current.entities[-1].y
+            x, y = point
         elif is_monster and not _has_spawn_position(
             floors[spawn_floor].entities, floors[spawn_floor].field,
             avoid, floors[spawn_floor].island,
@@ -1905,7 +1904,7 @@ def _process_multi_floor_turn(
                 and not entity.tribe.is_elf
                 and not entity.tribe.passive
                 and (entity.tribe.char != "M" or entity.active)):
-            enemies = (stage56.monster_party(current, entity)
+            enemies = (stage56.monster_party(current, entity, stage8_parties=stage_num == 8)
                        if stage_num in (5, 6, 7, 8) else [entity])
             won = d.current_player_attack(player) >= sum(
                 d.monster_level(monster) for monster in enemies

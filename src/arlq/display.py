@@ -489,6 +489,7 @@ def preview_entity_glyphs(
 
 def monster_party_tones(
     entities: list[d.Entity], known_types: set[str], player_attack: float,
+    *, stage8_parties: bool = False,
 ) -> dict[d.Monster, str]:
     """Calculate each party's display tone once per rendered floor."""
     from .stage56 import monster_party_entities, monster_positions
@@ -498,7 +499,9 @@ def monster_party_tones(
     for entity in positions.values():
         if entity in tones:
             continue
-        party = monster_party_entities(entities, entity, positions=positions)
+        party = monster_party_entities(
+            entities, entity, positions=positions, stage8_parties=stage8_parties,
+        )
         known = all(d.monster_type_key(member) in known_types for member in party)
         tone = (
             "yellow" if not known else

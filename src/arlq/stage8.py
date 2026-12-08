@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from copy import copy
 
-from . import defs as d, stage6, stage7
+from . import defs as d, stage7, stage56
 from .bridgehead import place_bridgehead
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
 from .i18n import trp
@@ -354,30 +354,68 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
         for fairy in d.FAIRY_TRIBES:
             if fairy.char != "l":
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
-        party_members = []
         floor_roster = [*roster, scattered[index]] if index in scattered else roster
         for char, count, empowered in floor_roster:
-            if char not in d.STAGE8_SOLO_MONSTERS and not (index == 0 and char == "a"):
-                party_members.extend([(char, empowered)] * count)
-                continue
             for _ in range(count):
-                if not _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
+                if spawn_monster(floor, index, char, empowered, avoid) is None:
                     break
-                _spawn(floor.entities, floor.field, char, avoid,
-                       floor_index=index, empowered=empowered)
-        while party_members:
-            size = 3 if len(party_members) == 3 else 2
-            party, party_members = party_members[:size], party_members[size:]
-            if len(party) > 1 and stage6._place_party(
-                floor, party, index, avoid=avoid, required=False, separate_marksmen=False,
-            ):
-                continue
-            for char, empowered in party:
-                if _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
-                    _spawn(floor.entities, floor.field, char, avoid,
-                           floor_index=index, empowered=empowered)
         stage7._place_hurlhorns(floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid, axis=(1, 0))
     return floors, player, calamity
+
+
+def spawn_monster(
+    floor: Floor, index: int, char: str, rank: int, avoid: set[Point],
+) -> Point | None:
+    if char == "h" and rank == 2:
+        count = len(floor.entities)
+        stage7._place_hurlhorns(floor, 1, avoid, axis=(1, 0))
+        if len(floor.entities) == count:
+            return None
+        monster = floor.entities[-1]
+        return monster.x, monster.y
+
+    if char not in d.STAGE8_SOLO_MONSTERS and not (index == 0 and char == "a"):
+        point = _party_spawn_point(floor, char, avoid)
+        if point is not None:
+            floor.entities.append(d.Monster(*point, d.CHAR_TO_MONSTER_TRIBE[char], rank))
+            return point
+    if _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
+        return _spawn(floor.entities, floor.field, char, avoid, floor.island, index, rank)
+    return None
+
+
+def _party_spawn_point(floor: Floor, char: str, avoid: set[Point]) -> Point | None:
+    monsters = stage56.monster_positions(floor.entities)
+    if not any(monster.tribe.char == char for monster in monsters.values()):
+        return None
+    if rand.randrange(100) >= d.STAGE8_PARTY_JOIN_PERCENT:
+        return None
+    open_points = set(stage56._open_points(floor)) - avoid
+    candidates = []
+    directions = stage56.party_directions(char, True)
+    for (x, y), monster in monsters.items():
+        if monster.tribe.char != char:
+            continue
+        party = stage56.monster_party_entities(
+            floor.entities, monster, positions=monsters, stage8_parties=True,
+        )
+        if len(party) >= 3:
+            continue
+        for dx, dy in directions:
+            px, py = x + dx, y + dy
+            if (px, py) not in open_points:
+                continue
+            if len(party) == 2 and not any(
+                (member.x, member.y) == (x - dx, y - dy) for member in party
+            ):
+                continue
+            neighbors = {
+                (px + nx, py + ny)
+                for nx, ny in (*DIRECTIONS, *directions)
+            } - {(x, y)}
+            if neighbors.isdisjoint(monsters):
+                candidates.append((px, py))
+    return rand.choice(sorted(candidates)) if candidates else None
 
 
 def spawn_knight(

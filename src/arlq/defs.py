@@ -220,6 +220,7 @@ STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 STAGE8_KNIGHT_BASE_DISTANCE = 12
 STAGE8_IRIS_RATIONS = 3
 STAGE8_HURLHORNS_PER_FLOOR = 2
+STAGE8_PARTY_JOIN_PERCENT = 50
 JESTER_DEPARTURE_LEVEL = 100
 HEALER_MOVE_COST = 0.75
 HEALER_RESPAWN_COST = 3
@@ -1063,25 +1064,16 @@ STAGE4_ROSTER_TRIBES: list[MonsterTribe] = sorted(
     key=lambda tribe: tribe.level,
     reverse=True,
 )
-# Solitary bison per floor.
-STAGE8_BISON_ROSTER = (
-    (("b", 7, 1),),
-    (("b", 2, 1), ("b", 3, 2), ("b", 1, 3)),
-    (("b", 5, 2), ("b", 1, 3)),
-    (("b", 1, 2), ("b", 5, 3)),
-    (("b", 6, 3),),
-)
 STAGE8_ROSTER = [
     [
-        (char, count, empowered)
+        (char, count, 1 if char == "d" else empowered)
         for char, count, empowered in floor
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
-        and char not in {"b", "e", "f", "m", "w", "W", CHAR_FIRE_DRAKE, "E", "V"}
-    ] + list(STAGE8_BISON_ROSTER[index])
+        and char not in {"b", "e", "f", "m", "W", CHAR_FIRE_DRAKE, "E", "V"}
+    ] + [("b", 7 if index == 0 else 6, 1)]
     + [("B", 1, 1)]
-    + [("d", 1, 1)]
-    + ([("d", 1, 2)] if index in (2, 3) else [])
+    + [("d", 2 if index in (2, 3) else 1, 1)]
     + ([("k", index - 1, 2)] if index in (2, 3) else [])
     for index, floor in enumerate(STAGE4_ROSTER)
 ]

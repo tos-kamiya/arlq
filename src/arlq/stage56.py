@@ -9,8 +9,16 @@ from .stage_types import Floor
 from .utils import rand
 
 
-def monster_party(current: Floor, first: d.Monster) -> list[d.Monster]:
-    return monster_party_entities(current.entities, first)
+def monster_party(
+    current: Floor, first: d.Monster, *, stage8_parties: bool = False,
+) -> list[d.Monster]:
+    return monster_party_entities(current.entities, first, stage8_parties=stage8_parties)
+
+
+def party_directions(char: str, stage8_parties: bool) -> tuple[d.Point, ...]:
+    if stage8_parties and char == "k":
+        return ((-1, -1), (-1, 1), (1, -1), (1, 1))
+    return ((0, -1), (0, 1))
 
 
 def monster_party_entities(
@@ -18,8 +26,9 @@ def monster_party_entities(
     first: d.Monster,
     *,
     positions: Optional[dict[d.Point, d.Monster]] = None,
+    stage8_parties: bool = False,
 ) -> list[d.Monster]:
-    """Return the active vertically connected party containing ``first``."""
+    """Return the active party connected to ``first``."""
     if first.tribe.char == d.CHAR_DUNGEON_CORE:
         return [first]
     candidates = monster_positions(entities) if positions is None else positions
@@ -28,6 +37,8 @@ def monster_party_entities(
         if monster.tribe.char != d.CHAR_DUNGEON_CORE
     }
     party = []
+    char = first.tribe.char
+    directions = party_directions(char, stage8_parties)
     pending = [first]
     visited = set()
     while pending:
@@ -37,9 +48,9 @@ def monster_party_entities(
             continue
         visited.add(point)
         party.append(entity)
-        for dx, dy in ((0, -1), (0, 1)):
+        for dx, dy in directions:
             neighbor = candidates.get((entity.x + dx, entity.y + dy))
-            if neighbor is not None:
+            if neighbor is not None and (not stage8_parties or neighbor.tribe.char == char):
                 pending.append(neighbor)
     return party
 
