@@ -1552,6 +1552,7 @@ def _process_respawn_queue(
     turn: int,
     trace: Optional[TraceRecorder] = None,
     stage_num: int = 0,
+    calamity: Optional[stage8.Calamity] = None,
 ) -> None:
     if turn % d.MONSTER_RESPAWN_INTERVAL != 0:
         return
@@ -1576,6 +1577,11 @@ def _process_respawn_queue(
             else {(player.x, player.y)}
         ) if spawn_floor == floor[0] else set()
         avoid.update(floors[spawn_floor].collapse_landings)
+        if floors[spawn_floor].bridgehead is not None:
+            bx, by = floors[spawn_floor].bridgehead
+            avoid.update(((bx, by), (bx + 1, by)))
+        if stage_num == 8 and calamity is not None:
+            avoid.update(point for point, _ in stage8.glyphs(calamity, spawn_floor))
         if type_key[-1].isdigit():
             ch = type_key[:-1]
             empowered = int(type_key[-1])
@@ -2043,7 +2049,8 @@ def _process_multi_floor_turn(
             trace.record_checkpoint("stairs", (player.x, player.y), floor[0])
 
     _process_respawn_queue(
-        floors, player, floor, queue, turn, trace=trace, stage_num=stage_num
+        floors, player, floor, queue, turn, trace=trace, stage_num=stage_num,
+        calamity=calamity,
     )
     if stage_num == 6:
         spawned = stage6.advance_spawns(floors, player, floor[0], turn)

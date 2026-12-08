@@ -297,6 +297,95 @@ def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
     assert session2.player.lp == lp2 - d.LP_RESPAWN_COST - 1
 
 
+def test_calamity_reaching_surface_commits_final_trace_turn():
+    trace = TraceRecorder({"stage": 8})
+    session = GameSession(8, trace=trace)
+    calamity = session.calamity
+    floor = session.floors[0]
+    calamity.position = (10, 1)
+    calamity.route.clear()
+    calamity.route.append((10, 0))
+    calamity.next_turn = 1
+    floor.field[0][10:12] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
+    floor.field[1][10:12] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
+    floor.entities.clear()
+
+    result = session.step((1, 0))
+
+    assert result.consumed
+    assert session.phase == "game_over"
+    assert session.outcome == trace.outcome == "lose"
+    data = trace.to_dict()
+    assert len(data["turns"]) == data["final"]["turns"] == 1
+    assert data["turns"][-1]["world"][-1] == {"type": "calamity_reached_surface"}
+
+
+def test_stage8_repeat_movement_stops_before_calamity():
+    session = GameSession(8)
+    floor = session.floors[0]
+    x, y = session.player.x + 1, session.player.y
+    floor.field[y][x] = d.CHAR_FLOOR
+    floor.entities.clear()
+    session.calamity.position = (x, y)
+
+    result = session.step((1, 0), repeat=True)
+
+    assert not result.consumed
+    assert result.stop_repeat
+    assert (session.player.x, session.player.y) == (x - 1, y)
+
+
+def test_stage8_respawn_avoids_calamity_and_bridgehead():
+    session = GameSession(8)
+    field = [[d.CHAR_WALL] * 9 for _ in range(9)]
+    for y in range(1, 8):
+        for x in range(1, 8):
+            field[y][x] = d.CHAR_FLOOR
+    floor = Floor(
+        field=field, entities=[], seen=[[0] * 9 for _ in range(9)],
+        up=(0, 0), down=(0, 0), island=None, bridgehead=(1, 1),
+    )
+    session.floors[0] = floor
+    session.calamity.position = (3, 3)
+    session.player.x, session.player.y = (7, 7)
+    forbidden = {(1, 1), (2, 1), *(point for point, _ in stage8.glyphs(session.calamity, 0))}
+    for _ in range(20):
+        floor.entities.clear()
+        queue = Counter({(0, "h2"): 1})
+        game_engine._process_respawn_queue(
+            session.floors, session.player, session.floor, queue,
+            d.MONSTER_RESPAWN_INTERVAL, stage_num=8, calamity=session.calamity,
+        )
+        assert floor.entities
+        spawned = floor.entities[-1]
+        assert (spawned.x, spawned.y) not in forbidden
+
+
+def test_calamity_breaking_prunes_and_shortens_when_cells_are_cleared():
+    floors, _, calamity = stage8.build()
+    floor = floors[0]
+    floor.field[7][5:7] = [d.CHAR_BARRICADE, d.CHAR_WALL]
+    calamity.position = (5, 8)
+    calamity.route.clear()
+    calamity.route.append((5, 7))
+    calamity.breaking = [(5, 7), (6, 7)]
+    calamity.next_turn = 100
+
+    # Opening one of the two cells removes it and shortens the remaining wait.
+    floor.field[7][5] = d.CHAR_FLOOR
+    assert calamity.advance(stage8.terrain(floors), 89) == ""
+    assert calamity.breaking == [(6, 7)]
+    assert calamity.next_turn == 89 + stage8.BREAK_TURNS
+
+    # Breaking the last wall clears breaking and lets Calamity resume on the next turn.
+    floor.field[7][6] = d.CHAR_FLOOR
+    assert calamity.advance(stage8.terrain(floors), 90) == ""
+    assert calamity.breaking == []
+    assert calamity.next_turn == 91
+    calamity.advance(stage8.terrain(floors), 91)
+    assert calamity.position == (5, 7)
+
+
 @pytest.mark.parametrize("covered", [False, True])
 def test_calamity_respawn_chooses_another_cell_on_repeat_or_covered_checkpoint(covered):
     floors, _, calamity = stage8.build()

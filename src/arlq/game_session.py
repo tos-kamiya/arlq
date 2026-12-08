@@ -491,19 +491,27 @@ class GameSession:
                     engine.trp("-- Rogue spotted danger. Movement repeat stopped.", 5),
                 )
         repeat_stop_enabled = auto_repeat_stop
+        calamity_cells = (
+            {point for point, _ in stage8.glyphs(self.calamity, self.floor[0])}
+            if self.calamity is not None and not self.player.calamity_defeated
+            else set()
+        )
+        next_point = (self.player.x + move[0], self.player.y + move[1])
         if (
             repeat_stop_enabled
             and not rogue_spotted_danger
             and repeat
-            and engine.should_stop_movement_repeat(
-                move,
-                current,
-                self.player,
-                show_all_entities=show_entities,
-                known_types=known_types,
-                **({"mouse_move": True} if mouse_move else {}),
-                **({"allow_target": True} if mouse_move and mouse_target == (
-                    self.player.x + move[0], self.player.y + move[1]) else {}),
+            and (
+                (next_point in calamity_cells and not (mouse_move and mouse_target == next_point))
+                or engine.should_stop_movement_repeat(
+                    move,
+                    current,
+                    self.player,
+                    show_all_entities=show_entities,
+                    known_types=known_types,
+                    **({"mouse_move": True} if mouse_move else {}),
+                    **({"allow_target": True} if mouse_move and mouse_target == next_point else {}),
+                )
             )
         ):
             return TurnResult(False, self.message, True, floor_before, floor_before)
@@ -694,6 +702,10 @@ class GameSession:
                     self.construction.finish_breach(self.floors, breaking)
             if self.calamity.reached_surface:
                 self.player.lp -= move_cost
+                if self.trace is not None:
+                    self.trace.add_world_event({"type": "calamity_reached_surface"})
+                    self.trace.set_turn_end_lp(self.player.lp)
+                    self.trace.commit_turn()
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
             if contact_attack is None and self.calamity.position != before and any(
@@ -879,7 +891,7 @@ class GameSession:
         if self.player.calamity_defeated:
             self.message = (-1, engine.trp(">> The Calamity was defeated! <<", 9))
         elif self.calamity is not None and self.calamity.reached_surface:
-            self.message = (-1, ">> Game over: The Calamity reached the surface! <<")
+            self.message = (-1, engine.trp(">> Game over: The Calamity reached the surface! <<", 9))
         elif time_up:
             self.message = (
                 -1,
