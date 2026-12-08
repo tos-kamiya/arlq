@@ -479,7 +479,7 @@ def spread_caltrops(
         if (
             (x, y) not in protected_points
             and ((x - ox) + (y - oy)) % 2 == 0
-            and field[y][x] in (d.CHAR_FLOOR, d.CHAR_WALL, d.CHAR_BARRIER)
+            and field[y][x] in (d.CHAR_FLOOR, d.CHAR_WALL, d.CHAR_BARRICADE, d.CHAR_BARRIER)
         ):
             field[y][x] = d.CHAR_CALTROP
             placed.add((x, y))

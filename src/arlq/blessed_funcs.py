@@ -370,6 +370,7 @@ class BlessedUI(BlessedSettingsMixin):
         }
 
         vertical_stairs = stage_num in (7, 8)
+        visible_barricades = []
         for y, row in enumerate(field):
             for x, cell in enumerate(row):
                 display_cell = (
@@ -389,6 +390,9 @@ class BlessedUI(BlessedSettingsMixin):
                 )
                 discovered = bool(torched[y][x] or show_entities)
                 visible = bool(cur_torched[y][x])
+                if discovered and cell == d.CHAR_BARRICADE:
+                    visible_barricades.append((x, y))
+                    continue
                 if discovered and cell == d.CHAR_BARRIER:
                     background = cell_background(x, y)
                     color = "black" if background == "red" else "red"
@@ -479,7 +483,7 @@ class BlessedUI(BlessedSettingsMixin):
                 put(x, y, ".", "red", bg=cell_background(x, y), keep_color=True)
 
         for (x, y), glyph in barricade_glyphs:
-            if glyph != "B" and (show_entities or torched[y][x]):
+            if show_entities or torched[y][x]:
                 on_route = glyph == "." and (x, y) in route_cells
                 put(x, y, glyph, "red" if on_route else "yellow",
                     bg=cell_background(x, y), keep_color=on_route)
@@ -550,9 +554,8 @@ class BlessedUI(BlessedSettingsMixin):
                         char = "⟊"
                     put(x, y, char, "red", bold=True, bg=cell_background(x, y))
 
-        for (x, y), glyph in barricade_glyphs:
-            if glyph == "B" and (show_entities or torched[y][x]):
-                put(x, y, glyph, "yellow", bg=cell_background(x, y))
+        for x, y in visible_barricades:
+            put(x, y, d.CHAR_BARRICADE, "yellow", bg=cell_background(x, y))
 
         player_attack = d.current_player_attack(player)
         party_tones = (

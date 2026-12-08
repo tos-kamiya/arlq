@@ -6,6 +6,7 @@ from collections import deque
 from copy import copy
 
 from . import defs as d, stage6, stage7
+from .bridgehead import place_bridgehead
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
 from .i18n import trp
 from .stage_maze import generate_floor_field, tile_at
@@ -28,9 +29,7 @@ START = (10, SOUTH_ROW - 2)
 START_PLAYER = (32, 1)
 DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
 OPENINGS = ((), (20, 54), (10, 54), (20, 54), (10, 54))
-BARRICADE = "B"
 RUBBLE = ":"
-BLOCKERS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, BARRICADE)
 
 
 def _shared_wall(openings: tuple[int, ...]) -> list[str]:
@@ -68,7 +67,6 @@ def _barricade_site(floor: Floor, x: int, y: int) -> bool:
 
 class Construction:
     def __init__(self) -> None:
-        self.walls: set[Point] = set()
         self.rubble: set[Point] = set()
 
     def advance(
@@ -80,44 +78,36 @@ class Construction:
         if (
             not d.has_member(player, d.MEMBER_PLASTERER)
             or floor != previous_floor
-            or abs(x - previous[0]) + abs(y - previous[1]) != 1
-            or not _barricade_site(floors[floor], x, y)
+            or max(abs(x - previous[0]), abs(y - previous[1])) != 1
         ):
             return None
 
         point = (x, floor * FLOOR_STRIDE + y)
-        if point in self.walls:
-            self.walls.remove(point)
+        current = floors[floor]
+        if current.field[y][x] == d.CHAR_BARRICADE:
+            current.field[y][x] = CHAR_FLOOR
             if point in calamity.breaking:
                 calamity.breaking.remove(point)
+            current.update_outer_wall_decor()
             return 5, trp("-- The Plasterer opened the barricade.", 5)
-        if point in _calamity_cells(calamity.position):
+        if not _barricade_site(current, x, y) or point in _calamity_cells(calamity.position):
             return None
         self.rubble.discard(point)
-        self.walls.add(point)
+        current.field[y][x] = d.CHAR_BARRICADE
+        current.update_outer_wall_decor()
         return 5, trp("-- The Plasterer finished the barricade.", 5)
-
-    def terrain(self, floors: list[Floor]) -> list[list[str]]:
-        field = [row for floor in floors[:-1] for row in floor.field[:-1]] + floors[-1].field
-        for y in {y for _, y in self.walls}:
-            field[y] = field[y].copy()
-        for x, y in self.walls:
-            if field[y][x] != d.CHAR_GOLEM_WALL:
-                field[y][x] = BARRICADE
-        return field
 
     def finish_breach(self, floors: list[Floor], points: set[Point]) -> None:
         changed_floors = set()
         for x, y in points:
             index, local_y = divmod(y, FLOOR_STRIDE)
             floor = floors[index]
-            if floor.field[local_y][x] == d.CHAR_GOLEM_WALL:
+            if floor.field[local_y][x] != RUBBLE:
                 continue
-            self.walls.discard((x, y))
             self.rubble.add((x, y))
             if local_y == 0 and index:
                 stage7.open_seam(floors, index, (x, local_y))
-            elif floor.field[local_y][x] != CHAR_FLOOR:
+            else:
                 floor.field[local_y][x] = CHAR_FLOOR
                 floor.broken_walls.add((x, local_y))
                 changed_floors.add(index)
@@ -134,9 +124,15 @@ class Construction:
                 for x in range(len(floor.field[y]))
                 if _barricade_site(floor, x, y)
             }
-        markers.update(((x, y - top), RUBBLE) for x, y in self.rubble if top < y < top + FLOOR_STRIDE)
-        markers.update(((x, y - top), BARRICADE) for x, y in self.walls if top < y < top + FLOOR_STRIDE)
+        markers.update(
+            ((x, y - top), RUBBLE) for x, y in self.rubble
+            if top < y < top + FLOOR_STRIDE and floor.field[y - top][x] == CHAR_FLOOR
+        )
         return tuple(markers.items())
+
+
+def terrain(floors: list[Floor]) -> list[list[str]]:
+    return [row for floor in floors[:-1] for row in floor.field[:-1]] + floors[-1].field
 
 
 def _shortest_route(
@@ -145,7 +141,7 @@ def _shortest_route(
 ) -> list[Point]:
     if not goals:
         return []
-    blockers = (d.CHAR_GOLEM_WALL,) if break_walls else BLOCKERS
+    blockers = (d.CHAR_GOLEM_WALL,) if break_walls else d.WALL_CHARS
     previous: dict[Point, Point] = {start: start}
     pending = deque([start])
     while pending:
@@ -279,7 +275,7 @@ class Calamity:
         self.route = deque(route)
 
     def _blocked_step(self, field: list[list[str]]) -> list[Point]:
-        return [(x, y) for x, y in _calamity_cells(self.route[0]) if field[y][x] in BLOCKERS]
+        return [(x, y) for x, y in _calamity_cells(self.route[0]) if field[y][x] in d.WALL_CHARS]
 
     def advance(self, field: list[list[str]], turn: int) -> str:
         if self.reached_surface or turn < self.next_turn:
@@ -287,7 +283,7 @@ class Calamity:
         self.next_turn = turn + MOVE_INTERVAL
         if self.breaking:
             for x, y in self.breaking:
-                if field[y][x] in (d.CHAR_WALL, BARRICADE):
+                if field[y][x] in (d.CHAR_WALL, d.CHAR_BARRICADE):
                     field[y][x] = RUBBLE
             self.breaking.clear()
             return "Wall breached"
@@ -335,6 +331,7 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
             down=down_stairs[0] if down_stairs else (0, 0),
             island=None, up_stairs=up_stairs, down_stairs=down_stairs,
         ))
+    base_x, base_y = place_bridgehead(floors[0], START_PLAYER)
     player = d.Player(*START_PLAYER, 1, d.LP_INIT)
     player.stack_knight_levels = True
     iris = d.PartyMember(*START_PLAYER, d.MEMBER_IRIS_V3, origin_floor=0)
@@ -348,15 +345,18 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
     calamity = Calamity(field)
     for room in KNIGHT_ROOMS[:d.STAGE8_INITIAL_KNIGHTS]:
         _place_knight(floors, player, calamity, room)
+    scattered = dict(zip(stage7._shuffled(range(1, FLOOR_COUNT)), d.STAGE8_SCATTERED_ROSTER))
     for index, (floor, roster) in enumerate(zip(floors, d.STAGE8_ROSTER, strict=True)):
         avoid = {point for point, _ in glyphs(calamity, index)}
         if index == 0:
             avoid.update(player_spawn_exclusion(START_PLAYER))
+            avoid.update(((base_x, base_y), (base_x + 1, base_y)))
         for fairy in d.FAIRY_TRIBES:
             if fairy.char != "l":
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
         party_members = []
-        for char, count, empowered in roster:
+        floor_roster = [*roster, scattered[index]] if index in scattered else roster
+        for char, count, empowered in floor_roster:
             if char not in d.STAGE8_SOLO_MONSTERS and not (index == 0 and char == "a"):
                 party_members.extend([(char, empowered)] * count)
                 continue
@@ -376,6 +376,7 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
                 if _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
                     _spawn(floor.entities, floor.field, char, avoid,
                            floor_index=index, empowered=empowered)
+        stage7._place_hurlhorns(floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid, axis=(1, 0))
     return floors, player, calamity
 
 
@@ -405,7 +406,7 @@ def _place_knight(
             tile_at((entity.x, entity.y)) for entity in floor.entities
             if isinstance(entity, d.PartyMember) and entity.role == d.MEMBER_KNIGHT
         }
-        bx, by = START_PLAYER
+        bx, by = floor.bridgehead or START_PLAYER
         candidates = [
             (x, y) for y in range(1, FLOOR_STRIDE)
             for x, cell in enumerate(floor.field[y])

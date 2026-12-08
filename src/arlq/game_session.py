@@ -288,7 +288,7 @@ class GameSession:
         if self.calamity is not None and self.construction is not None:
             options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
             options["calamity_route"] = stage8.route_on_floor(
-                self.calamity, view_floor, self.construction.terrain(self.floors),
+                self.calamity, view_floor, stage8.terrain(self.floors),
                 self.calamity_seen_rooms,
             )
             options["barricade_glyphs"] = self.construction.glyphs(
@@ -464,6 +464,7 @@ class GameSession:
                 valid = (nx, ny) == mouse_target or is_route_floor(
                     field[ny][nx], d.has_member(self.player, d.MEMBER_DUNGEON_EXPLORER),
                     allow_golem_wall=d.has_member(self.player, d.MEMBER_ROGUE),
+                    allow_barricade=d.has_member(self.player, d.MEMBER_PLASTERER),
                 )
             if not valid:
                 return TurnResult(False, self.message, True, floor_before, floor_before)
@@ -665,7 +666,7 @@ class GameSession:
                 point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
             )
             breaking = set(self.calamity.breaking)
-            action = self.calamity.advance(self.construction.terrain(self.floors), self.turn)
+            action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
             if breaking and not self.calamity.breaking:
                 self.construction.finish_breach(self.floors, breaking)
             if self.calamity.reached_surface:

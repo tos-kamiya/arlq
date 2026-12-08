@@ -1,6 +1,12 @@
+from collections import Counter
+
+import pytest
+
 from arlq import defs as d
-from arlq import stage8, stage56
+from arlq import game_engine, stage7, stage8, stage56
+from arlq.game_events import Hurled
 from arlq.game_session import GameSession
+from arlq.stage_types import Floor
 
 
 def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
@@ -11,7 +17,7 @@ def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
             row[:] = [1] * len(row)
     assert not session.view(4)["calamity_route"]
 
-    field = session.construction.terrain(session.floors)
+    field = stage8.terrain(session.floors)
     rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
     all_seen = {index: rooms.copy() for index in range(len(session.floors))}
     forecast = stage8.route_on_floor(session.calamity, 2, field, all_seen)
@@ -39,12 +45,110 @@ def test_stage8_has_five_floors_and_lp_suppliers_spawn_alone():
     for index, floor in enumerate(floors):
         monsters = [entity for entity in floor.entities if isinstance(entity, d.Monster)]
         assert monsters
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == [2, 2]
         for monster in monsters:
             party = stage56.monster_party(floor, monster)
-            if monster.tribe.char in ("b", "d") or (index == 0 and monster.tribe.char == "a"):
+            if monster.tribe.char in ("b", "d", "h", "V") or (index == 0 and monster.tribe.char == "a"):
                 assert party == [monster]
             else:
                 assert 2 <= len(party) <= 3
+
+
+def test_stage8_scattered_monsters_have_distinct_lower_floors():
+    floors, _, _ = stage8.build()
+    placements = [
+        (entity.tribe.char, entity.empowered, index)
+        for index, floor in enumerate(floors)
+        for entity in floor.entities
+        if isinstance(entity, d.Monster) and entity.tribe.char in ("e", "m", "V")
+    ]
+    assert sorted((char, rank) for char, rank, _ in placements) == [("V", 2), ("e", 1), ("m", 1)]
+    assert len({index for _, _, index in placements}) == 3
+    assert all(index >= 1 for _, _, index in placements)
+
+
+def test_stage8_hurlhorn_uses_shared_throw():
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.field[6][4:8] = [d.CHAR_FLOOR] * 3 + [d.CHAR_WALL]
+    floor.entities = [d.Monster(5, 6, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2)]
+    session.player.x, session.player.y = (4, 6)
+    lp = session.player.lp
+
+    result = session.step((1, 0))
+
+    assert any(isinstance(event, Hurled) for event in result.events)
+    assert (session.player.x, session.player.y) == (6, 6)
+    assert session.player.lp == lp - d.HURLHORN_LP_DAMAGE - 1
+
+
+def test_hurlhorn_placement_prefers_the_stage_axis():
+    field = [[d.CHAR_WALL] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
+    for offset in range(2, 17):
+        field[2][offset] = d.CHAR_FLOOR
+        field[offset][25] = d.CHAR_FLOOR
+    floor = Floor(field, [], [[0] * d.FIELD_WIDTH for _ in field], (0, 0), (0, 0), None)
+
+    stage7._place_hurlhorns(floor, 1, set())
+    assert floor.entities[0].x == 25
+
+    floor.entities.clear()
+    stage7._place_hurlhorns(floor, 1, set(), axis=(1, 0))
+    assert floor.entities[0].y == 2 and floor.entities[0].x != 25
+
+    floor.entities.clear()
+    player = d.Player(20, 19, 1, 100)
+    queue = Counter({(0, "h2"): 1})
+    game_engine._process_respawn_queue(
+        [floor], player, [0], queue, d.MONSTER_RESPAWN_INTERVAL, stage_num=8,
+    )
+    assert floor.entities[0].y == 2 and floor.entities[0].x != 25
+
+
+def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
+    session = GameSession(8)
+    home = session.floors[0]
+    player = session.player
+    iris = player.iris
+    assert iris is not None
+    (vortex_floor, vortex), = [
+        (index, entity)
+        for index, floor in enumerate(session.floors)
+        for entity in floor.entities
+        if isinstance(entity, d.Monster) and entity.tribe.char == "V"
+    ]
+    lower = session.floors[vortex_floor]
+    assert vortex.empowered == 2
+    lower.entities = [vortex]
+    lower.field[vortex.y][vortex.x - 1] = d.CHAR_FLOOR
+    session.floor[0] = player.current_floor = vortex_floor
+    player.x, player.y = (vortex.x - 1, vortex.y)
+    player.level = 100
+    iris.rations = 0
+
+    session.step((1, 0))
+    assert iris not in player.members and iris in lower.entities
+
+    stair_x, _ = next((x, y) for x, y in lower.up_stairs if (x, 1) != (iris.x, iris.y))
+    player.x, player.y = (stair_x, 1)
+    session.step((0, -1))
+    assert session.floor[0] == vortex_floor - 1
+    assert iris not in lower.entities and iris in home.entities
+    assert stage8.tile_at((iris.x, iris.y)) == stage8.tile_at(home.bridgehead)
+
+    home.field[iris.y][iris.x - 1] = d.CHAR_FLOOR
+    home.entities = [iris]
+    session.floor[0] = player.current_floor = 0
+    player.x, player.y = (iris.x - 1, iris.y)
+    session.step((1, 0))
+    assert iris in player.members
+
+    base_x, base_y = home.bridgehead
+    player.x, player.y = (base_x, base_y + 1)
+    player.lp = 10
+    session.step((0, -1))
+    assert iris.rations == d.STAGE8_IRIS_RATIONS
+    assert player.lp == d.BRIDGEHEAD_RECOVERY_LP
 
 
 def test_calamity_prefers_north_then_side_and_breaches_before_backtracking():
@@ -110,17 +214,68 @@ def test_plasterer_toggles_only_checkerboard_sites():
 
     player.x, player.y = (4, y)
     assert construction.advance(floors, player, calamity, 0, (4, y - 1)) is None
-    assert not construction.walls
+    assert floor.field[y][4] == d.CHAR_FLOOR
 
     player.x, player.y = point = (5, y)
     assert construction.advance(floors, player, calamity, 0, (4, y))
-    assert construction.walls == {point}
+    assert floor.field[y][5] == d.CHAR_BARRICADE
     assert construction.advance(floors, player, calamity, 0, point) is None
-    assert construction.walls == {point}
+    assert floor.field[y][5] == d.CHAR_BARRICADE
     assert construction.advance(floors, player, calamity, 0, (6, y))
-    assert not construction.walls
+    assert floor.field[y][5] == d.CHAR_FLOOR
 
     construction.rubble.add(point)
     assert construction.advance(floors, player, calamity, 0, (4, y))
-    assert construction.walls == {point}
+    assert floor.field[y][5] == d.CHAR_BARRICADE
     assert not construction.rubble
+
+
+@pytest.mark.parametrize(("enemy", "replacement"), [("X", d.CHAR_CALTROP), ("g", d.CHAR_GOLEM_WALL)])
+def test_stage8_hazards_replace_barricade_terrain(enemy, replacement):
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.field[8][5:7] = [d.CHAR_FLOOR] * 2
+    floor.field[7][5] = d.CHAR_BARRICADE
+    floor.entities = [d.Monster(6, 8, d.CHAR_TO_MONSTER_TRIBE[enemy])]
+    session.player.x, session.player.y = (5, 8)
+    session.player.level = 50
+
+    session.step((1, 0))
+
+    assert floor.field[7][5] == replacement
+    assert stage8.terrain(session.floors)[7][5] == replacement
+    assert (5, 7) not in dict(session.view()["barricade_glyphs"])
+
+
+def test_stage8_player_can_open_barricade_with_plasterer():
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.entities.clear()
+    floor.field[7][4:6] = [d.CHAR_FLOOR, d.CHAR_BARRICADE]
+    session.player.x, session.player.y = (4, 7)
+    plasterer = session.player.members.pop()
+    assert plasterer.role == d.MEMBER_PLASTERER
+
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (4, 7)
+    assert floor.field[7][5] == d.CHAR_BARRICADE
+
+    session.player.members.append(plasterer)
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (5, 7)
+    assert floor.field[7][5] == d.CHAR_FLOOR
+
+
+def test_stage8_calamity_breach_leaves_rubble_without_erasing_new_hazards():
+    floors, _, calamity = stage8.build()
+    construction = stage8.Construction()
+    floor = floors[0]
+    floor.field[7][5:8] = [d.CHAR_BARRICADE, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
+    calamity.breaking = [(5, 7), (6, 7), (7, 7)]
+    breaking = set(calamity.breaking)
+
+    calamity.advance(stage8.terrain(floors), calamity.next_turn)
+    construction.finish_breach(floors, breaking)
+
+    assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
+    assert construction.rubble == {(5, 7)}

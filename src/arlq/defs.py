@@ -219,6 +219,7 @@ STAGE8_INITIAL_KNIGHTS = 3
 STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 STAGE8_KNIGHT_BASE_DISTANCE = 12
 STAGE8_IRIS_RATIONS = 3
+STAGE8_HURLHORNS_PER_FLOOR = 2
 JESTER_DEPARTURE_LEVEL = 100
 HEALER_MOVE_COST = 0.75
 HEALER_RESPAWN_COST = 3
@@ -244,7 +245,8 @@ CORRIDOR_H_WIDTH: int = 2
 CHAR_WALL: str = "#"
 # Internal identity only; renderers show this as the ordinary wall glyph.
 CHAR_GOLEM_WALL: str = "G"
-WALL_CHARS: tuple[str, str] = (CHAR_WALL, CHAR_GOLEM_WALL)
+CHAR_BARRICADE: str = "B"
+WALL_CHARS = (CHAR_WALL, CHAR_GOLEM_WALL, CHAR_BARRICADE)
 CHAR_FLOOR: str = " "
 CHAR_STAIRS_UP: str = "^"
 CHAR_STAIRS_DOWN: str = "v"
@@ -1075,7 +1077,7 @@ STAGE8_ROSTER = [
         for char, count, empowered in floor
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
-        and char not in {"b", "f", "w", "W", CHAR_FIRE_DRAKE, "E", "V"}
+        and char not in {"b", "e", "f", "m", "w", "W", CHAR_FIRE_DRAKE, "E", "V"}
     ] + list(STAGE8_BISON_ROSTER[index])
     + [("B", 1, 1)]
     + [("d", 1, 1)]
@@ -1083,8 +1085,11 @@ STAGE8_ROSTER = [
     + ([("k", index - 1, 2)] if index in (2, 3) else [])
     for index, floor in enumerate(STAGE4_ROSTER)
 ]
-STAGE8_SOLO_MONSTERS = {"b", "d"}
-STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes(STAGE8_ROSTER)
+STAGE8_SOLO_MONSTERS = {"b", "d", "V"}
+STAGE8_SCATTERED_ROSTER = (("e", 1, 1), ("m", 1, 1), ("V", 1, 2))
+STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes([
+    *STAGE8_ROSTER, [*STAGE8_SCATTERED_ROSTER, ("h", STAGE8_HURLHORNS_PER_FLOOR, 2)],
+])
 
 
 def _get_member_stage_roster_tribes() -> list[MonsterTribe]:

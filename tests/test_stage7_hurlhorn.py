@@ -173,8 +173,8 @@ def test_hurlhorns_prefer_long_vertical_throws():
                 assert all((e.x, e.y) not in (
                     (hurlhorn.x, hurlhorn.y - 1), (hurlhorn.x, hurlhorn.y + 1))
                     for e in current.entities if isinstance(e, d.Monster))
-                flights = stage7._hurlhorn_vertical_flights(
-                    current, (hurlhorn.x, hurlhorn.y))
+                flights = stage7._hurlhorn_flights(
+                    current, (hurlhorn.x, hurlhorn.y), (0, 1))
                 assert max(map(len, flights), default=0) >= d.STAGE7_HURLHORN_MIN_FLIGHT
 
 

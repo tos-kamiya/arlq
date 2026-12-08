@@ -146,6 +146,8 @@ def reachable_known_cells(
                 terrain_cost = d.movement_lp_cost(player)
             elif (nx, ny) in (phase_walls or ()) or (
                 cell == d.CHAR_GOLEM_WALL and d.has_member(player, d.MEMBER_ROGUE)
+            ) or (
+                cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_PLASTERER)
             ):
                 terrain_cost = d.movement_lp_cost(player)
             elif cell in (d.CHAR_FLOOR, d.CHAR_D_GATE, *d.HIDDEN_STAIRS_CHARS):
@@ -191,11 +193,14 @@ def _move_player(
         and 0 <= jump_x < len(current.field[jump_y])
         and current.field[jump_y][jump_x] == d.CHAR_GOLEM_WALL
     )
+    passable_cells = PLAYER_PASSABLE_CELLS
+    if d.has_member(player, d.MEMBER_PLASTERER):
+        passable_cells = (*passable_cells, d.CHAR_BARRICADE)
     wall_result = move_player(
         direction,
         current.field,
         player,
-        PLAYER_PASSABLE_CELLS,
+        passable_cells,
         break_golem_walls=d.has_member(player, d.MEMBER_ROGUE),
     )
     if wall_result is not None and wall_result.result in {
@@ -268,6 +273,8 @@ def should_stop_movement_repeat(
     next_position = (nx, ny)
     passable_secret = (cell == d.CHAR_D_GATE and d.has_member(player, d.MEMBER_DUNGEON_EXPLORER)) or (
         cell == d.CHAR_GOLEM_WALL and d.has_member(player, d.MEMBER_ROGUE)
+    ) or (
+        cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_PLASTERER)
     )
     if known_cell and cell in (
         *d.WALL_CHARS,
@@ -1593,6 +1600,12 @@ def _process_respawn_queue(
             if point is None:
                 continue
             x, y = point
+        elif stage_num == 8 and ch == "h" and empowered == 2:
+            current = floors[spawn_floor]
+            stage7._place_hurlhorns(current, 1, avoid, axis=(1, 0))
+            if len(current.entities) == previous_entity_count:
+                continue
+            x, y = current.entities[-1].x, current.entities[-1].y
         elif is_monster and not _has_spawn_position(
             floors[spawn_floor].entities, floors[spawn_floor].field,
             avoid, floors[spawn_floor].island,
@@ -1802,14 +1815,14 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, from_floor, collapse_point, floor[0], stage_num=stage_num,
             )
-        if stage_num == 7:
+        if stage_num in (7, 8):
             stage7.return_waiting_iris(floors, player, floor[0])
     # Stepping into a Hurlhorn too strong to defeat throws the player on past
     # it instead of a respawn: 1 LP and the move, nothing else. The rest of
     # the turn then runs at the landing cell.
     hurl_damage = 0.0
     throw = None
-    if stage_num == 7 and not (standing_on_collapse or collapse_transition):
+    if stage_num in (7, 8) and not (standing_on_collapse or collapse_transition):
         throw = stage7.hurlhorn_throw(current, player, previous)
     if throw is not None:
         hurlhorn, path = throw
@@ -1996,7 +2009,7 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, floor_before, movement_destination, floor[0], stage_num=stage_num,
             )
-        if stage_num == 7 and floor_before != floor[0]:
+        if stage_num in (7, 8) and floor_before != floor[0]:
             stage7.return_waiting_iris(floors, player, floor[0])
         transition_kind = floor_transition_kind(
             floors, floor_before, floor[0], (player.x, player.y)

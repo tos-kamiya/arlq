@@ -434,26 +434,30 @@ def hurlhorn_throw(
     return hurlhorn, hurl_path(current, (player.x, player.y), direction)
 
 
-def _hurlhorn_vertical_flights(current: Floor, point: d.Point) -> list[list[d.Point]]:
-    """The throws a Hurlhorn at point gives a player stepping in from above
-    or below."""
+def _hurlhorn_flights(current: Floor, point: d.Point, axis: d.Point) -> list[list[d.Point]]:
+    """Find throws for a player approaching from either end of the axis."""
     flights = []
-    for dy in (-1, 1):
-        x, y = point[0], point[1] - dy
-        if current.field[y][x] == d.CHAR_FLOOR:
-            flights.append(hurl_path(current, point, (0, dy)))
+    for sign in (-1, 1):
+        dx, dy = axis[0] * sign, axis[1] * sign
+        x, y = point[0] - dx, point[1] - dy
+        if (
+            0 <= y < len(current.field)
+            and 0 <= x < len(current.field[y])
+            and current.field[y][x] == d.CHAR_FLOOR
+        ):
+            flights.append(hurl_path(current, point, (dx, dy)))
     return flights
 
 
-def _place_hurlhorns(current: Floor, count: int, avoid: set[d.Point]) -> None:
-    """Place lone h' Hurlhorns, preferring spots where a vertical throw is at
-    least STAGE7_HURLHORN_MIN_FLIGHT cells long, off the flights of those
-    already placed."""
+def _place_hurlhorns(
+    current: Floor, count: int, avoid: set[d.Point], *, axis: d.Point = (0, 1),
+) -> None:
+    """Place lone h' off existing flight paths, preferring long throws along the axis."""
     for _ in range(count):
         monsters = {(e.x, e.y) for e in current.entities if isinstance(e, d.Monster)}
         flown = {point for e in current.entities
                  if isinstance(e, d.Monster) and e.tribe.char == "h"
-                 for flight in _hurlhorn_vertical_flights(current, (e.x, e.y))
+                 for flight in _hurlhorn_flights(current, (e.x, e.y), axis)
                  for point in flight}
         candidates = [
             point for point in stage56._open_points(current)
@@ -464,7 +468,7 @@ def _place_hurlhorns(current: Floor, count: int, avoid: set[d.Point]) -> None:
         ]
         if not candidates:
             return
-        reach = {point: max(map(len, _hurlhorn_vertical_flights(current, point)), default=0)
+        reach = {point: max(map(len, _hurlhorn_flights(current, point, axis)), default=0)
                  for point in candidates}
         good = [point for point in candidates
                 if reach[point] >= d.STAGE7_HURLHORN_MIN_FLIGHT]

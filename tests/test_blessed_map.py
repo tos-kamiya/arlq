@@ -205,12 +205,13 @@ def test_marksman_arrows_cover_construction_sites_but_barricades_cover_arrows():
     ui.term, ui.wide, ui.dots = term, False, False
     ui._style = lambda text, *args, **kwargs: text
     field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
+    field[2][4] = d.CHAR_BARRICADE
     seen = [[1] * d.FIELD_WIDTH for _ in field]
     marksman = d.Monster(10, 2, d.CHAR_TO_MONSTER_TRIBE["k"])
     marksman.arrow_marks = [((3, 2), "-"), ((4, 2), "-")]
     output = ui._draw_stage(
         [d.Player(2, 2, 1, 100), marksman], field, seen, seen, set(),
-        stage_num=8, stage_roster=[], barricade_glyphs=(((3, 2), "."), ((4, 2), "B")),
+        stage_num=8, stage_roster=[], barricade_glyphs=(((3, 2), "."),),
     )
 
     assert 0 <= output.find("<3,2>.") < output.find("<3,2>-")
