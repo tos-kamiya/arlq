@@ -196,13 +196,15 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
 
 @pytest.mark.parametrize("calamity_moves", [False, True])
 @pytest.mark.parametrize("wins", [False, True])
-def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, wins):
+def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calamity_moves, wins):
     trace = TraceRecorder({"stage": 8})
     session = GameSession(8, trace=trace)
     calamity = session.calamity
     floor = session.floors[0]
     x, y = session.player.x + 1, session.player.y
+    overlapping_at_step = d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["b"])
     monsters = [
+        overlapping_at_step,
         d.Monster(x + 1, y, d.CHAR_TO_MONSTER_TRIBE["a"], 2),
         d.Monster(x, y + 1, d.CHAR_TO_MONSTER_TRIBE["b"]),
     ]
@@ -214,7 +216,9 @@ def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, 
         calamity.route.clear()
         calamity.route.append((x, y))
         calamity.next_turn = 1
-    expected = 500 + sum(d.monster_level(monster) for monster in monsters)
+        # Keep the stepped-on tile free when the Calamity is not covering it yet.
+        floor.entities.remove(overlapping_at_step)
+    expected = d.STAGE8_CALAMITY_LEVEL
     session.player.level = expected if wins else expected - 1
     if not wins:
         session.player.item = d.ITEM_SPORES
@@ -224,6 +228,8 @@ def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, 
 
     result = session.step((1, 0))
 
+    if not calamity_moves:
+        assert overlapping_at_step in floor.entities
     if wins:
         assert session.phase == "game_over"
         assert session.outcome == trace.outcome == "win"
@@ -250,6 +256,45 @@ def test_calamity_contact_uses_attack_with_overlapping_monsters(calamity_moves, 
         assert trace.turns[-1]["world"][-1] == {
             "type": "calamity_respawn", "attack": expected, "respawn_to": list(checkpoint),
         }
+
+
+def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
+    session = GameSession(8)
+    calamity = session.calamity
+    floor = session.floors[0]
+    x, y = session.player.x + 1, session.player.y
+    floor.field[y][x - 1:x + 3] = [d.CHAR_FLOOR] * 4
+    hurlhorn = d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2)
+    floor.entities[:] = [hurlhorn]
+    calamity.position = (x, y)
+    session.player.level = 10
+    lp = session.player.lp
+
+    result = session.step((1, 0))
+
+    assert not any(isinstance(event, Hurled) for event in result.events)
+    assert hurlhorn in floor.entities
+    assert session.player.lp == lp - d.LP_RESPAWN_COST - 1
+    assert (session.player.x, session.player.y) == session.checkpoint[0]
+
+    # Losing to a non-Calamity monster when the checkpoint is covered does not
+    # trigger a second Calamity respawn penalty in the same turn.
+    session2 = GameSession(8)
+    floor2 = session2.floors[0]
+    px, py = session2.player.x, session2.player.y
+    checkpoint2 = (px - 2, py)
+    session2.checkpoint[0] = checkpoint2
+    floor2.field[py][px - 2:px + 2] = [d.CHAR_FLOOR] * 4
+    floor2.entities[:] = [d.Monster(px + 1, py, d.CHAR_TO_MONSTER_TRIBE["w"], empowered=3)]
+    session2.calamity.position = checkpoint2
+    session2.calamity.next_turn = 100
+    session2.player.level = 1
+    lp2 = session2.player.lp
+
+    session2.step((1, 0))
+
+    assert (session2.player.x, session2.player.y) == checkpoint2
+    assert session2.player.lp == lp2 - d.LP_RESPAWN_COST - 1
 
 
 @pytest.mark.parametrize("covered", [False, True])

@@ -1650,6 +1650,14 @@ def _process_respawn_queue(
             )
 
 
+def _on_calamity(
+    calamity: Optional[stage8.Calamity], floor_index: int, point: d.Point,
+) -> bool:
+    return calamity is not None and any(
+        point == cell for cell, _ in stage8.glyphs(calamity, floor_index)
+    )
+
+
 def _process_multi_floor_turn(
     direction: d.Point,
     floors: list[Floor],
@@ -1666,6 +1674,7 @@ def _process_multi_floor_turn(
     # discovery update after barrier damage, unlike real play.
     torch_radius: Optional[int] = None,
     mouse_move: bool = False,
+    calamity: Optional[stage8.Calamity] = None,
 ) -> Union[tuple[int, str], _RewindRequest, None]:
     if player.status_popup_ticks > 0:
         player.status_popup_ticks -= 1
@@ -1821,7 +1830,8 @@ def _process_multi_floor_turn(
     # the turn then runs at the landing cell.
     hurl_damage = 0.0
     throw = None
-    if stage_num in (7, 8) and not (standing_on_collapse or collapse_transition):
+    if (stage_num in (7, 8) and not (standing_on_collapse or collapse_transition)
+            and not _on_calamity(calamity, floor[0], (player.x, player.y))):
         throw = stage7.hurlhorn_throw(current, player, previous)
     if throw is not None:
         hurlhorn, path = throw
@@ -1892,6 +1902,11 @@ def _process_multi_floor_turn(
         ),
         None,
     )
+    if hit is not None:
+        entity = current.entities[hit]
+        if (isinstance(entity, d.Monster) and not entity.tribe.is_elf
+                and _on_calamity(calamity, floor[0], (player.x, player.y))):
+            hit = None
     if hit is not None:
         entity = current.entities[hit]
         combat_event = None

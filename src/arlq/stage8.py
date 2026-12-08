@@ -489,20 +489,6 @@ def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
     )
 
 
-def contact_attack(floors: list[Floor], calamity: Calamity) -> int:
-    attack = calamity.level
-    for index, floor in enumerate(floors):
-        cells = {point for point, _ in glyphs(calamity, index)}
-        if cells:
-            attack += sum(
-                d.monster_level(entity)
-                for entity in floor.entities
-                if isinstance(entity, d.Monster) and entity.active
-                and not entity.tribe.is_elf and (entity.x, entity.y) in cells
-            )
-    return attack
-
-
 def respawn_destination(
     floor: Floor, index: int, calamity: Calamity, checkpoint: Point, repeated: bool,
 ) -> Point:

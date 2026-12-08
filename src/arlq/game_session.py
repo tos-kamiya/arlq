@@ -560,6 +560,7 @@ class GameSession:
             repeat_stop_reasons=repeat_stop_reasons,
             events=iris_events,
             torch_radius=self.config.torch_radius,
+            calamity=self.calamity,
             **({"mouse_move": True} if mouse_move else {}),
         )
         if mouse_move and (self.player.lp < lp_before_step or self.floor[0] != floor_before_step):
@@ -677,10 +678,13 @@ class GameSession:
                     self.floors, self.player, self.calamity, floor_before_step, point_before_step
                 )
             before = self.calamity.position
-            contact = (self.floor[0] != floor_before_step or point != point_before_step) and any(
-                point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
+            respawned_in_turn = self.floors[self.floor[0]].player_respawn_glow is not None
+            contact = (
+                not respawned_in_turn
+                and (self.floor[0] != floor_before_step or point != point_before_step)
+                and any(point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0]))
             )
-            contact_attack = stage8.contact_attack(self.floors, self.calamity) if contact else None
+            contact_attack = self.calamity.level if contact else None
             player_attack = d.current_player_attack(self.player)
             action = ""
             if contact_attack is None or player_attack < contact_attack:
@@ -695,7 +699,7 @@ class GameSession:
             if contact_attack is None and self.calamity.position != before and any(
                 point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
             ):
-                contact_attack = stage8.contact_attack(self.floors, self.calamity)
+                contact_attack = self.calamity.level
             if contact_attack is not None and player_attack >= contact_attack:
                 self.player.calamity_defeated = True
                 if events is not None:
