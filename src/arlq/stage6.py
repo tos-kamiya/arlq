@@ -136,7 +136,8 @@ def _place_party(
     respect_spawn_blocks: bool = False,
     avoid: Optional[set[d.Point]] = None,
     required: bool = True,
-) -> None:
+    separate_marksmen: bool = True,
+) -> bool:
     # Keep parties separate horizontally and vertically. Members of each
     # party are placed vertically; walls and narrow corridors may be blocked.
     occupied = {(entity.x, entity.y) for entity in current.entities}
@@ -165,7 +166,7 @@ def _place_party(
             for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
         )
     }
-    if floor_index == 1:
+    if floor_index == 1 and separate_marksmen:
         # Marksmen are dangerous enough alone. Do not let this party touch an
         # existing one, and keep later parties out of its cardinal neighbors.
         marksmen = {
@@ -207,12 +208,13 @@ def _place_party(
                 current.entities.append(
                     d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE[char], rank)
                 )
-            return
+            return True
         # This component cannot fit the party; try another without requiring
         # any clearance from walls.
         candidates.difference_update(cells)
     if required:
         raise RuntimeError("could not place Stage 6 monster party")
+    return False
 
 
 

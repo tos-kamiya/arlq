@@ -478,10 +478,10 @@ class BlessedUI(BlessedSettingsMixin):
                 put(x, y, ".", "red", bg=cell_background(x, y), keep_color=True)
 
         for (x, y), glyph in barricade_glyphs:
-            if glyph == "B" or (glyph == "+" and (x, y) in route_cells):
-                continue
-            if show_entities or torched[y][x]:
-                put(x, y, glyph, "yellow", bg=cell_background(x, y))
+            if glyph != "B" and (show_entities or torched[y][x]):
+                on_route = glyph == "+" and (x, y) in route_cells
+                put(x, y, glyph, "red" if on_route else "yellow",
+                    bg=cell_background(x, y), keep_color=on_route)
 
         for (x, y), glyph in calamity_glyphs:
             put(x, y, glyph, "magenta", bold=True, bg=cell_background(x, y))

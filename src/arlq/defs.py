@@ -1061,12 +1061,13 @@ STAGE4_ROSTER_TRIBES: list[MonsterTribe] = sorted(
     key=lambda tribe: tribe.level,
     reverse=True,
 )
-# Solitary bison per floor, excluding the bison in monster parties below.
+# Solitary bison per floor.
 STAGE8_BISON_ROSTER = (
     (("b", 7, 1),),
     (("b", 2, 1), ("b", 3, 2), ("b", 1, 3)),
-    (("b", 4, 2), ("b", 1, 3)),
-    (("b", 1, 2), ("b", 4, 3)),
+    (("b", 5, 2), ("b", 1, 3)),
+    (("b", 1, 2), ("b", 5, 3)),
+    (("b", 6, 3),),
 )
 STAGE8_ROSTER = [
     [
@@ -1074,24 +1075,16 @@ STAGE8_ROSTER = [
         for char, count, empowered in floor
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
-        and char not in {"b", "w", "W", CHAR_FIRE_DRAKE, "E", "V"}
+        and char not in {"b", "f", "w", "W", CHAR_FIRE_DRAKE, "E", "V"}
     ] + list(STAGE8_BISON_ROSTER[index])
-    + [("B", 1, 1), ("f", 1, 1)]
-    + ([("d", 1, 1)] if index < 3 else [])
-    + ([("f", 1, 2)] if index in (1, 2) else [])
-    + ([("k", index - 1, 2)] if index >= 2 else [])
-    for index, floor in enumerate(STAGE4_ROSTER[:4])
+    + [("B", 1, 1)]
+    + [("d", 1, 1)]
+    + ([("d", 1, 2)] if index in (2, 3) else [])
+    + ([("k", index - 1, 2)] if index in (2, 3) else [])
+    for index, floor in enumerate(STAGE4_ROSTER)
 ]
-STAGE8_MONSTER_PARTIES: tuple[tuple[tuple[tuple[str, int], ...], ...], ...] = (
-    (),
-    (),
-    ((("b", 2), ("f", 1)), (("d", 2), ("f", 1))),
-    ((("b", 3), ("f", 2)), (("d", 2), ("d", 1))),
-)
-STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes([
-    *STAGE8_ROSTER,
-    [(char, 1, rank) for floor in STAGE8_MONSTER_PARTIES for party in floor for char, rank in party],
-])
+STAGE8_SOLO_MONSTERS = {"b", "d"}
+STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes(STAGE8_ROSTER)
 
 
 def _get_member_stage_roster_tribes() -> list[MonsterTribe]:

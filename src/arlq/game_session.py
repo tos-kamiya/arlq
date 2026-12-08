@@ -59,6 +59,7 @@ class GameSession:
         self.single_floor_stage = stage_num in (1, 2)
         self.calamity = None
         self.construction = None
+        self.calamity_seen_rooms: dict[int, set[d.Point]] = {}
         if self.single_floor_stage:
             self.floors, self.player = engine.build_single_floor(self.config, stage_num)
         elif stage_num == 6:
@@ -190,6 +191,13 @@ class GameSession:
     def floor_count(self):
         return len(self.floors)
 
+    def _observe_world(self) -> list[list[int]]:
+        floor = self.floor[0]
+        visible = engine.observe_world(self.floors, self.player, floor, self.config.torch_radius)
+        if self.calamity is not None:
+            self.calamity_seen_rooms.setdefault(floor, set()).update(stage8.rooms_in_fov(visible))
+        return visible
+
     def view(self, view_floor=None, *, map_mode=False, farthest_preview=False):
         """Build draw_stage arguments, updating discoveries during play."""
         if view_floor is None:
@@ -205,9 +213,7 @@ class GameSession:
         current = self.floors[self.floor[0]]
         display_floor = self.floors[view_floor]
         cur = (
-            engine.observe_world(
-                self.floors, self.player, self.floor[0], self.config.torch_radius
-            )
+            self._observe_world()
             if self.phase == "playing"
             else engine.get_torched(self.player, self.config.torch_radius)
         )
@@ -283,6 +289,7 @@ class GameSession:
             options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
             options["calamity_route"] = stage8.route_on_floor(
                 self.calamity, view_floor, self.construction.terrain(self.floors),
+                self.calamity_seen_rooms,
             )
             options["barricade_glyphs"] = self.construction.glyphs(
                 display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
@@ -447,9 +454,7 @@ class GameSession:
         # does not ask for them.
         iris_events: list[GameEvent] = [] if events is None else events
         # Discovery must also advance when no renderer calls view().
-        engine.observe_world(
-            self.floors, self.player, self.floor[0], self.config.torch_radius
-        )
+        self._observe_world()
         current = self.floors[self.floor[0]]
         if mouse_move:
             nx, ny = self.player.x + move[0], self.player.y + move[1]
@@ -813,9 +818,7 @@ class GameSession:
             self.message = (-1, engine.trp(">> Treasure chest obtained! <<", 9))
 
     def quit_check(self):
-        cur = engine.observe_world(
-            self.floors, self.player, self.floor[0], self.config.torch_radius
-        )
+        cur = self._observe_world()
         return engine.quit_check(self.floors, self.player, self.floor[0], cur)
 
     def quit(self, *, unfinished=False):

@@ -21,17 +21,16 @@ EXTRA_CORRIDORS = 3
 # Floor, column and row in spawn order. None means a random room on 1F.
 KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
     None, None, (1, 2, 0), (2, 3, 2),
-    (1, 4, 2), (3, 1, 1), (2, 0, 1), (3, 4, 1),
+    (1, 4, 2), (3, 1, 1), (2, 0, 1), (4, 4, 1),
 )
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
 START_PLAYER = (32, 1)
 DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
-OPENINGS = ((), (20, 54), (10, 54), (20, 54))
+OPENINGS = ((), (20, 54), (10, 54), (20, 54), (10, 54))
 BARRICADE = "B"
 RUBBLE = ":"
 BLOCKERS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, BARRICADE)
-BUILD_STEPS = 6
 
 
 def _shared_wall(openings: tuple[int, ...]) -> list[str]:
@@ -58,52 +57,45 @@ def _room_boundary(point: Point) -> bool:
     )
 
 
+def _barricade_site(floor: Floor, x: int, y: int) -> bool:
+    return (
+        0 < y < FLOOR_STRIDE
+        and (x + y) % 2 == 0
+        and _room_boundary((x, y))
+        and floor.field[y][x] == CHAR_FLOOR
+    )
+
+
 class Construction:
     def __init__(self) -> None:
         self.walls: set[Point] = set()
         self.rubble: set[Point] = set()
-        self.work: tuple[Point, Point, int] | None = None
 
     def advance(
         self, floors: list[Floor], player: d.Player, calamity: Calamity,
         previous_floor: int, previous: Point,
     ) -> tuple[int, str] | None:
         floor = player.current_floor
-        offset = floor * FLOOR_STRIDE
-        point = (player.x, player.y + offset)
-        origin = (previous[0], previous[1] + offset)
-        work, self.work = self.work, None
-        if (not d.has_member(player, d.MEMBER_PLASTERER) or floor != previous_floor
-                or abs(point[0] - origin[0]) + abs(point[1] - origin[1]) != 1):
+        x, y = player.x, player.y
+        if (
+            not d.has_member(player, d.MEMBER_PLASTERER)
+            or floor != previous_floor
+            or abs(x - previous[0]) + abs(y - previous[1]) != 1
+            or not _barricade_site(floors[floor], x, y)
+        ):
             return None
-        if point in self.walls and point not in calamity.breaking:
+
+        point = (x, floor * FLOOR_STRIDE + y)
+        if point in self.walls:
             self.walls.remove(point)
+            if point in calamity.breaking:
+                calamity.breaking.remove(point)
             return 5, trp("-- The Plasterer opened the barricade.", 5)
-        occupied = _calamity_cells(calamity.position)
-
-        def can_build(target: Point) -> bool:
-            x, y = target
-            return (
-                target not in occupied and target not in self.walls and target not in self.rubble
-                and floors[floor].field[y - offset][x] == CHAR_FLOOR
-                and 0 < y - offset < FLOOR_STRIDE and _room_boundary(target)
-            )
-
-        if work is not None:
-            start, target, steps = work
-            expected = start if steps % 2 else target
-            if point == expected and can_build(target):
-                steps += 1
-                if steps == BUILD_STEPS:
-                    self.walls.add(target)
-                    return 5, trp("-- The Plasterer finished the barricade.", 5)
-                self.work = (start, target, steps)
-        if self.work is None and not _room_boundary(origin) and can_build(point):
-            self.work = (origin, point, 1)
-        if self.work is None:
+        if point in _calamity_cells(calamity.position):
             return None
-        steps = self.work[2]
-        return 1, trp("-- Barricade construction: {steps}/6 steps.", 5).format(steps=steps)
+        self.rubble.discard(point)
+        self.walls.add(point)
+        return 5, trp("-- The Plasterer finished the barricade.", 5)
 
     def terrain(self, floors: list[Floor]) -> list[list[str]]:
         field = [row for floor in floors[:-1] for row in floor.field[:-1]] + floors[-1].field
@@ -139,8 +131,8 @@ class Construction:
             markers = {
                 (x, y): "+"
                 for y in range(1, FLOOR_STRIDE)
-                for x, cell in enumerate(floor.field[y])
-                if cell == CHAR_FLOOR and _room_boundary((x, y + top))
+                for x in range(len(floor.field[y]))
+                if _barricade_site(floor, x, y)
             }
         markers.update(((x, y - top), RUBBLE) for x, y in self.rubble if top < y < top + FLOOR_STRIDE)
         markers.update(((x, y - top), BARRICADE) for x, y in self.walls if top < y < top + FLOOR_STRIDE)
@@ -204,7 +196,7 @@ def _make_field() -> list[list[str]]:
             corridor_h_width=3,
             corridor_v_width=3,
             island_room_count=0,
-            filled_room_count=(0, 0, 1, 2)[index],
+            filled_room_count=(0, 0, 1, 2, 2)[index],
             extra_corridors=EXTRA_CORRIDORS,
             protected_rooms=protected_rooms,
         )
@@ -363,14 +355,27 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
         for fairy in d.FAIRY_TRIBES:
             if fairy.char != "l":
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
-        for party in d.STAGE8_MONSTER_PARTIES[index]:
-            stage6._place_party(floor, list(party), index, avoid=avoid)
+        party_members = []
         for char, count, empowered in roster:
+            if char not in d.STAGE8_SOLO_MONSTERS and not (index == 0 and char == "a"):
+                party_members.extend([(char, empowered)] * count)
+                continue
             for _ in range(count):
                 if not _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
                     break
                 _spawn(floor.entities, floor.field, char, avoid,
                        floor_index=index, empowered=empowered)
+        while party_members:
+            size = 3 if len(party_members) == 3 else 2
+            party, party_members = party_members[:size], party_members[size:]
+            if len(party) > 1 and stage6._place_party(
+                floor, party, index, avoid=avoid, required=False, separate_marksmen=False,
+            ):
+                continue
+            for char, empowered in party:
+                if _has_spawn_position(floor.entities, floor.field, avoid, floor.island):
+                    _spawn(floor.entities, floor.field, char, avoid,
+                           floor_index=index, empowered=empowered)
     return floors, player, calamity
 
 
@@ -437,12 +442,31 @@ def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
     )
 
 
+def rooms_in_fov(visible: list[list[int]]) -> set[Point]:
+    return {
+        tile_at((x, y))
+        for y in range(1, FLOOR_STRIDE)
+        for x in range(d.FIELD_X_MARGIN + 1, FIELD_WIDTH - d.FIELD_X_MARGIN - 1)
+        if visible[y][x] and not _room_boundary((x, y))
+    }
+
+
 def route_on_floor(
     calamity: Calamity, floor: int, field: list[list[str]],
+    seen_rooms: dict[int, set[Point]],
 ) -> tuple[Point, ...]:
-    if floor != floor_index(calamity.position):
+    if not seen_rooms.get(floor) or floor > floor_index(calamity.position):
         return ()
 
+    def room_seen(point: Point, index: int) -> bool:
+        x, y = point
+        local_y = y - index * FLOOR_STRIDE
+        # A shared boundary row belongs to the adjoining room on each view.
+        room_y = max(1, min(FLOOR_STRIDE - 1, local_y))
+        return tile_at((x, room_y)) in seen_rooms.get(index, ())
+
+    if not room_seen(calamity.position, floor_index(calamity.position)):
+        return ()
     forecast = copy(calamity)
     forecast.route = calamity.route.copy()
     forecast.breaking = calamity.breaking.copy()
@@ -453,10 +477,12 @@ def route_on_floor(
         before = forecast.position
         forecast.advance(terrain, forecast.next_turn)
         x, y = forecast.position
-        if not top <= y < top + FIELD_HEIGHT:
+        if y < top or not room_seen(forecast.position, floor_index(forecast.position)):
             break
-        if forecast.position != before:
-            points.append((x, y - top))
-        if y == top or not forecast.route:
+        local_y = y - top
+        if (forecast.position != before and local_y < FIELD_HEIGHT
+                and room_seen(forecast.position, floor)):
+            points.append((x, local_y))
+        if not forecast.route:
             break
     return tuple(points)
