@@ -38,20 +38,25 @@ def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
 
 
 def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
-    floors, _, calamity = stage8.build()
+    floors, player, calamity = stage8.build()
     assert len(floors) == 4
     assert stage8.floor_index(calamity.position) == 3
     assert len(floors[-1].up_stairs) == 4
+    assert player.iris.rations == 5
 
     for index, floor in enumerate(floors):
         monsters = [entity for entity in floor.entities if isinstance(entity, d.Monster)]
         assert monsters
         assert [monster.empowered for monster in monsters if monster.tribe.char == "c"] == [1, 1]
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "i"] == [1] * 4
+        assert [monster.empowered for monster in monsters if monster.tribe.char == "k"] == (
+            [1], [1, 1, 2], [1, 2, 2], [2, 2, 2]
+        )[index]
         assert [monster.empowered for monster in monsters if monster.tribe.char == "w"] == (
             [1, 1] if index == 2 else []
         )
         assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == (
-            [3, 3] if index >= 2 else []
+            [2, 2] if index < 2 else [3, 3]
         )
         assert sum(isinstance(entity, d.Fairy) and entity.tribe.char == d.CHAR_PEGASUS
                    for entity in floor.entities) == 2
@@ -59,7 +64,7 @@ def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
             assert [monster.empowered for monster in monsters if monster.tribe.char == char] == [1] * count
         for monster in monsters:
             party = stage56.monster_party(floor, monster, stage8_parties=True)
-            if monster.tribe.char in ("b", "c", "d", "h", "V") or (index == 0 and monster.tribe.char == "a"):
+            if monster.tribe.char in ("b", "c", "d", "h", "k", "V") or (index == 0 and monster.tribe.char == "a"):
                 assert party == [monster]
             else:
                 assert len(party) <= 3
@@ -185,7 +190,7 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
     player.x, player.y = (base_x, base_y + 1)
     player.lp = 10
     session.step((0, -1))
-    assert iris.rations == d.STAGE8_IRIS_RATIONS
+    assert iris.rations == 5
     assert player.lp == d.BRIDGEHEAD_RECOVERY_LP
 
 
@@ -353,6 +358,45 @@ def test_stage8_hazards_replace_barricade_terrain(enemy, replacement):
     assert floor.field[7][5] == replacement
     assert stage8.terrain(session.floors)[7][5] == replacement
     assert (5, 7) not in dict(session.view()["barricade_glyphs"])
+
+
+def test_stage8_plasterer_leaves_a_wall_open_on_the_turn_it_is_broken():
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.entities.clear()
+    floor.field[7][4:6] = [d.CHAR_FLOOR, d.CHAR_WALL]
+    session.player.x, session.player.y = (4, 7)
+    d.take_monster_item(session.player, d.ITEM_SWORD_X1_5, "c")
+
+    session.step((1, 0))
+
+    assert (session.player.x, session.player.y) == (5, 7)
+    assert floor.field[7][5] == d.CHAR_FLOOR
+    assert session.player.item_uses == d.SWORD_USES - 1
+
+    session.step((-1, 0))
+    session.step((1, 0))
+    assert floor.field[7][5] == d.CHAR_BARRICADE
+
+
+@pytest.mark.parametrize("terrain", [d.CHAR_CALTROP, d.CHAR_GOLEM_WALL])
+def test_stage8_plasterer_leaves_cleared_terrain_open(terrain):
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.entities.clear()
+    floor.field[7][4:6] = [d.CHAR_FLOOR, terrain]
+    session.player.x, session.player.y = (4, 7)
+    if terrain == d.CHAR_GOLEM_WALL:
+        session.player.members.append(d.PartyMember(4, 7, d.MEMBER_ROGUE))
+
+    session.step((1, 0))
+
+    assert (session.player.x, session.player.y) == (5, 7)
+    assert floor.field[7][5] == d.CHAR_FLOOR
+
+    session.step((-1, 0))
+    session.step((1, 0))
+    assert floor.field[7][5] == d.CHAR_BARRICADE
 
 
 def test_stage8_player_can_open_barricade_with_plasterer():

@@ -364,8 +364,8 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
                 if spawn_monster(floor, index, char, empowered, avoid) is None:
                     break
         stage7._place_hurlhorns(
-            floor, d.STAGE8_HURLHORNS_PER_FLOOR[index], avoid,
-            axis=(1, 0), rank=d.STAGE8_HURLHORN_RANK,
+            floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid,
+            axis=(1, 0), rank=d.STAGE8_HURLHORN_RANKS[index],
         )
     return floors, player, calamity
 

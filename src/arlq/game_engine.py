@@ -1390,16 +1390,15 @@ def _resolve_contact(
 
     if isinstance(entity, d.Fairy):
         ch = entity.tribe.char
-        known_fairies = player.known_fairies_by_floor.setdefault(floor[0], set())
-        known_fairies.add(ch)
-        stage56.reveal_fairies(current, known_fairies)
         if trace is not None:
             trace.record_contact({"type": "companion", "id": ch})
         # The game loop handles rewind after this step returns its request.
         if ch == "l":
+            entity.revealed = True
             return _ContactResult(
                 None, end_turn=True, message_ticks=5, rewind_requested=True
             )
+        entity.revealed = True
         current.entities.pop(hit)
         if (
             ch != "l"
@@ -1623,9 +1622,7 @@ def _process_respawn_queue(
                     d.RESPAWN_GLOW_TURNS
                 )
             if isinstance(respawned, d.Fairy):
-                known_fairies = player.known_fairies_by_floor.setdefault(spawn_floor, set())
-                known_fairies.add(ch)
-                stage56.reveal_fairies(floors[spawn_floor], known_fairies)
+                respawned.revealed = True
             elif isinstance(respawned, d.Elf):
                 if respawned.tribe.char == "L":
                     # Lifebringer grants its LP restoration on every contact,
@@ -2095,15 +2092,11 @@ def observe_world(
         stage56.reveal_scholar_features(current, current.seen)
     _reveal_paired_stair_cells(floors)
     if d.has_member(player, d.MEMBER_FAIRY_SEER):
-        for index, known_floor in enumerate(floors):
-            seen_types = {
-                entity.tribe.char for entity in known_floor.entities
-                if isinstance(entity, d.Fairy) and known_floor.seen[entity.y][entity.x]
-            }
-            if seen_types:
-                known_fairies = player.known_fairies_by_floor.setdefault(index, set())
-                known_fairies.update(seen_types)
-                stage56.reveal_fairies(known_floor, known_fairies)
+        for known_floor in floors:
+            for entity in known_floor.entities:
+                if (isinstance(entity, d.Fairy)
+                        and known_floor.seen[entity.y][entity.x]):
+                    entity.revealed = True
     return visible
 
 

@@ -534,6 +534,17 @@ class GameSession:
         )
         floor_before_step = self.floor[0]
         point_before_step = (self.player.x, self.player.y)
+        terrain_to_clear = None
+        if self.construction is not None:
+            nx = self.player.x + move[0]
+            ny = self.player.y + move[1]
+            if (
+                0 <= ny < len(current.field) and 0 <= nx < len(current.field[ny])
+                and current.field[ny][nx] in (
+                    d.CHAR_WALL, d.CHAR_GOLEM_WALL, d.CHAR_HIDDEN_D_GATE, d.CHAR_CALTROP,
+                )
+            ):
+                terrain_to_clear = (nx, ny)
         lp_before_step = self.player.lp
         iris_start = self.iris_chatter.start_turn(self.player, self.floor[0])
         step_result = engine._process_multi_floor_turn(
@@ -659,10 +670,12 @@ class GameSession:
         move_cost = d.movement_lp_cost(self.player)
         if self.calamity is not None:
             assert self.construction is not None
-            construction_message = self.construction.advance(
-                self.floors, self.player, self.calamity, floor_before_step, point_before_step
-            )
             point = (self.player.x, self.player.y)
+            construction_message = None
+            if point != terrain_to_clear:
+                construction_message = self.construction.advance(
+                    self.floors, self.player, self.calamity, floor_before_step, point_before_step
+                )
             before = self.calamity.position
             contact = (self.floor[0] != floor_before_step or point != point_before_step) and any(
                 point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])

@@ -9,12 +9,6 @@ from .stage_types import Floor
 from .utils import rand
 
 
-def reveal_fairies(current: Floor, known_types: set[str]) -> None:
-    for entity in current.entities:
-        if isinstance(entity, d.Fairy) and entity.tribe.char in known_types:
-            entity.revealed = True
-
-
 def monster_party(
     current: Floor, first: d.Monster, *, stage8_parties: bool = False,
 ) -> list[d.Monster]:

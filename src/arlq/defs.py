@@ -218,9 +218,9 @@ STAGE8_CALAMITY_LEVEL = 500
 STAGE8_INITIAL_KNIGHTS = 3
 STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 STAGE8_KNIGHT_BASE_DISTANCE = 12
-STAGE8_IRIS_RATIONS = 3
-STAGE8_HURLHORNS_PER_FLOOR = (0, 0, 2, 2)
-STAGE8_HURLHORN_RANK = 3
+STAGE8_IRIS_RATIONS = 5
+STAGE8_HURLHORNS_PER_FLOOR = 2
+STAGE8_HURLHORN_RANKS = (2, 2, 3, 3)
 STAGE8_PEGASI_PER_FLOOR = 2
 STAGE8_PARTY_JOIN_PERCENT = 50
 JESTER_DEPARTURE_LEVEL = 100
@@ -736,7 +736,6 @@ class Player(Entity):
         self.treasure_collected: bool = False
         # Identified monster types are known across all floors.
         self.known_monsters: set[str] = set(INITIALLY_KNOWN_MONSTERS)
-        self.known_fairies_by_floor: dict[int, set[str]] = {}
         # Floors where the Cursed Chimera has been identified or defeated us.
         self.known_c_floors: set[int] = set()
         self.elf_stage_floors: dict[str, int] = {}
@@ -1073,23 +1072,23 @@ STAGE4_ROSTER_TRIBES: list[MonsterTribe] = sorted(
 STAGE8_ROSTER = [
     [
         (char, 2 if char == "c" else count, 1 if char == "d" else empowered)
-        for char, count, empowered in floor
+        for char, count, empowered in STAGE4_ROSTER[index]
         if char in CHAR_TO_MONSTER_TRIBE
         and not CHAR_TO_MONSTER_TRIBE[char].is_elf
-        and char not in {"b", "e", "f", "m", "W", CHAR_FIRE_DRAKE, "E", "V"}
+        and char not in {"b", "e", "f", "k", "m", "W", CHAR_FIRE_DRAKE, "E", "V"}
     ] + [("b", 7 if index == 0 else 6, 1)]
     + [("B", 1, 1)]
     + [("d", 2 if index in (2, 3) else 1, 1)]
-    + ([("k", index - 1, 2)] if index in (2, 3) else [])
-    for index, floor in enumerate(STAGE4_ROSTER)
-    if index != 1
+    + [("i", 4, 1)]
+    + [("k", count, rank) for rank, count in enumerate(marksmen, 1) if count]
+    for index, marksmen in zip((0, 2, 3, 4), ((1, 0), (2, 1), (1, 2), (0, 3)), strict=True)
 ]
 STAGE8_SOLO_MONSTERS = {"b", "c", "d", "V"}
 STAGE8_SCATTERED_ROSTER = (("e", 1, 1), ("m", 1, 1))
 STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes([
     *STAGE8_ROSTER,
     list(STAGE8_SCATTERED_ROSTER),
-    [("h", max(STAGE8_HURLHORNS_PER_FLOOR), STAGE8_HURLHORN_RANK)],
+    [("h", STAGE8_HURLHORNS_PER_FLOOR, rank) for rank in sorted(set(STAGE8_HURLHORN_RANKS))],
 ])
 
 
