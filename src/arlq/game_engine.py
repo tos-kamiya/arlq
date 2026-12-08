@@ -1837,7 +1837,7 @@ def _process_multi_floor_turn(
     hazard_message = _apply_terrain_hazards(
         current, player, previous, trace=trace
     )
-    if stage_num == 7 and on_caltrop:
+    if stage_num in (7, 8) and on_caltrop:
         # A cleared caltrop on a floor seam reopens as the shared stair.
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     if hazard_message is not None:

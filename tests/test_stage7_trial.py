@@ -1,5 +1,7 @@
 from collections import Counter, deque
 
+import pytest
+
 from arlq import defs as d
 from arlq import game_engine
 from arlq.display import iris_rations_left
@@ -1012,8 +1014,9 @@ def test_stage7_floor_preview_changes_view_without_moving_player():
     assert not any(map(any, draws[1]["cur_torched"]))
 
 
-def test_stage7_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair():
-    session = GameSession(7)
+@pytest.mark.parametrize("stage_num", [7, 8])
+def test_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair(stage_num):
+    session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]
     x, wall_y = _stand_above_south_wall(session)
     d.clear_player_item(session.player)
@@ -1030,8 +1033,9 @@ def test_stage7_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair():
     assert (session.player.x, session.player.y) == (x, 0)
 
 
-def test_stage7_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair():
-    session = GameSession(7)
+@pytest.mark.parametrize("stage_num", [7, 8])
+def test_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair(stage_num):
+    session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]
     x, wall_y = _stand_above_south_wall(session)
     d.clear_player_item(session.player)
@@ -1049,8 +1053,9 @@ def test_stage7_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair():
     assert (session.player.x, session.player.y) == (x, 0)
 
 
-def test_stage7_pegasus_landing_on_a_seam_golem_wall_opens_the_shared_stair():
-    session = GameSession(7)
+@pytest.mark.parametrize("stage_num", [7, 8])
+def test_pegasus_landing_on_a_seam_golem_wall_opens_the_shared_stair(stage_num):
+    session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]
     x, wall_y = _stand_above_south_wall(session)
     d.clear_player_item(session.player)
