@@ -52,7 +52,13 @@ If `python -m arlq` does not work in the current environment, fall back to:
 
 A headless test suite covers core gameplay rules (legacy stage combat/respawn rules and Stage 3 rules) in `tests/`. Run it after any change to `arlq.py`, `defs.py`, or `game_engine.py`:
 
-- Run tests: `uv run -p .venv/bin/python pytest`
+- Run tests: `env -u NO_COLOR uv run -p .venv/bin/python pytest`
+
+The Stage 7 Blessed tests in `tests/test_stage7_floor_pair.py` reconstruct
+the screen from terminal cursor-positioning sequences. A nonempty `NO_COLOR`
+makes Blessed omit those sequences even with `force_styling=True`, causing
+status-row assertions to fail. Unset it for both full-suite and targeted runs.
+These tests use the terminal renderer and can run without a GUI display.
 
 For most changes, also validate with targeted local checks:
 
