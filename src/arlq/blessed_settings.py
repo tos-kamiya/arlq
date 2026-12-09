@@ -7,12 +7,14 @@ changed here even when it only affects the GUI.
 from . import defs as d
 from .i18n import t as tr
 from .settings import (
+    FIELD_OF_VIEW_CHOICES,
     KEY_REPEAT_CHOICES,
     UI_SCALE_CHOICES,
     clear_default_settings,
     combat_effect_seconds,
     current_settings,
     default_settings,
+    field_of_view_label,
     gamepad_bindings_settings,
     gamepad_button_label,
     gamepad_preview_label,
@@ -75,7 +77,7 @@ class BlessedSettingsMixin:
         values["scale"] = _nearest_scale(values["scale"])
         initial = dict(values)
         reset_all = False
-        names = ["scale", "repeat", "stop", "two_floor", "sprites", "gamepad", "reset"]
+        names = ["scale", "repeat", "stop", "two_floor", "fov", "sprites", "gamepad", "reset"]
         row = 0
 
         def apply():
@@ -92,6 +94,7 @@ class BlessedSettingsMixin:
                 clear_default_settings(path)
             self.combat_effect_seconds = combat_effect_seconds(values)
             self.two_floor_view_enabled = values["two_floor_view_enabled"]
+            self.field_of_view = values["field_of_view"]
             self.setting_overrides = {name: values[name] for name in self.setting_overrides}
 
         while True:
@@ -104,6 +107,8 @@ class BlessedSettingsMixin:
                  f"<  {_on_off(values['auto_repeat_stop_enabled'])}  >"),
                 (tr("Two-floor view (Stage 7)"),
                  f"<  {_on_off(values['two_floor_view_enabled'])}  >"),
+                (tr("Field of view"),
+                 f"<  {field_of_view_label(values['field_of_view'])}  >"),
                 (tr("Sprite display settings"), "->"),
                 (tr("Gamepad button settings") + " *", "->"),
                 (tr("Reset all settings to defaults"), ""),
@@ -132,6 +137,9 @@ class BlessedSettingsMixin:
                     values["auto_repeat_stop_enabled"] = not values["auto_repeat_stop_enabled"]
                 elif selected == "two_floor" and command != "enter":
                     values["two_floor_view_enabled"] = not values["two_floor_view_enabled"]
+                elif selected == "fov" and command != "enter":
+                    values["field_of_view"] = _step_choice(
+                        FIELD_OF_VIEW_CHOICES, values["field_of_view"], step)
                 elif selected == "sprites" and step > 0:
                     result = self.sprite_settings_menu(values)
                     if result is not None:

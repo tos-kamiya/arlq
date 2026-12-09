@@ -48,8 +48,8 @@ def test_terminal_settings_rows_match_the_gui(monkeypatch, tmp_path, capsys):
     output = capsys.readouterr().out
     for y, label in enumerate([
         "> Interface scale *", "  Movement repeat interval *", "  Automatic repeat stop *",
-        "  Two-floor view (Stage 7)", "  Sprite display settings", "  Gamepad button settings *",
-        "  Reset all settings to defaults",
+        "  Two-floor view (Stage 7)", "  Field of view", "  Sprite display settings",
+        "  Gamepad button settings *", "  Reset all settings to defaults",
     ], start=4):
         assert f"<4,{y}>{label}" in output
     assert "* These settings have no effect in arlq-cli." in output
@@ -76,7 +76,7 @@ def test_terminal_submenus_mark_only_inactive_settings(monkeypatch, tmp_path, ca
 
 
 def test_terminal_settings_save_main_and_submenu_values(monkeypatch, tmp_path):
-    keys = [RIGHT, DOWN, LEFT, DOWN, RIGHT, DOWN, RIGHT]  # scale, repeat, stop, two floors
+    keys = [RIGHT, DOWN, LEFT, DOWN, RIGHT, DOWN, RIGHT, DOWN, RIGHT]  # scale..fov
     keys += [DOWN, RIGHT, RIGHT, DOWN, LEFT, DOWN, RIGHT, ENTER]
     ui, path = _terminal_ui(monkeypatch, tmp_path, keys)
 
@@ -87,18 +87,20 @@ def test_terminal_settings_save_main_and_submenu_values(monkeypatch, tmp_path):
     assert saved["key_repeat_interval"] == 1.0
     assert saved["auto_repeat_stop_enabled"] is False
     assert saved["two_floor_view_enabled"] is True
+    assert saved["field_of_view"] == "large"
     assert saved["combat_effect_seconds"] == 0.4
     assert saved["floor_transition_seconds"] == 0.4
     assert saved["idle_bob_enabled"] is False
     assert ui.combat_effect_seconds == 0.4
+    assert ui.field_of_view == "large"
 
 
 def test_terminal_gamepad_settings_and_cancel(monkeypatch, tmp_path):
-    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 5 + [ENTER, RIGHT, ESC, ESC])
+    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 6 + [ENTER, RIGHT, ESC, ESC])
     ui.settings_menu()
     assert not path.exists()
 
-    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 5 + [ENTER, RIGHT, DOWN, DOWN, RIGHT, ENTER])
+    ui, path = _terminal_ui(monkeypatch, tmp_path, [DOWN] * 6 + [ENTER, RIGHT, DOWN, DOWN, RIGHT, ENTER])
     ui.settings_menu()
     saved = json.loads(path.read_text())
     assert (saved["gamepad_help_button"], saved["gamepad_preview_mode"]) == (5, "toggle")
@@ -107,11 +109,12 @@ def test_terminal_gamepad_settings_and_cancel(monkeypatch, tmp_path):
 def test_terminal_reset_row_removes_saved_settings(monkeypatch, tmp_path):
     ui, path = _terminal_ui(monkeypatch, tmp_path, [UP, ENTER])
     path.write_text(json.dumps({"scale": 2.0, "idle_bob_enabled": False,
-                                "gamepad_help_button": 5}))
-    ui.setting_overrides = {"combat_effect_seconds": 0.0}
+                                "field_of_view": "small", "gamepad_help_button": 5}))
+    ui.setting_overrides = {"combat_effect_seconds": 0.0, "field_of_view": "large"}
     ui.settings_menu()
     assert not path.exists()
     assert ui.combat_effect_seconds == defs.COMBAT_EFFECT_SECONDS
+    assert ui.field_of_view == "normal"
 
 
 def test_terminal_right_on_reset_row_does_nothing(monkeypatch, tmp_path):

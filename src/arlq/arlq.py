@@ -1,7 +1,7 @@
 import argparse
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import import_module
 from pathlib import Path
 from typing import Callable, Container, Optional
@@ -12,6 +12,7 @@ from . import defs as d
 from .__about__ import __version__
 from .game_events import WallEvent
 from .i18n import PrioritizedMessage
+from .settings import FIELD_OF_VIEW_CHOICES, torch_radius_for_field_of_view
 from .trace import (
     TraceRecorder,
 )
@@ -755,13 +756,23 @@ def run_game(
         if r == 0:
             return
         stage_num = r
-        # seed_str embeds the stage number (see generate_seed_string()); it
-        # was built before interactive selection, so it still shows the
-        # placeholder stage 0. Patch it in place so both the in-game "SEED:"
-        # display and a recorded trace's params.seed show the stage actually
-        # played.
+        selected_fov = getattr(ui, "field_of_view", None)
+        if selected_fov not in FIELD_OF_VIEW_CHOICES:
+            selected_fov = None
+        if selected_fov is not None:
+            config = replace(config, torch_radius=torch_radius_for_field_of_view(selected_fov))
+        # seed_str embeds the stage number and torch flag (see
+        # generate_seed_string()); it was built before interactive selection,
+        # so patch both in place for the in-game "SEED:" display and trace.
         parts = seed_str.split("-")
         if len(parts) == 4:
+            if selected_fov is not None:
+                flags = "" if parts[1] == "none" else parts[1]
+                other_flags = "".join(ch for ch in flags if ch not in ("T", "t"))
+                torch_flag = (
+                    "T" if selected_fov == "large" else "t" if selected_fov == "small" else ""
+                )
+                parts[1] = (torch_flag + other_flags) or "none"
             stage_index = 2
             suffix = "." + parts[stage_index].split(".", 1)[1] if "." in parts[stage_index] else ""
             parts[stage_index] = f"{stage_num}{suffix}"
@@ -770,6 +781,8 @@ def run_game(
     if trace is not None:
         trace.params["stage"] = stage_num
         trace.params["seed"] = seed_str
+        if "large_torch" in trace.params:
+            trace.params["large_torch"] = config.torch_radius > d.TORCH_RADIUS
 
     if seed_value is not None:
         remember_seed(stage_num, seed_value)

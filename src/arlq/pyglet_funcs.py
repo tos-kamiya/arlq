@@ -48,6 +48,7 @@ from .pathfinding import find_path
 from .pyglet_settings import PygletSettingsMixin
 from .settings import (
     DEFAULT_AUTO_REPEAT_STOP_ENABLED,
+    DEFAULT_FIELD_OF_VIEW,
     DEFAULT_GAMEPAD_HELP_BUTTON,
     DEFAULT_GAMEPAD_PREVIEW_BUTTON,
     DEFAULT_GAMEPAD_PREVIEW_MODE,
@@ -55,6 +56,7 @@ from .settings import (
     DEFAULT_KEY_REPEAT_INTERVAL,
     DEFAULT_TWO_FLOOR_VIEW_ENABLED,
     DEFAULT_UI_SCALE,
+    FIELD_OF_VIEW_CHOICES,
     GAMEPAD_BUTTONS,
     KEY_REPEAT_CHOICES,
     MAX_UI_SCALE,
@@ -62,6 +64,8 @@ from .settings import (
     UI_SCALE_CHOICES,
     auto_repeat_stop_enabled,
     combat_effect_seconds,
+    field_of_view,
+    field_of_view_label,
     floor_transition_seconds,
     gamepad_bindings,
     gamepad_bindings_settings,
@@ -73,6 +77,7 @@ from .settings import (
     save_settings,
     settings_path,
     ui_scale,
+    valid_field_of_view,
     valid_key_repeat_interval,
 )
 from .settings import (
@@ -322,6 +327,7 @@ class PygletUI(PygletSettingsMixin):
     # Whether draw_floor_transition shows a still (and Settings offers its time).
     supports_floor_transition = False
     two_floor_view_enabled = DEFAULT_TWO_FLOOR_VIEW_ENABLED
+    field_of_view = DEFAULT_FIELD_OF_VIEW
     # Stage 7 two-floor view (docs/stage7-two-floor-view-spec.md): whether
     # the window is tall enough for two floors, the rows field drawing is
     # moved down by (for the lower floor and the status bar), and whether
@@ -445,6 +451,7 @@ class PygletUI(PygletSettingsMixin):
         self.idle_bob_enabled = idle_bob_enabled(_load_settings())
         self.move_glide_enabled = move_glide_enabled(_load_settings())
         self.two_floor_view_enabled = two_floor_view_enabled(_load_settings())
+        self.field_of_view = field_of_view(_load_settings())
         (
             self.gamepad_help_button,
             self.gamepad_preview_button,
@@ -569,6 +576,10 @@ class PygletUI(PygletSettingsMixin):
         self.two_floor_view_enabled = bool(enabled)
         save_settings({"two_floor_view_enabled": self.two_floor_view_enabled},
                       _settings_path())
+
+    def set_field_of_view(self, value: str) -> None:
+        self.field_of_view = valid_field_of_view(value)
+        save_settings({"field_of_view": self.field_of_view}, _settings_path())
 
     def set_combat_effect_seconds(self, seconds: float) -> None:
         self.combat_effect_seconds = combat_effect_seconds({"combat_effect_seconds": seconds})

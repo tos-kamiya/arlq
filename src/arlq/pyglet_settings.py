@@ -26,19 +26,24 @@ class PygletSettingsMixin:
         )
         bob_enabled = self.idle_bob_enabled
         two_floor_enabled = self.two_floor_view_enabled
+        fov_index = (
+            gui.FIELD_OF_VIEW_CHOICES.index(self.field_of_view)
+            if self.field_of_view in gui.FIELD_OF_VIEW_CHOICES
+            else gui.FIELD_OF_VIEW_CHOICES.index(gui.DEFAULT_FIELD_OF_VIEW)
+        )
         # Every frontend shows the same rows, even where a setting has no effect.
-        rows = ["scale", "repeat", "stop", "two_floor", "sprites", "gamepad", "reset"]
+        rows = ["scale", "repeat", "stop", "two_floor", "fov", "sprites", "gamepad", "reset"]
         # Set by the reset row: also restore the gamepad buttons on apply.
         reset_gamepad = False
         # Set by the reset row: remove default values from the settings file.
         reset_all = False
         initial = (current_index, repeat_index, auto_repeat_stop_enabled, effect_index,
-                   transition_index, bob_enabled, two_floor_enabled)
+                   transition_index, bob_enabled, two_floor_enabled, fov_index)
         row = 0
 
         def reset():
             nonlocal current_index, repeat_index, auto_repeat_stop_enabled
-            nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled
+            nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled, fov_index
             nonlocal reset_gamepad, reset_all
             current_index = gui.UI_SCALE_CHOICES.index(gui.DEFAULT_UI_SCALE)
             repeat_index = gui.KEY_REPEAT_CHOICES.index(gui.DEFAULT_KEY_REPEAT_INTERVAL)
@@ -49,6 +54,7 @@ class PygletSettingsMixin:
             )
             bob_enabled = d.IDLE_BOB_ENABLED
             two_floor_enabled = gui.DEFAULT_TWO_FLOOR_VIEW_ENABLED
+            fov_index = gui.FIELD_OF_VIEW_CHOICES.index(gui.DEFAULT_FIELD_OF_VIEW)
             reset_gamepad = True
             reset_all = True
 
@@ -74,6 +80,8 @@ class PygletSettingsMixin:
                 self.set_idle_bob_enabled(bob_enabled)
             if changed(6, two_floor_enabled):
                 self.set_two_floor_view_enabled(two_floor_enabled)
+            if changed(7, fov_index):
+                self.set_field_of_view(gui.FIELD_OF_VIEW_CHOICES[fov_index])
             if reset_gamepad:
                 self.set_gamepad_bindings(
                     gui.DEFAULT_GAMEPAD_HELP_BUTTON,
@@ -115,15 +123,20 @@ class PygletSettingsMixin:
                     tr("Two-floor view (Stage 7)"),
                     f"<  {tr('On') if two_floor_enabled else tr('Off')}  >",
                 ),
+                "fov": (
+                    tr("Field of view"),
+                    f"<  {gui.field_of_view_label(gui.FIELD_OF_VIEW_CHOICES[fov_index])}  >",
+                ),
                 "gamepad": (tr("Gamepad button settings"), "->"),
                 "sprites": (tr("Sprite display settings"), "->"),
                 "reset": (tr("Reset all settings to defaults"), ""),
             }
+            row_spacing = gui.MENU_ROW_SPACING
             for index, name in enumerate(rows):
                 label, value = values[name]
                 heading = f"{'>' if selected == name else ' '} {label}"
                 color = gui.COLOR_MAP["default"]
-                y = 8 + 1.5 * index
+                y = 8 + row_spacing * index
                 self._draw_text((8, y), heading, color, bold=selected == name)
                 self._draw_text(
                     (8, y),
@@ -135,12 +148,12 @@ class PygletSettingsMixin:
                 )
                 value_start = 8 + self._text_width(heading, bold=selected == name) / self._menu_cell_size_x + 1
                 value_end = value_start + self._text_width(value, bold=selected == name) / self._menu_cell_size_x
-                if name in ("scale", "repeat", "stop", "two_floor"):
-                    self._menu_mouse_row(index, row, y, value_start, value_end)
+                if name in ("scale", "repeat", "stop", "two_floor", "fov"):
+                    self._menu_mouse_row(index, row, y, value_start, value_end, spacing=row_spacing)
                     self._menu_apply_control(y, value_end + 2)
                 else:
-                    self._menu_mouse_row(index, row, y, action=pgkey.RETURN)
-            help_y = 8 + 1.5 * len(rows) + 1.5
+                    self._menu_mouse_row(index, row, y, action=pgkey.RETURN, spacing=row_spacing)
+            help_y = 8 + row_spacing * len(rows) + row_spacing
             help_color = (145, 150, 160)
             self._draw_text(
                 (8, help_y),
@@ -156,7 +169,7 @@ class PygletSettingsMixin:
 
             def change(step):
                 nonlocal current_index, repeat_index, auto_repeat_stop_enabled
-                nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled
+                nonlocal effect_index, transition_index, bob_enabled, two_floor_enabled, fov_index
                 nonlocal row, reset_gamepad
                 if selected == "scale":
                     current_index = min(len(gui.UI_SCALE_CHOICES) - 1, max(0, current_index + step))
@@ -166,6 +179,8 @@ class PygletSettingsMixin:
                     auto_repeat_stop_enabled = not auto_repeat_stop_enabled
                 elif selected == "two_floor":
                     two_floor_enabled = not two_floor_enabled
+                elif selected == "fov":
+                    fov_index = min(len(gui.FIELD_OF_VIEW_CHOICES) - 1, max(0, fov_index + step))
                 elif selected == "sprites" and step > 0:
                     result = self.sprite_settings_menu(
                         effect_index, transition_index, bob_enabled,
@@ -273,11 +288,12 @@ class PygletSettingsMixin:
                 (tr("Floor transition duration"), f"{d.FLOOR_TRANSITION_SECONDS_CHOICES[transition_index]:.1f}s"),
                 (tr("Character bobbing"), tr("On") if bob_enabled else tr("Off")),
             )
+            row_spacing = gui.MENU_ROW_SPACING
             for index, (label, value) in enumerate(values):
                 if index > 0 and not getattr(self, "supports_floor_transition", False):
                     label += " *"
                 heading = f"{'>' if row == index else ' '} {label}"
-                pos = (8, 8 + 1.5 * index)
+                pos = (8, 8 + row_spacing * index)
                 self._draw_text(pos, heading, gui.COLOR_MAP["default"], bold=row == index)
                 self._draw_text(pos, f"<  {value}  >", gui.COLOR_MAP["default"],
                                 bold=row == index,
@@ -285,9 +301,9 @@ class PygletSettingsMixin:
                                 + self._menu_cell_size_x)
                 value_start = 8 + self._text_width(heading, bold=row == index) / self._menu_cell_size_x + 1
                 value_end = value_start + self._text_width(f"<  {value}  >", bold=row == index) / self._menu_cell_size_x
-                self._menu_mouse_row(index, row, pos[1], value_start, value_end)
+                self._menu_mouse_row(index, row, pos[1], value_start, value_end, spacing=row_spacing)
                 self._menu_apply_control(pos[1], value_end + 2)
-            help_y = 8 + 1.5 * len(values) + 1.5
+            help_y = 8 + row_spacing * len(values) + row_spacing
             self._draw_text((8, help_y), tr("Up/Down: item   Left/Right: value"), (145, 150, 160))
             self._draw_text((8, help_y + 1), tr("Enter / Gamepad button 0: apply   Esc / Gamepad button 1: cancel"),
                             (145, 150, 160))
@@ -384,8 +400,9 @@ class PygletSettingsMixin:
                 ("Trail return button (Stage 7)", gui._gamepad_button_label(buttons[3])),
                 (f"{tr('Load default settings')} ->", ""),
             )
+            row_spacing = gui.MENU_ROW_SPACING
             for index, (label, value) in enumerate(rows):
-                y = back_y + (index + 1) * 1.5
+                y = 8 + index * row_spacing
                 heading = f"{'>' if row == index else ' '} {tr(label)}"
                 self._draw_text(
                     (8, y), heading, gui.COLOR_MAP["default"], bold=row == index
@@ -402,18 +419,19 @@ class PygletSettingsMixin:
                     )
                     value_start = 8 + self._text_width(heading, bold=row == index) / self._menu_cell_size_x + 1
                     value_end = value_start + self._text_width(value, bold=row == index) / self._menu_cell_size_x
-                    self._menu_mouse_row(index, row, y, value_start, value_end)
+                    self._menu_mouse_row(index, row, y, value_start, value_end, spacing=row_spacing)
                     self._menu_apply_control(y, value_end + 2)
                 else:
-                    self._menu_mouse_row(index, row, y, action=pgkey.RIGHT)
+                    self._menu_mouse_row(index, row, y, action=pgkey.RIGHT, spacing=row_spacing)
+            help_y = 8 + len(rows) * row_spacing + row_spacing
             help_color = (145, 150, 160)
             self._draw_text(
-                (8, 20),
+                (8, help_y),
                 tr("Up/Down: item   Left/Right: change / load defaults with Right"),
                 help_color,
             )
             self._draw_text(
-                (8, 21),
+                (8, help_y + 1),
                 tr("Buttons 2-12: assign   Enter / button 0: apply and exit   Esc / button 1: cancel"),
                 help_color,
             )

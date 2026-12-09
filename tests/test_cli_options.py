@@ -134,3 +134,104 @@ def test_seed_without_options_field_is_rejected(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["arlq", "--seed", f"v{__about__.__version__}-6.1-123"])
     with pytest.raises(SystemExit):
         _prepare_cli_session()
+
+
+@pytest.mark.parametrize(("saved_fov", "expected_radius", "expected_flag"), [
+    ("small", 2, "t"),
+    ("normal", 3, "none"),
+    ("large", 4, "T"),
+])
+def test_saved_field_of_view_applies_to_cli_startup(
+    monkeypatch, saved_fov, expected_radius, expected_flag
+):
+    from arlq import settings
+
+    settings.save_settings({"field_of_view": saved_fov})
+    monkeypatch.setattr(sys, "argv", ["arlq", "--stage", "3"])
+
+    args, _, seed_str, config, recorder = _prepare_cli_session()
+
+    assert config.torch_radius == expected_radius
+    assert seed_str.split("-")[1] == expected_flag
+    assert recorder.params["large_torch"] is (saved_fov == "large")
+    assert "field_of_view" not in cli.cli_setting_overrides(args)
+
+
+@pytest.mark.parametrize(("flag", "expected_fov", "expected_radius"), [
+    ("-t", "small", 2),
+    ("-T", "large", 4),
+])
+def test_cli_torch_flag_overrides_saved_field_of_view(
+    monkeypatch, flag, expected_fov, expected_radius
+):
+    from arlq import settings
+
+    settings.save_settings({"field_of_view": "large" if flag == "-t" else "small"})
+    monkeypatch.setattr(sys, "argv", ["arlq", flag, "--stage", "3"])
+
+    args, _, seed_str, config, _ = _prepare_cli_session()
+
+    assert config.torch_radius == expected_radius
+    assert seed_str.split("-")[1] == flag.lstrip("-")
+    assert cli.cli_setting_overrides(args) == {"field_of_view": expected_fov}
+
+
+def test_versioned_seed_and_trace_ignore_saved_field_of_view(monkeypatch):
+    from arlq import settings
+
+    settings.save_settings({"field_of_view": "large"})
+    monkeypatch.setattr(sys, "argv", ["arlq", "--seed", f"v{__about__.__version__}-none-6.1-123"])
+    _, _, seed_str, config, _ = _prepare_cli_session()
+    assert config.torch_radius == 3
+    assert seed_str == f"v{__about__.__version__}-none-6.1-123"
+
+    data = {
+        "arlq_version": __about__.__version__,
+        "params": {"seed": f"v{__about__.__version__}-t-3.1-123"},
+        "turns": [],
+    }
+    monkeypatch.setattr(cli, "load_trace", lambda _path: data)
+    monkeypatch.setattr(sys, "argv", ["arlq", "--trace", "trace.json"])
+    _, _, seed_str, config, _ = _prepare_cli_session()
+    assert config.torch_radius == 2
+    assert seed_str == f"v{__about__.__version__}-t-3.1-123"
+
+
+@pytest.mark.parametrize(("chosen_fov", "expected_radius", "expected_flag"), [
+    ("small", 2, "t"),
+    ("normal", 3, "none"),
+    ("large", 4, "T"),
+])
+def test_interactive_stage_selection_applies_changed_field_of_view(
+    monkeypatch, chosen_fov, expected_radius, expected_flag
+):
+    from types import SimpleNamespace
+    from arlq.trace import TraceRecorder
+
+    received = {}
+    recorded = TraceRecorder({"stage": 0, "seed": "", "large_torch": False})
+    monkeypatch.setattr(
+        cli.game,
+        "import_module",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            run_game=lambda _ui, seed_str, **kwargs: received.update(
+                seed_str=seed_str, config=kwargs["config"]
+            )
+        ),
+    )
+
+    ui = SimpleNamespace(field_of_view="normal")
+
+    def select_stage(_stages):
+        ui.field_of_view = chosen_fov
+        return 3
+
+    ui.select_stage = select_stage
+    cli.game.run_game(
+        ui, f"v{__about__.__version__}-none-0.1-123", 0, trace=recorded,
+    )
+
+    assert received["config"].torch_radius == expected_radius
+    assert received["seed_str"] == f"v{__about__.__version__}-{expected_flag}-3.1-123"
+    assert recorded.params["seed"] == received["seed_str"]
+    assert recorded.params["large_torch"] is (chosen_fov == "large")

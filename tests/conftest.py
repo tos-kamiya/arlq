@@ -12,3 +12,9 @@ def english_messages():
     i18n.set_language("en")
     yield
     i18n.set_language(previous_language)
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings_file(monkeypatch, tmp_path):
+    """Keep tests independent of the user's saved settings.json."""
+    monkeypatch.setattr("arlq.settings.settings_path", lambda: tmp_path / "settings.json")

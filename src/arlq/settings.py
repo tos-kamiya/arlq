@@ -32,6 +32,7 @@ GAMEPAD_BUTTON_NAMES = (
 GAMEPAD_BUTTONS = tuple(range(len(GAMEPAD_BUTTON_NAMES)))
 GAMEPAD_BUTTON_CHOICES = (None,) + GAMEPAD_BUTTONS
 GAMEPAD_PREVIEW_MODES = ("hold", "toggle")
+FIELD_OF_VIEW_CHOICES = ("small", "normal", "large")
 DEFAULT_UI_SCALE = 1.0
 DEFAULT_KEY_REPEAT_INTERVAL = None
 DEFAULT_AUTO_REPEAT_STOP_ENABLED = True
@@ -40,6 +41,7 @@ DEFAULT_GAMEPAD_PREVIEW_BUTTON = 2
 DEFAULT_GAMEPAD_PREVIEW_MODE = "hold"
 DEFAULT_GAMEPAD_TRAIL_BUTTON = 4
 DEFAULT_TWO_FLOOR_VIEW_ENABLED = False
+DEFAULT_FIELD_OF_VIEW = "normal"
 
 
 def settings_path() -> Path:
@@ -112,6 +114,28 @@ def two_floor_view_enabled(settings: dict) -> bool:
     """Stage 7: show the player's floor and an adjacent one stacked."""
     value = settings.get("two_floor_view_enabled", DEFAULT_TWO_FLOOR_VIEW_ENABLED)
     return value if isinstance(value, bool) else DEFAULT_TWO_FLOOR_VIEW_ENABLED
+
+
+def valid_field_of_view(value) -> str:
+    return value if value in FIELD_OF_VIEW_CHOICES else DEFAULT_FIELD_OF_VIEW
+
+
+def field_of_view(settings: dict) -> str:
+    return valid_field_of_view(settings.get("field_of_view", DEFAULT_FIELD_OF_VIEW))
+
+
+def field_of_view_label(value: str) -> str:
+    selected = valid_field_of_view(value)
+    if selected == "small":
+        return tr("Small")
+    if selected == "large":
+        return tr("Large")
+    return tr("Normal")
+
+
+def torch_radius_for_field_of_view(value: str) -> int:
+    adjustments = {"small": -1, "normal": 0, "large": 1}
+    return d.TORCH_RADIUS + adjustments[valid_field_of_view(value)]
 
 
 def combat_effect_seconds(settings: dict) -> float:
@@ -192,6 +216,7 @@ def default_settings() -> dict:
         "key_repeat_interval": DEFAULT_KEY_REPEAT_INTERVAL,
         "auto_repeat_stop_enabled": DEFAULT_AUTO_REPEAT_STOP_ENABLED,
         "two_floor_view_enabled": DEFAULT_TWO_FLOOR_VIEW_ENABLED,
+        "field_of_view": DEFAULT_FIELD_OF_VIEW,
         "combat_effect_seconds": d.COMBAT_EFFECT_SECONDS,
         "floor_transition_seconds": d.FLOOR_TRANSITION_SECONDS,
         "idle_bob_enabled": d.IDLE_BOB_ENABLED,
@@ -232,6 +257,7 @@ def current_settings(settings: dict) -> dict:
         "key_repeat_interval": key_repeat_interval(settings),
         "auto_repeat_stop_enabled": auto_repeat_stop_enabled(settings),
         "two_floor_view_enabled": two_floor_view_enabled(settings),
+        "field_of_view": field_of_view(settings),
         "combat_effect_seconds": combat_effect_seconds(settings),
         "floor_transition_seconds": floor_transition_seconds(settings),
         "idle_bob_enabled": idle_bob_enabled(settings),

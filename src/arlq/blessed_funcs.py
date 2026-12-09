@@ -8,7 +8,13 @@ from .blessed_map import BlessedMap, EffectAnimation, EffectCell, Terminal
 from .blessed_settings import BlessedSettingsMixin
 from .braille_effects import effect_frames, wide_effect_frames
 from .i18n import t as tr
-from .settings import combat_effect_seconds, load_settings, two_floor_view_enabled
+from .settings import (
+    DEFAULT_FIELD_OF_VIEW,
+    combat_effect_seconds,
+    field_of_view,
+    load_settings,
+    two_floor_view_enabled,
+)
 from .treasure_particles import (
     CONFETTI_COLORS,
     CONFETTI_TICKS_PER_SECOND,
@@ -54,6 +60,7 @@ def key_to_dir(key: str) -> Optional[d.Point]:
 class BlessedUI(BlessedSettingsMixin):
     # The two-floor view setting; see docs/stage7-two-floor-view-spec.md.
     two_floor_view_enabled = False
+    field_of_view = DEFAULT_FIELD_OF_VIEW
     # Rows above the player's floor, and rows of field shown above the
     # status bar: two floors in a tall enough Stage 7 terminal.
     _map_y_offset = 0
@@ -69,6 +76,7 @@ class BlessedUI(BlessedSettingsMixin):
         settings = load_settings()
         self.combat_effect_seconds = combat_effect_seconds(settings)
         self.two_floor_view_enabled = two_floor_view_enabled(settings)
+        self.field_of_view = field_of_view(settings)
         # Command-line settings for this run only; never saved by themselves.
         self.setting_overrides = {}
         self.term = term

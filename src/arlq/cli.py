@@ -118,6 +118,9 @@ def cli_setting_overrides(args) -> dict:
         overrides["key_repeat_interval"] = settings.valid_key_repeat_interval(
             overrides["key_repeat_interval"]
         )
+    fov_override = getattr(args, "field_of_view_override", None)
+    if fov_override is not None:
+        overrides["field_of_view"] = fov_override
     return overrides
 
 
@@ -152,8 +155,8 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         help="Seed value or seed string. Use an integer with --stage 8.",
     )
     g = general.add_mutually_exclusive_group()
-    g.add_argument("-T", "--large-torch", action="store_true", help="Large torch.")
-    g.add_argument("-t", "--small-torch", action="store_true", help="Small torch.")
+    g.add_argument("-T", "--large-torch", action="store_true", help="Large torch (Large FOV).")
+    g.add_argument("-t", "--small-torch", action="store_true", help="Small torch (Small FOV).")
     parser.set_defaults(narrower_corridors=False)
     if not terminal_only and not sprites_only:
         terminal.add_argument(
@@ -246,6 +249,9 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
     )
 
     args = parser.parse_args()
+    args.field_of_view_override = (
+        "large" if args.large_torch else "small" if args.small_torch else None
+    )
     if args.sprites and args.terminal:
         parser.error('--sprites cannot be combined with --terminal')
     if getattr(args, "wide", False) and not args.terminal:
@@ -284,6 +290,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
 
     trace_data = None
     trace_input_path = None
+    versioned_seed = False
     if args.trace_path:
         if (
             args.rematch
@@ -366,6 +373,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
                     "Error: option --seed is mutually exclusive to options --stage, -T, -t"
                 )
             if isinstance(args.seed, str) and args.seed.startswith("v"):
+                versioned_seed = True
                 game.parse_seed_string(args, args.seed)
             else:
                 try:
@@ -379,6 +387,10 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         parser.error("Stage 8 requires terminal mode (arlq-cli)")
     if trace_data is not None:
         args.include_iris = trace_includes_iris(trace_data)
+    if trace_data is None and not versioned_seed and args.field_of_view_override is None:
+        saved_fov = settings.field_of_view(settings.load_settings())
+        args.large_torch = saved_fov == "large"
+        args.small_torch = saved_fov == "small"
     game.rand.set_seed(args.seed)
     seed_str = game.generate_seed_string(args)
     game_config = game.game_config_from_args(args)
@@ -452,6 +464,8 @@ def main(terminal_only=False, sprites_only=False):
                 ui.combat_effect_seconds = overrides["combat_effect_seconds"]
             if "two_floor_view_enabled" in overrides:
                 ui.two_floor_view_enabled = overrides["two_floor_view_enabled"]
+            if "field_of_view" in overrides:
+                ui.field_of_view = overrides["field_of_view"]
             play(ui)
     else:
         from .pyglet_funcs import PygletUI
