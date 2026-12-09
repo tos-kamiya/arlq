@@ -449,7 +449,7 @@ def test_juggernaut_prefers_north_then_side_and_breaches_before_backtracking():
     assert all(y == north_wall for _, y in juggernaut.breaking)
 
 
-def test_plasterer_toggles_only_checkerboard_sites():
+def test_mason_toggles_only_checkerboard_sites():
     floors, player, juggernaut = stage8.build()
     floor = floors[player.current_floor]
     y = d.TILE_HEIGHT + 1
@@ -496,7 +496,7 @@ def test_stage8_hazards_replace_barricade_terrain(enemy, replacement):
     assert (5, 7) not in dict(session.view()["barricade_glyphs"])
 
 
-def test_stage8_plasterer_leaves_a_wall_open_on_the_turn_it_is_broken():
+def test_stage8_mason_leaves_a_wall_open_on_the_turn_it_is_broken():
     session = GameSession(8)
     floor = session.floors[0]
     floor.entities.clear()
@@ -516,7 +516,7 @@ def test_stage8_plasterer_leaves_a_wall_open_on_the_turn_it_is_broken():
 
 
 @pytest.mark.parametrize("terrain", [d.CHAR_CALTROP, d.CHAR_GOLEM_WALL])
-def test_stage8_plasterer_leaves_cleared_terrain_open(terrain):
+def test_stage8_mason_leaves_cleared_terrain_open(terrain):
     session = GameSession(8)
     floor = session.floors[0]
     floor.entities.clear()
@@ -535,20 +535,20 @@ def test_stage8_plasterer_leaves_cleared_terrain_open(terrain):
     assert floor.field[7][5] == d.CHAR_BARRICADE
 
 
-def test_stage8_player_can_open_barricade_with_plasterer():
+def test_stage8_player_can_open_barricade_with_mason():
     session = GameSession(8)
     floor = session.floors[0]
     floor.entities.clear()
     floor.field[7][4:6] = [d.CHAR_FLOOR, d.CHAR_BARRICADE]
     session.player.x, session.player.y = (4, 7)
-    plasterer = session.player.members.pop()
-    assert plasterer.role == d.MEMBER_PLASTERER
+    mason = session.player.members.pop()
+    assert mason.role == d.MEMBER_MASON
 
     session.step((1, 0))
     assert (session.player.x, session.player.y) == (4, 7)
     assert floor.field[7][5] == d.CHAR_BARRICADE
 
-    session.player.members.append(plasterer)
+    session.player.members.append(mason)
     session.step((1, 0))
     assert (session.player.x, session.player.y) == (5, 7)
     assert floor.field[7][5] == d.CHAR_FLOOR

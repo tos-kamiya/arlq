@@ -147,7 +147,7 @@ def reachable_known_cells(
             elif (nx, ny) in (phase_walls or ()) or (
                 cell == d.CHAR_GOLEM_WALL and d.has_member(player, d.MEMBER_ROGUE)
             ) or (
-                cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_PLASTERER)
+                cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_MASON)
             ):
                 terrain_cost = d.movement_lp_cost(player)
             elif cell in (d.CHAR_FLOOR, d.CHAR_D_GATE, *d.HIDDEN_STAIRS_CHARS):
@@ -194,7 +194,7 @@ def _move_player(
         and current.field[jump_y][jump_x] == d.CHAR_GOLEM_WALL
     )
     passable_cells = PLAYER_PASSABLE_CELLS
-    if d.has_member(player, d.MEMBER_PLASTERER):
+    if d.has_member(player, d.MEMBER_MASON):
         passable_cells = (*passable_cells, d.CHAR_BARRICADE)
     wall_result = move_player(
         direction,
@@ -274,7 +274,7 @@ def should_stop_movement_repeat(
     passable_secret = (cell == d.CHAR_D_GATE and d.has_member(player, d.MEMBER_DUNGEON_EXPLORER)) or (
         cell == d.CHAR_GOLEM_WALL and d.has_member(player, d.MEMBER_ROGUE)
     ) or (
-        cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_PLASTERER)
+        cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_MASON)
     )
     if known_cell and cell in (
         *d.WALL_CHARS,
@@ -1353,7 +1353,7 @@ def _resolve_contact(
             current, player, entity, party_limit=None if stage_num == 8 else d.PARTY_LIMIT
         )
         if stage_num == 8:
-            player.members.sort(key=lambda member: member.role == d.MEMBER_PLASTERER)
+            player.members.sort(key=lambda member: member.role == d.MEMBER_MASON)
         if wounded_knight:
             result = trp("-- Iris.v3 healed the Knight, and the Knight joined you.", 5)
         if entity.role == d.MEMBER_IRIS_V2:

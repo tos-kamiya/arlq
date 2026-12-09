@@ -319,8 +319,8 @@ def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
         label += "K"
     if knights >= 2:
         label += str(knights)
-    if d.has_member(player, d.MEMBER_PLASTERER):
-        label += d.MEMBER_GLYPHS[d.MEMBER_PLASTERER]
+    if d.has_member(player, d.MEMBER_MASON):
+        label += d.MEMBER_GLYPHS[d.MEMBER_MASON]
     positions = dict.fromkeys(
         (member.x, member.y) for member in player.members
         if (member.x, member.y) != (player.x, player.y)

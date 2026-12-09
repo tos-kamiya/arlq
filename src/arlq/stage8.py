@@ -77,7 +77,7 @@ class Construction:
         floor = player.current_floor
         x, y = player.x, player.y
         if (
-            not d.has_member(player, d.MEMBER_PLASTERER)
+            not d.has_member(player, d.MEMBER_MASON)
             or floor != previous_floor
             or max(abs(x - previous[0]), abs(y - previous[1])) != 1
         ):
@@ -88,13 +88,13 @@ class Construction:
         if current.field[y][x] == d.CHAR_BARRICADE:
             current.field[y][x] = CHAR_FLOOR
             current.update_outer_wall_decor()
-            return 5, trp("-- The Plasterer opened the barricade.", 5)
+            return 5, trp("-- The Mason opened the barricade.", 5)
         if not _barricade_site(current, x, y) or point in _juggernaut_cells(juggernaut.position):
             return None
         self.rubble.discard(point)
         current.field[y][x] = d.CHAR_BARRICADE
         current.update_outer_wall_decor()
-        return 5, trp("-- The Plasterer finished the barricade.", 5)
+        return 5, trp("-- The Mason finished the barricade.", 5)
 
     def finish_breach(self, floors: list[Floor], points: set[Point]) -> None:
         changed_floors = set()
@@ -349,9 +349,9 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
     player = d.Player(*START_PLAYER, 1, d.LP_INIT)
     player.stack_knight_levels = True
     iris = d.PartyMember(*START_PLAYER, d.MEMBER_IRIS_V3, origin_floor=0)
-    plasterer = d.PartyMember(*START_PLAYER, d.MEMBER_PLASTERER, origin_floor=0)
+    mason = d.PartyMember(*START_PLAYER, d.MEMBER_MASON, origin_floor=0)
     player.iris = iris
-    player.members.extend((iris, plasterer))
+    player.members.extend((iris, mason))
     for member in player.members:
         player.joined_members.add(member.role)
         player.seen_members.add(member.role)

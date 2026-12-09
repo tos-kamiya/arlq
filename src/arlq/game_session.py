@@ -288,7 +288,7 @@ class GameSession:
                     self.juggernaut_seen_rooms,
                 )
             options["barricade_glyphs"] = self.construction.glyphs(
-                display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
+                display_floor, view_floor, d.has_member(self.player, d.MEMBER_MASON),
             )
         dark = self.last_expedition_dark.get(view_floor)
         if dark:
@@ -460,7 +460,7 @@ class GameSession:
                 valid = (nx, ny) == mouse_target or is_route_floor(
                     field[ny][nx], d.has_member(self.player, d.MEMBER_DUNGEON_EXPLORER),
                     allow_golem_wall=d.has_member(self.player, d.MEMBER_ROGUE),
-                    allow_barricade=d.has_member(self.player, d.MEMBER_PLASTERER),
+                    allow_barricade=d.has_member(self.player, d.MEMBER_MASON),
                 )
             if not valid:
                 return TurnResult(False, self.message, True, floor_before, floor_before)
