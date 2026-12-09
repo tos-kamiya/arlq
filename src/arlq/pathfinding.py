@@ -11,7 +11,7 @@ def is_route_floor(
     allow_barricade: bool = False,
 ) -> bool:
     return (
-        cell in (d.CHAR_FLOOR, *d.HIDDEN_STAIRS_CHARS)
+        cell in (d.CHAR_FLOOR, d.CHAR_BRIDGEHEAD, *d.HIDDEN_STAIRS_CHARS)
         or (allow_d_gate and cell == d.CHAR_D_GATE)
         or (allow_golem_wall and cell == d.CHAR_GOLEM_WALL)
         or (allow_barricade and cell == d.CHAR_BARRICADE)

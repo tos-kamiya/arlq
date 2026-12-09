@@ -8,7 +8,7 @@ from arlq.display import iris_rations_left
 from arlq.game_events import Escaped, IrisRation, PlayerRespawned
 from arlq.game_session import GameSession
 
-_PASSABLE = (d.CHAR_FLOOR, d.CHAR_BARRIER, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
+_PASSABLE = (d.CHAR_FLOOR, d.CHAR_BRIDGEHEAD, d.CHAR_BARRIER, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
 
 
 def _stand_above_south_wall(session):

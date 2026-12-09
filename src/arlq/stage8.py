@@ -136,7 +136,10 @@ def _shortest_route(
 ) -> list[Point]:
     if not goals:
         return []
-    blockers = (d.CHAR_GOLEM_WALL,) if break_walls else d.WALL_CHARS
+    blockers = (
+        (d.CHAR_GOLEM_WALL, d.CHAR_BRIDGEHEAD)
+        if break_walls else (*d.WALL_CHARS, d.CHAR_BRIDGEHEAD)
+    )
     previous: dict[Point, Point] = {start: start}
     pending = deque([start])
     while pending:
@@ -270,7 +273,10 @@ class Juggernaut:
         self.route = deque(route)
 
     def _blocked_step(self, field: list[list[str]]) -> list[Point]:
-        return [(x, y) for x, y in _juggernaut_cells(self.route[0]) if field[y][x] in d.WALL_CHARS]
+        return [
+            (x, y) for x, y in _juggernaut_cells(self.route[0])
+            if field[y][x] in (*d.WALL_CHARS, d.CHAR_BRIDGEHEAD)
+        ]
 
     def sync_breaking(self, field: list[list[str]], turn: int) -> None:
         if not self.breaking:
@@ -303,7 +309,9 @@ class Juggernaut:
         event = trp("-- The Juggernaut has started moving!", 7) if started_now else ""
         blocked = self._blocked_step(field) if self.route else []
         if not self.route or (blocked and (
-            not self.breaching_north or any(field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked)
+            not self.breaching_north or any(
+                field[y][x] in (d.CHAR_GOLEM_WALL, d.CHAR_BRIDGEHEAD) for x, y in blocked
+            )
         )):
             self._plan(field)
             if not self.route:
@@ -329,17 +337,17 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
     floors = []
     for index in range(FLOOR_COUNT):
         top = index * FLOOR_STRIDE
-        terrain = [row.copy() for row in field[top:top + FIELD_HEIGHT]]
+        floor_terrain = [row.copy() for row in field[top:top + FIELD_HEIGHT]]
         up_stairs = [(x + dx, 0) for x in OPENINGS[index] for dx in (0, 1)] if index else []
         down_stairs = [
             (x + dx, FLOOR_STRIDE) for x in OPENINGS[index + 1] for dx in (0, 1)
         ] if index + 1 < FLOOR_COUNT else []
         for x, y in up_stairs:
-            terrain[y][x] = d.CHAR_STAIRS_UP
+            floor_terrain[y][x] = d.CHAR_STAIRS_UP
         for x, y in down_stairs:
-            terrain[y][x] = d.CHAR_STAIRS_DOWN
+            floor_terrain[y][x] = d.CHAR_STAIRS_DOWN
         floors.append(Floor(
-            field=terrain, entities=[], seen=[[0] * FIELD_WIDTH for _ in terrain],
+            field=floor_terrain, entities=[], seen=[[0] * FIELD_WIDTH for _ in floor_terrain],
             up=START_PLAYER if index == 0 else up_stairs[0],
             down=down_stairs[0] if down_stairs else (0, 0),
             island=None, up_stairs=up_stairs, down_stairs=down_stairs,
@@ -355,7 +363,7 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
         player.joined_members.add(member.role)
         player.seen_members.add(member.role)
         player.known_member_floors[member.role] = 1
-    juggernaut = Juggernaut(field)
+    juggernaut = Juggernaut(terrain(floors))
     for index in range(d.STAGE8_INITIAL_KNIGHTS):
         _place_knight(floors, player, juggernaut, index % len(floors))
     scattered = dict(zip(stage7._shuffled(range(1, FLOOR_COUNT)), d.STAGE8_SCATTERED_ROSTER))

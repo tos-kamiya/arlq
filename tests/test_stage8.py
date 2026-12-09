@@ -759,3 +759,82 @@ def test_stage8_knights_start_one_per_floor_and_spawn_four_more_on_random_floors
             if a_count > b_count:
                 spawned_floors.add(index)
     assert spawned_floors == {0, 1, 2, 3}
+
+
+def test_bridgehead_terrain_blocks_hazards_monsters_and_allows_player_routing():
+    from arlq.pathfinding import find_path
+
+    rand.set_seed(12345)
+    session = GameSession(8, seed_str="12345")
+    floor = session.floors[0]
+    bx, by = floor.bridgehead
+    bridgehead_cells = ((bx, by), (bx + 1, by))
+    assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
+
+    # Player can pathfind and walk onto the bridgehead normally.
+    seen = [[1] * len(row) for row in floor.field]
+    start = (bx, by + 1)
+    floor.field[start[1]][start[0]] = d.CHAR_FLOOR
+    route = find_path(floor.field, seen, start, (bx, by))
+    assert route == [start, (bx, by)]
+    reachable = game_engine.reachable_known_cells(
+        floor.field, seen, seen, [], session.player,
+    )
+    assert (bx, by) in reachable
+
+    # Hazards (caltrops, golem walls, monster barriers) and Vortex cannot overwrite or occupy it.
+    floor.entities.clear()
+    for y in range(max(1, by - 1), min(stage8.FLOOR_STRIDE, by + 3)):
+        for x in range(max(1, bx - 2), min(d.FIELD_WIDTH - 1, bx + 4)):
+            if (x, y) not in bridgehead_cells:
+                floor.field[y][x] = d.CHAR_FLOOR
+    session.player.level = 500
+    for enemy_char, empowered in (("X", 1), ("g", 1), ("V", 2)):
+        floor.entities = [
+            d.Monster(bx, by + 1, d.CHAR_TO_MONSTER_TRIBE[enemy_char], empowered=empowered),
+            d.Monster(bx + 2, by + 1, d.CHAR_TO_MONSTER_TRIBE["a"]),
+        ]
+        session.player.x, session.player.y = (bx - 1, by + 1)
+        session.step((1, 0))
+        assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
+        assert all((e.x, e.y) not in bridgehead_cells for e in floor.entities)
+
+    floor.entities = [d.Monster(bx, by + 1, d.CHAR_TO_MONSTER_TRIBE["w"])]
+    stage56.initialize_monster_barriers(floor)
+    assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
+
+
+def test_juggernaut_routes_around_bridgehead_without_breaking_it():
+    rand.set_seed(12345)
+    floors, _, juggernaut = stage8.build()
+    floor = floors[0]
+    bx, by = floor.bridgehead
+    bridgehead_cells = {(bx, by), (bx + 1, by)}
+    assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
+
+    # Place Juggernaut just south of the bridgehead in the same 1F top room.
+    for y in range(1, d.TILE_HEIGHT + 1):
+        for x in range(bx - 3, bx + 5):
+            if (x, y) not in bridgehead_cells:
+                floor.field[y][x] = d.CHAR_FLOOR
+    juggernaut.position = (bx, by + 2)
+    juggernaut.room = stage8.tile_at(juggernaut.position)
+    juggernaut.previous_room = None
+    juggernaut.breaking.clear()
+    field = stage8.terrain(floors)
+    juggernaut._plan(field)
+
+    construction = stage8.Construction()
+    visited = set()
+    for _ in range(40):
+        if juggernaut.reached_surface:
+            break
+        breaking = set(juggernaut.breaking)
+        juggernaut.advance(stage8.terrain(floors), juggernaut.next_turn)
+        if breaking and not juggernaut.breaking:
+            construction.finish_breach(floors, breaking)
+        visited.update(stage8._juggernaut_cells(juggernaut.position))
+
+    assert juggernaut.reached_surface
+    assert visited.isdisjoint(bridgehead_cells)
+    assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)

@@ -252,6 +252,8 @@ CHAR_GOLEM_WALL: str = "G"
 CHAR_BARRICADE: str = "B"
 WALL_CHARS = (CHAR_WALL, CHAR_GOLEM_WALL, CHAR_BARRICADE)
 CHAR_FLOOR: str = " "
+# Bridgehead terrain: passable by the player, blocked to everything else.
+CHAR_BRIDGEHEAD: str = "H"
 CHAR_STAIRS_UP: str = "^"
 CHAR_STAIRS_DOWN: str = "v"
 # Hidden terrain markers are rendered as ordinary floor or wall until found.

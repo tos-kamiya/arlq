@@ -136,6 +136,24 @@ def test_throw_flies_over_hazards_and_stops_before_barricades_stairs_and_charact
     # Stops before the second Hurlhorn and is not thrown again.
     assert session.player.x == 9
 
+    # Stops just before either side of a two-cell bridgehead without entering it.
+    session, current = _corridor_session()
+    current.bridgehead = (10, ROW)
+    _hurlhorn(current, 2)
+    session.player.lp = 20
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (9, ROW)
+    assert session.player.lp < d.BRIDGEHEAD_RECOVERY_LP
+
+    session, current = _corridor_session()
+    current.bridgehead = (10, ROW)
+    _hurlhorn(current, 19)
+    session.player.x, session.player.y = 20, ROW
+    session.player.lp = 20
+    session.step((-1, 0))
+    assert (session.player.x, session.player.y) == (12, ROW)
+    assert session.player.lp < d.BRIDGEHEAD_RECOVERY_LP
+
 
 def test_landing_on_a_barrier_burns_the_player():
     session, current = _corridor_session(length=6)

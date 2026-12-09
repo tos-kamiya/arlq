@@ -398,9 +398,9 @@ _HURL_FLIGHT_CELLS = (d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_BARRIER, d.CHAR_COLLA
 
 def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Point]:
     """Cells a Hurlhorn's throw carries the player over from start, in order;
-    the last is the landing cell. Walls, barricades, doors, stairs, the map
-    edge and other characters stop the flight. Caltrops, barriers, collapse
-    pits and shards are flown over."""
+    the last is the landing cell. Walls, barricades, doors, stairs, bridgeheads,
+    the map edge and other characters stop the flight. Caltrops, barriers,
+    collapse pits and shards are flown over."""
     blockers = {(e.x, e.y) for e in current.entities
                 if isinstance(e, (d.Monster, d.Fairy, d.PartyMember))}
     field = current.field
@@ -409,7 +409,8 @@ def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Poin
     while True:
         x, y = x + direction[0], y + direction[1]
         if (not (0 <= y < len(field) and 0 <= x < len(field[y]))
-                or field[y][x] not in _HURL_FLIGHT_CELLS or (x, y) in blockers):
+                or field[y][x] not in _HURL_FLIGHT_CELLS or (x, y) in blockers
+                or in_bridgehead(current, (x, y))):
             return path
         path.append((x, y))
 

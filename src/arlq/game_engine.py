@@ -150,7 +150,7 @@ def reachable_known_cells(
                 cell == d.CHAR_BARRICADE and d.has_member(player, d.MEMBER_MASON)
             ):
                 terrain_cost = d.movement_lp_cost(player)
-            elif cell in (d.CHAR_FLOOR, d.CHAR_D_GATE, *d.HIDDEN_STAIRS_CHARS):
+            elif cell in (d.CHAR_FLOOR, d.CHAR_BRIDGEHEAD, d.CHAR_D_GATE, *d.HIDDEN_STAIRS_CHARS):
                 terrain_cost = d.movement_lp_cost(player)
             elif (include_unexplored and cell == d.CHAR_HIDDEN_D_GATE
                   and d.has_member(player, d.MEMBER_DUNGEON_EXPLORER)):

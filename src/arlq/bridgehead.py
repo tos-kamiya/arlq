@@ -35,15 +35,20 @@ def place_bridgehead(current: Floor, anchor: d.Point) -> d.Point:
     x, y = min(choices, key=lambda p: (abs(p[0] - anchor[0]) + abs(p[1] - anchor[1]), p))
     current.bridgehead = (x, y)
     for dx, char in enumerate("/\\"):
+        current.field[y][x + dx] = d.CHAR_BRIDGEHEAD
         current.decor[y][x + dx] = d.DECOR_BRIDGEHEAD_PREFIX + char
     return x, y
 
 
 def in_bridgehead(current: Floor, point: d.Point) -> bool:
+    x, y = point
+    if 0 <= y < len(current.field) and 0 <= x < len(current.field[y]):
+        if current.field[y][x] == d.CHAR_BRIDGEHEAD:
+            return True
     if current.bridgehead is None:
         return False
-    x, y = current.bridgehead
-    return x <= point[0] < x + 2 and point[1] == y
+    bx, by = current.bridgehead
+    return bx <= x < bx + 2 and y == by
 
 
 def recover_at_bridgehead(
