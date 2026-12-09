@@ -1552,7 +1552,7 @@ def _process_respawn_queue(
     turn: int,
     trace: Optional[TraceRecorder] = None,
     stage_num: int = 0,
-    calamity: Optional[stage8.Calamity] = None,
+    juggernaut: Optional[stage8.Juggernaut] = None,
 ) -> None:
     if turn % d.MONSTER_RESPAWN_INTERVAL != 0:
         return
@@ -1580,8 +1580,8 @@ def _process_respawn_queue(
         if floors[spawn_floor].bridgehead is not None:
             bx, by = floors[spawn_floor].bridgehead
             avoid.update(((bx, by), (bx + 1, by)))
-        if stage_num == 8 and calamity is not None:
-            avoid.update(point for point, _ in stage8.glyphs(calamity, spawn_floor))
+        if stage_num == 8 and juggernaut is not None:
+            avoid.update(point for point, _ in stage8.glyphs(juggernaut, spawn_floor))
         if type_key[-1].isdigit():
             ch = type_key[:-1]
             empowered = int(type_key[-1])
@@ -1656,11 +1656,11 @@ def _process_respawn_queue(
             )
 
 
-def _on_calamity(
-    calamity: Optional[stage8.Calamity], floor_index: int, point: d.Point,
+def _on_juggernaut(
+    juggernaut: Optional[stage8.Juggernaut], floor_index: int, point: d.Point,
 ) -> bool:
-    return calamity is not None and any(
-        point == cell for cell, _ in stage8.glyphs(calamity, floor_index)
+    return juggernaut is not None and any(
+        point == cell for cell, _ in stage8.glyphs(juggernaut, floor_index)
     )
 
 
@@ -1680,7 +1680,7 @@ def _process_multi_floor_turn(
     # discovery update after barrier damage, unlike real play.
     torch_radius: Optional[int] = None,
     mouse_move: bool = False,
-    calamity: Optional[stage8.Calamity] = None,
+    juggernaut: Optional[stage8.Juggernaut] = None,
 ) -> Union[tuple[int, str], _RewindRequest, None]:
     if player.status_popup_ticks > 0:
         player.status_popup_ticks -= 1
@@ -1837,7 +1837,7 @@ def _process_multi_floor_turn(
     hurl_damage = 0.0
     throw = None
     if (stage_num in (7, 8) and not (standing_on_collapse or collapse_transition)
-            and not _on_calamity(calamity, floor[0], (player.x, player.y))):
+            and not _on_juggernaut(juggernaut, floor[0], (player.x, player.y))):
         throw = stage7.hurlhorn_throw(current, player, previous)
     if throw is not None:
         hurlhorn, path = throw
@@ -1911,7 +1911,7 @@ def _process_multi_floor_turn(
     if hit is not None:
         entity = current.entities[hit]
         if (isinstance(entity, d.Monster) and not entity.tribe.is_elf
-                and _on_calamity(calamity, floor[0], (player.x, player.y))):
+                and _on_juggernaut(juggernaut, floor[0], (player.x, player.y))):
             hit = None
     if hit is not None:
         entity = current.entities[hit]
@@ -2050,7 +2050,7 @@ def _process_multi_floor_turn(
 
     _process_respawn_queue(
         floors, player, floor, queue, turn, trace=trace, stage_num=stage_num,
-        calamity=calamity,
+        juggernaut=juggernaut,
     )
     if stage_num == 6:
         spawned = stage6.advance_spawns(floors, player, floor[0], turn)
@@ -2224,7 +2224,7 @@ def run_game(
     )
     session.floor_pair_view = bool(getattr(ui, "supports_floor_pair_view", False))
     view_floor = 0
-    track_calamity = False
+    track_juggernaut = False
     while session.phase == "playing":
         if session.player.lp <= 0 and not session.iris_rescue_pending:
             _stop_movement_repeat(ui)
@@ -2239,11 +2239,11 @@ def run_game(
             )
         )
         move = ui.input_direction()
-        if session.calamity is not None and move == "v":
-            track_calamity = not track_calamity
+        if session.juggernaut is not None and move == "v":
+            track_juggernaut = not track_juggernaut
             view_floor = (
-                stage8.floor_index(session.calamity.position)
-                if track_calamity else session.floor[0]
+                stage8.floor_index(session.juggernaut.position)
+                if track_juggernaut else session.floor[0]
             )
             continue
         using_return_key = move == "b"
@@ -2275,7 +2275,7 @@ def run_game(
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False
         if not using_return_key and getattr(ui, "shift_direction", False):
-            track_calamity = False
+            track_juggernaut = False
             if session.shows_floor_pairs():
                 if move[1]:
                     session.shift_floor_pair(move[1])
@@ -2313,15 +2313,15 @@ def run_game(
                 ui.draw_stage(**session.view(result.floor_after))
                 play_iris_ration(ui, result)
         view_floor = (
-            stage8.floor_index(session.calamity.position)
-            if track_calamity and session.calamity is not None and not session.player.calamity_defeated
+            stage8.floor_index(session.juggernaut.position)
+            if track_juggernaut and session.juggernaut is not None and not session.player.juggernaut_defeated
             else result.floor_after
         )
     calamity = session.core_calamity()
     present_calamity = getattr(ui, "present_core_calamity", None)
     if calamity is not None and present_calamity is not None:
         present_calamity(*calamity)
-    view_floor = session.floor[0] if session.calamity is None else view_floor
+    view_floor = session.floor[0] if session.juggernaut is None else view_floor
     while True:
         ui.draw_stage(
             **session.view(view_floor, map_mode=getattr(ui, "map_mode", False))

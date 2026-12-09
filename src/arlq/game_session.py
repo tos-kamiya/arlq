@@ -58,9 +58,9 @@ class GameSession:
         self.stage_num = stage_num
         self.initial_seed = rand.get_seed()
         self.single_floor_stage = stage_num in (1, 2)
-        self.calamity = None
+        self.juggernaut = None
         self.construction = None
-        self.calamity_seen_rooms: dict[int, set[d.Point]] = {}
+        self.juggernaut_seen_rooms: dict[int, set[d.Point]] = {}
         if self.single_floor_stage:
             self.floors, self.player = engine.build_single_floor(self.config, stage_num)
         elif stage_num == 6:
@@ -70,7 +70,7 @@ class GameSession:
         elif stage_num == 7:
             self.floors, self.player = engine.stage7.build(self.config)
         elif stage_num == 8:
-            self.floors, self.player, self.calamity = stage8.build()
+            self.floors, self.player, self.juggernaut = stage8.build()
             self.construction = stage8.Construction()
         else:
             self.floors, self.player = engine.build(
@@ -101,7 +101,7 @@ class GameSession:
         self.iris_chatter = IrisChatter()
         self.replay_context = (
             engine.ReplayContext(self.stage_num, self.initial_seed, self.config)
-            if not self.single_floor_stage and self.calamity is None
+            if not self.single_floor_stage and self.juggernaut is None
             else None
         )
         self.game_start_turn = 0
@@ -129,7 +129,7 @@ class GameSession:
         self.queue: engine.Counter[tuple[int, str]] = engine.Counter()
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
-        if self.calamity is not None:
+        if self.juggernaut is not None:
             self.message = (
                 12,
                 engine.trp("Seed: {seed}  The vanguard fell. Heal and recruit its Knights.", 5)
@@ -195,8 +195,8 @@ class GameSession:
     def _observe_world(self) -> list[list[int]]:
         floor = self.floor[0]
         visible = engine.observe_world(self.floors, self.player, floor, self.config.torch_radius)
-        if self.calamity is not None:
-            self.calamity_seen_rooms.setdefault(floor, set()).update(stage8.rooms_in_fov(visible))
+        if self.juggernaut is not None:
+            self.juggernaut_seen_rooms.setdefault(floor, set()).update(stage8.rooms_in_fov(visible))
         return visible
 
     def view(self, view_floor=None, *, map_mode=False, farthest_preview=False):
@@ -286,12 +286,12 @@ class GameSession:
             ),
             **stage_draw_options,
         )
-        if self.calamity is not None and self.construction is not None:
-            if not self.player.calamity_defeated:
-                options["calamity_glyphs"] = stage8.glyphs(self.calamity, view_floor)
-                options["calamity_route"] = stage8.route_on_floor(
-                    self.calamity, view_floor, stage8.terrain(self.floors),
-                    self.calamity_seen_rooms,
+        if self.juggernaut is not None and self.construction is not None:
+            if not self.player.juggernaut_defeated:
+                options["juggernaut_glyphs"] = stage8.glyphs(self.juggernaut, view_floor)
+                options["juggernaut_route"] = stage8.route_on_floor(
+                    self.juggernaut, view_floor, stage8.terrain(self.floors),
+                    self.juggernaut_seen_rooms,
                 )
             options["barricade_glyphs"] = self.construction.glyphs(
                 display_floor, view_floor, d.has_member(self.player, d.MEMBER_PLASTERER),
@@ -491,9 +491,9 @@ class GameSession:
                     engine.trp("-- Rogue spotted danger. Movement repeat stopped.", 5),
                 )
         repeat_stop_enabled = auto_repeat_stop
-        calamity_cells = (
-            {point for point, _ in stage8.glyphs(self.calamity, self.floor[0])}
-            if self.calamity is not None and not self.player.calamity_defeated
+        juggernaut_cells = (
+            {point for point, _ in stage8.glyphs(self.juggernaut, self.floor[0])}
+            if self.juggernaut is not None and not self.player.juggernaut_defeated
             else set()
         )
         next_point = (self.player.x + move[0], self.player.y + move[1])
@@ -502,7 +502,7 @@ class GameSession:
             and not rogue_spotted_danger
             and repeat
             and (
-                (next_point in calamity_cells and not (mouse_move and mouse_target == next_point))
+                (next_point in juggernaut_cells and not (mouse_move and mouse_target == next_point))
                 or engine.should_stop_movement_repeat(
                     move,
                     current,
@@ -568,7 +568,7 @@ class GameSession:
             repeat_stop_reasons=repeat_stop_reasons,
             events=iris_events,
             torch_radius=self.config.torch_radius,
-            calamity=self.calamity,
+            juggernaut=self.juggernaut,
             **({"mouse_move": True} if mouse_move else {}),
         )
         if mouse_move and (self.player.lp < lp_before_step or self.floor[0] != floor_before_step):
@@ -677,61 +677,65 @@ class GameSession:
             self.trace_known_monsters_recorded = set(self.player.known_monsters)
         self.turn += 1
         move_cost = d.movement_lp_cost(self.player)
-        if self.calamity is not None:
+        if self.juggernaut is not None:
             assert self.construction is not None
             point = (self.player.x, self.player.y)
             construction_message = None
             if point != terrain_to_clear:
                 construction_message = self.construction.advance(
-                    self.floors, self.player, self.calamity, floor_before_step, point_before_step
+                    self.floors, self.player, self.juggernaut, floor_before_step, point_before_step
                 )
-            before = self.calamity.position
+            before = self.juggernaut.position
             respawned_in_turn = self.floors[self.floor[0]].player_respawn_glow is not None
             contact = (
                 not respawned_in_turn
                 and (self.floor[0] != floor_before_step or point != point_before_step)
-                and any(point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0]))
+                and any(point == cell for cell, _ in stage8.glyphs(self.juggernaut, self.floor[0]))
             )
-            contact_attack = self.calamity.level if contact else None
+            contact_attack = self.juggernaut.level if contact else None
             player_attack = d.current_player_attack(self.player)
             action = ""
             if contact_attack is None or player_attack < contact_attack:
-                breaking = set(self.calamity.breaking)
-                action = self.calamity.advance(stage8.terrain(self.floors), self.turn)
-                if breaking and not self.calamity.breaking:
+                breaking = set(self.juggernaut.breaking)
+                action = self.juggernaut.advance(stage8.terrain(self.floors), self.turn)
+                if breaking and not self.juggernaut.breaking:
                     self.construction.finish_breach(self.floors, breaking)
-            if self.calamity.reached_surface:
+            if self.juggernaut.reached_surface:
                 self.player.lp -= move_cost
                 if self.trace is not None:
-                    self.trace.add_world_event({"type": "calamity_reached_surface"})
+                    self.trace.add_world_event({"type": "juggernaut_reached_surface"})
                     self.trace.set_turn_end_lp(self.player.lp)
                     self.trace.commit_turn()
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
-            if contact_attack is None and self.calamity.position != before and any(
-                point == cell for cell, _ in stage8.glyphs(self.calamity, self.floor[0])
+            if contact_attack is None and self.juggernaut.position != before and any(
+                point == cell for cell, _ in stage8.glyphs(self.juggernaut, self.floor[0])
             ):
-                contact_attack = self.calamity.level
+                contact_attack = self.juggernaut.level
             if contact_attack is not None and player_attack >= contact_attack:
-                self.player.calamity_defeated = True
+                self.player.juggernaut_defeated = True
                 if events is not None:
-                    cells = stage8.glyphs(self.calamity, self.floor[0])
-                    boss_at = next((cell for cell, glyph in cells if glyph == "C"), point)
+                    cells = stage8.glyphs(self.juggernaut, self.floor[0])
+                    origin = (
+                        self.juggernaut.position[0],
+                        self.juggernaut.position[1] - self.floor[0] * stage8.FLOOR_STRIDE,
+                    )
+                    boss_at = origin if any(cell == origin for cell, _ in cells) else point
                     events.append(Combat(
                         self.floor[0], point_before_step,
-                        [(EntityRef(-1, glyph, "calamity"), cell) for cell, glyph in cells],
+                        [(EntityRef(-1, glyph, "juggernaut"), cell) for cell, glyph in cells],
                         True, 0, boss_at=boss_at,
                     ))
                 self.player.lp -= move_cost
                 if self.trace is not None:
-                    self.trace.add_world_event({"type": "calamity_defeated", "attack": contact_attack})
+                    self.trace.add_world_event({"type": "juggernaut_defeated", "attack": contact_attack})
                     self.trace.set_turn_end_lp(self.player.lp)
                     self.trace.commit_turn()
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
-            stage8.spawn_knight(self.floors, self.player, self.calamity, self.turn)
+            stage8.spawn_knight(self.floors, self.player, self.juggernaut, self.turn)
             if contact_attack is not None:
-                self._respawn_from_calamity(contact_attack, point, point_before_step, iris_events)
+                self._respawn_from_juggernaut(contact_attack, point, point_before_step, iris_events)
                 stop_repeat = True
             elif action:
                 self.message = (engine.MESSAGE_TICKS, action)
@@ -839,16 +843,16 @@ class GameSession:
             move,
         )
 
-    def _respawn_from_calamity(
+    def _respawn_from_juggernaut(
         self, attack: int, contact: d.Point, previous: d.Point, events: list[GameEvent],
     ) -> None:
-        assert self.calamity is not None
+        assert self.juggernaut is not None
         player = self.player
         index = self.floor[0]
         current = self.floors[index]
         contact_key = (index, -1, -1)
         destination = stage8.respawn_destination(
-            current, index, self.calamity, self.checkpoint[0],
+            current, index, self.juggernaut, self.checkpoint[0],
             player.last_contact_monster == contact_key,
         )
         old_lp = player.lp
@@ -867,13 +871,13 @@ class GameSession:
         if self.trace is not None:
             self.trace.set_player(player, floor_index=index)
             self.trace.add_world_event({
-                "type": "calamity_respawn", "attack": attack, "respawn_to": list(destination),
+                "type": "juggernaut_respawn", "attack": attack, "respawn_to": list(destination),
             })
             if old_item:
                 self.trace.add_expired({"type": "item_expired", "item": old_source, "reason": "lost_on_defeat"})
         self.message = (
             engine.MESSAGE_TICKS,
-            t("-- Your party lost to the Calamity (ATK {attack}) and respawned.").format(attack=attack),
+            t("-- Your party lost to the Juggernaut (ATK {attack}) and respawned.").format(attack=attack),
         )
 
     def _finish(self):
@@ -888,10 +892,10 @@ class GameSession:
         self.outcome = "win" if won else "time_up" if time_up else "lose"
         if self.trace is not None:
             self.trace.set_outcome("win" if won else "lose")
-        if self.player.calamity_defeated:
-            self.message = (-1, engine.trp(">> The Calamity was defeated! <<", 9))
-        elif self.calamity is not None and self.calamity.reached_surface:
-            self.message = (-1, engine.trp(">> Game over: The Calamity reached the surface! <<", 9))
+        if self.player.juggernaut_defeated:
+            self.message = (-1, engine.trp(">> The Juggernaut was defeated! <<", 9))
+        elif self.juggernaut is not None and self.juggernaut.reached_surface:
+            self.message = (-1, engine.trp(">> Game over: The Juggernaut reached the surface! <<", 9))
         elif time_up:
             self.message = (
                 -1,

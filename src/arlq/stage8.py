@@ -1,4 +1,4 @@
-"""Stage 8 terrain and the Calamity’s movement rules."""
+"""Stage 8 terrain and the Juggernaut’s movement rules."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def floor_index(point: Point) -> int:
     return max(0, (point[1] - 1) // FLOOR_STRIDE)
 
 
-def _calamity_cells(point: Point) -> tuple[Point, ...]:
+def _juggernaut_cells(point: Point) -> tuple[Point, ...]:
     x, y = point
     return point, (x + 1, y), (x, y + 1), (x + 1, y + 1)
 
@@ -71,7 +71,7 @@ class Construction:
         self.rubble: set[Point] = set()
 
     def advance(
-        self, floors: list[Floor], player: d.Player, calamity: Calamity,
+        self, floors: list[Floor], player: d.Player, juggernaut: Juggernaut,
         previous_floor: int, previous: Point,
     ) -> tuple[int, str] | None:
         floor = player.current_floor
@@ -89,7 +89,7 @@ class Construction:
             current.field[y][x] = CHAR_FLOOR
             current.update_outer_wall_decor()
             return 5, trp("-- The Plasterer opened the barricade.", 5)
-        if not _barricade_site(current, x, y) or point in _calamity_cells(calamity.position):
+        if not _barricade_site(current, x, y) or point in _juggernaut_cells(juggernaut.position):
             return None
         self.rubble.discard(point)
         current.field[y][x] = d.CHAR_BARRICADE
@@ -155,7 +155,7 @@ def _shortest_route(
             x, y = neighbor = point[0] + dx, point[1] + dy
             if neighbor in previous or x not in columns or y not in rows:
                 continue
-            if any(field[cy][cx] in blockers for cx, cy in _calamity_cells(neighbor)):
+            if any(field[cy][cx] in blockers for cx, cy in _juggernaut_cells(neighbor)):
                 continue
             previous[neighbor] = point
             pending.append(neighbor)
@@ -212,8 +212,8 @@ def _make_field() -> list[list[str]]:
     return field
 
 
-class Calamity:
-    level = d.STAGE8_CALAMITY_LEVEL
+class Juggernaut:
+    level = d.STAGE8_JUGGERNAUT_LEVEL
 
     def __init__(self, field: list[list[str]]):
         self.position = START
@@ -274,7 +274,7 @@ class Calamity:
         self.route = deque(route)
 
     def _blocked_step(self, field: list[list[str]]) -> list[Point]:
-        return [(x, y) for x, y in _calamity_cells(self.route[0]) if field[y][x] in d.WALL_CHARS]
+        return [(x, y) for x, y in _juggernaut_cells(self.route[0]) if field[y][x] in d.WALL_CHARS]
 
     def sync_breaking(self, field: list[list[str]], turn: int) -> None:
         if not self.breaking:
@@ -325,7 +325,7 @@ class Calamity:
         return event
 
 
-def build() -> tuple[list[Floor], d.Player, Calamity]:
+def build() -> tuple[list[Floor], d.Player, Juggernaut]:
     field = _make_field()
     floors = []
     for index in range(FLOOR_COUNT):
@@ -356,12 +356,12 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
         player.joined_members.add(member.role)
         player.seen_members.add(member.role)
         player.known_member_floors[member.role] = 1
-    calamity = Calamity(field)
+    juggernaut = Juggernaut(field)
     for room in KNIGHT_ROOMS[:d.STAGE8_INITIAL_KNIGHTS]:
-        _place_knight(floors, player, calamity, room)
+        _place_knight(floors, player, juggernaut, room)
     scattered = dict(zip(stage7._shuffled(range(1, FLOOR_COUNT)), d.STAGE8_SCATTERED_ROSTER))
     for index, (floor, roster) in enumerate(zip(floors, d.STAGE8_ROSTER, strict=True)):
-        avoid = {point for point, _ in glyphs(calamity, index)}
+        avoid = {point for point, _ in glyphs(juggernaut, index)}
         if index == 0:
             avoid.update(player_spawn_exclusion(START_PLAYER))
             avoid.update(((base_x, base_y), (base_x + 1, base_y)))
@@ -380,7 +380,7 @@ def build() -> tuple[list[Floor], d.Player, Calamity]:
             floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid,
             axis=(1, 0), rank=d.STAGE8_HURLHORN_RANKS[index],
         )
-    return floors, player, calamity
+    return floors, player, juggernaut
 
 
 def spawn_monster(
@@ -440,23 +440,23 @@ def _party_spawn_point(floor: Floor, char: str, avoid: set[Point]) -> Point | No
 
 
 def spawn_knight(
-    floors: list[Floor], player: d.Player, calamity: Calamity, turn: int,
+    floors: list[Floor], player: d.Player, juggernaut: Juggernaut, turn: int,
 ) -> None:
     number, remainder = divmod(turn, d.STAGE8_KNIGHT_SPAWN_INTERVAL)
     room_index = d.STAGE8_INITIAL_KNIGHTS + number - 1
     if remainder or number < 1 or room_index >= len(KNIGHT_ROOMS):
         return
-    _place_knight(floors, player, calamity, KNIGHT_ROOMS[room_index])
+    _place_knight(floors, player, juggernaut, KNIGHT_ROOMS[room_index])
 
 
 def _place_knight(
-    floors: list[Floor], player: d.Player, calamity: Calamity,
+    floors: list[Floor], player: d.Player, juggernaut: Juggernaut,
     room: tuple[int, int, int] | None,
 ) -> None:
     index = room[0] if room is not None else 0
     floor = floors[index]
     occupied = {(entity.x, entity.y) for entity in floor.entities}
-    occupied.update(point for point, _ in glyphs(calamity, index))
+    occupied.update(point for point, _ in glyphs(juggernaut, index))
     if player.current_floor == index:
         occupied.add((player.x, player.y))
         occupied.update((member.x, member.y) for member in player.members)
@@ -493,19 +493,19 @@ def _place_knight(
     floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
 
 
-def glyphs(calamity: Calamity, floor: int) -> tuple[tuple[Point, str], ...]:
+def glyphs(juggernaut: Juggernaut, floor: int) -> tuple[tuple[Point, str], ...]:
     top = floor * FLOOR_STRIDE
     return tuple(
         ((x, y - top), glyph)
-        for (x, y), glyph in zip(_calamity_cells(calamity.position), "Cccc")
+        for (x, y), glyph in zip(_juggernaut_cells(juggernaut.position), "NNNN")
         if top <= y < top + FIELD_HEIGHT
     )
 
 
 def respawn_destination(
-    floor: Floor, index: int, calamity: Calamity, checkpoint: Point, repeated: bool,
+    floor: Floor, index: int, juggernaut: Juggernaut, checkpoint: Point, repeated: bool,
 ) -> Point:
-    body = {point for point, _ in glyphs(calamity, index)}
+    body = {point for point, _ in glyphs(juggernaut, index)}
     if not repeated and checkpoint not in body:
         return checkpoint
     candidates = [point for point in stage56._open_points(floor) if point not in body and point != checkpoint]
@@ -522,10 +522,10 @@ def rooms_in_fov(visible: list[list[int]]) -> set[Point]:
 
 
 def route_on_floor(
-    calamity: Calamity, floor: int, field: list[list[str]],
+    juggernaut: Juggernaut, floor: int, field: list[list[str]],
     seen_rooms: dict[int, set[Point]],
 ) -> tuple[Point, ...]:
-    if not seen_rooms.get(floor) or floor > floor_index(calamity.position):
+    if not seen_rooms.get(floor) or floor > floor_index(juggernaut.position):
         return ()
 
     def room_seen(point: Point, index: int) -> bool:
@@ -535,11 +535,11 @@ def route_on_floor(
         room_y = max(1, min(FLOOR_STRIDE - 1, local_y))
         return tile_at((x, room_y)) in seen_rooms.get(index, ())
 
-    if not room_seen(calamity.position, floor_index(calamity.position)):
+    if not room_seen(juggernaut.position, floor_index(juggernaut.position)):
         return ()
-    forecast = copy(calamity)
-    forecast.route = calamity.route.copy()
-    forecast.breaking = calamity.breaking.copy()
+    forecast = copy(juggernaut)
+    forecast.route = juggernaut.route.copy()
+    forecast.breaking = juggernaut.breaking.copy()
     terrain = [row.copy() for row in field]
     top = floor * FLOOR_STRIDE
     points = []

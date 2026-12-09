@@ -214,7 +214,7 @@ PARTY_LIMIT = 2
 IRIS_RATION_LP = 30
 MEMBER_STAGE_JESTER_EXP_MULTIPLIER = 1.5
 KNIGHT_INITIAL_LEVEL = 40
-STAGE8_CALAMITY_LEVEL = 500
+STAGE8_JUGGERNAUT_LEVEL = 500
 STAGE8_INITIAL_KNIGHTS = 3
 STAGE8_KNIGHT_SPAWN_INTERVAL = 60
 STAGE8_KNIGHT_BASE_DISTANCE = 12
@@ -731,7 +731,7 @@ class Player(Entity):
         self.fairy: Optional[Fairy] = fairy
         self.karma: int = 0
         self.boss_defeated: bool = False
-        self.calamity_defeated: bool = False
+        self.juggernaut_defeated: bool = False
         self.dungeon_core_destroyed: bool = False
         self.treasure_collected: bool = False
         # Identified monster types are known across all floors.
@@ -785,7 +785,7 @@ class Player(Entity):
 
     @property
     def stage_won(self) -> bool:
-        if self.calamity_defeated:
+        if self.juggernaut_defeated:
             return True
         if self.core_shards_needed:
             return self.core_shards >= self.core_shards_needed

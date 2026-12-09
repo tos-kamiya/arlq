@@ -10,37 +10,38 @@ from arlq.stage_types import Floor
 from arlq.trace import TraceRecorder
 
 
-def test_calamity_route_shows_only_rooms_seen_on_the_displayed_floor():
+def test_juggernaut_route_shows_only_rooms_seen_on_the_displayed_floor():
     session = GameSession(8, seed_str="12345")
     # Terrain knowledge can be granted independently of player visibility.
     for floor in session.floors:
         for row in floor.seen:
             row[:] = [1] * len(row)
-    assert not session.view(3)["calamity_route"]
+    assert not session.view(3)["juggernaut_route"]
 
     field = stage8.terrain(session.floors)
     rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
     all_seen = {index: rooms.copy() for index in range(len(session.floors))}
-    forecast = stage8.route_on_floor(session.calamity, 1, field, all_seen)
+    forecast = stage8.route_on_floor(session.juggernaut, 1, field, all_seen)
     x, y = next(point for point in forecast if not stage8._room_boundary(point))
     session.floor[0] = session.player.current_floor = 1
     session.player.x, session.player.y = x, y
-    assert not session.view(1)["calamity_route"]
-    assert stage8.tile_at((x, y)) in session.calamity_seen_rooms[1]
+    assert not session.view(1)["juggernaut_route"]
+    assert stage8.tile_at((x, y)) in session.juggernaut_seen_rooms[1]
 
     session.floor[0] = session.player.current_floor = 0
     session.player.x, session.player.y = stage8.START_PLAYER
-    session.calamity_seen_rooms.update({2: all_seen[2], 3: all_seen[3]})
-    assert (x, y) in session.view(1)["calamity_route"]
-    session.calamity_seen_rooms[2].clear()
-    assert not session.view(1)["calamity_route"]
-    assert session.view(3)["calamity_route"]
+    session.juggernaut_seen_rooms.update({2: all_seen[2], 3: all_seen[3]})
+    assert (x, y) in session.view(1)["juggernaut_route"]
+    session.juggernaut_seen_rooms[2].clear()
+    assert not session.view(1)["juggernaut_route"]
+    assert session.view(3)["juggernaut_route"]
 
 
 def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
-    floors, player, calamity = stage8.build()
+    floors, player, juggernaut = stage8.build()
     assert len(floors) == 4
-    assert stage8.floor_index(calamity.position) == 3
+    assert stage8.floor_index(juggernaut.position) == 3
+    assert tuple(glyph for _, glyph in stage8.glyphs(juggernaut, 3)) == ("N", "N", "N", "N")
     assert len(floors[-1].up_stairs) == 4
     assert player.iris.rations == 5
 
@@ -194,12 +195,12 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
     assert player.lp == d.BRIDGEHEAD_RECOVERY_LP
 
 
-@pytest.mark.parametrize("calamity_moves", [False, True])
+@pytest.mark.parametrize("juggernaut_moves", [False, True])
 @pytest.mark.parametrize("wins", [False, True])
-def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calamity_moves, wins):
+def test_juggernaut_contact_uses_fixed_attack_ignoring_overlapping_monsters(juggernaut_moves, wins):
     trace = TraceRecorder({"stage": 8})
     session = GameSession(8, trace=trace)
-    calamity = session.calamity
+    juggernaut = session.juggernaut
     floor = session.floors[0]
     x, y = session.player.x + 1, session.player.y
     overlapping_at_step = d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["b"])
@@ -211,14 +212,14 @@ def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calami
     floor.entities[:] = [*monsters, d.Monster(x + 2, y + 1, d.CHAR_TO_MONSTER_TRIBE["w"])]
     for row in floor.field[y:y + 2]:
         row[x:x + 3] = [d.CHAR_FLOOR] * 3
-    calamity.position = (x + int(calamity_moves), y)
-    if calamity_moves:
-        calamity.route.clear()
-        calamity.route.append((x, y))
-        calamity.next_turn = 1
-        # Keep the stepped-on tile free when the Calamity is not covering it yet.
+    juggernaut.position = (x + int(juggernaut_moves), y)
+    if juggernaut_moves:
+        juggernaut.route.clear()
+        juggernaut.route.append((x, y))
+        juggernaut.next_turn = 1
+        # Keep the stepped-on tile free when the Juggernaut is not covering it yet.
         floor.entities.remove(overlapping_at_step)
-    expected = d.STAGE8_CALAMITY_LEVEL
+    expected = d.STAGE8_JUGGERNAUT_LEVEL
     session.player.level = expected if wins else expected - 1
     if not wins:
         session.player.item = d.ITEM_SPORES
@@ -228,7 +229,7 @@ def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calami
 
     result = session.step((1, 0))
 
-    if not calamity_moves:
+    if not juggernaut_moves:
         assert overlapping_at_step in floor.entities
     if wins:
         assert session.phase == "game_over"
@@ -236,11 +237,11 @@ def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calami
         assert session.player.stage_won
         assert not session.player.treasure_collected
         assert not any(isinstance(entity, d.Treasure) for entity in floor.entities)
-        assert not session.view().get("calamity_glyphs")
+        assert not session.view().get("juggernaut_glyphs")
         assert result.stop_repeat
         assert any(isinstance(event, Combat) and event.won and event.boss_at == (x, y)
                    for event in result.events)
-        assert trace.turns[-1]["world"][-1] == {"type": "calamity_defeated", "attack": expected}
+        assert trace.turns[-1]["world"][-1] == {"type": "juggernaut_defeated", "attack": expected}
     else:
         assert session.phase == "playing"
         assert str(expected) in result.message[1]
@@ -254,19 +255,19 @@ def test_calamity_contact_uses_fixed_attack_ignoring_overlapping_monsters(calami
         assert any(isinstance(event, Combat) and not event.won for event in result.events)
         assert trace.turns[-1]["player"]["position"] == list(checkpoint)
         assert trace.turns[-1]["world"][-1] == {
-            "type": "calamity_respawn", "attack": expected, "respawn_to": list(checkpoint),
+            "type": "juggernaut_respawn", "attack": expected, "respawn_to": list(checkpoint),
         }
 
 
-def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
+def test_juggernaut_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
     session = GameSession(8)
-    calamity = session.calamity
+    juggernaut = session.juggernaut
     floor = session.floors[0]
     x, y = session.player.x + 1, session.player.y
     floor.field[y][x - 1:x + 3] = [d.CHAR_FLOOR] * 4
     hurlhorn = d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2)
     floor.entities[:] = [hurlhorn]
-    calamity.position = (x, y)
+    juggernaut.position = (x, y)
     session.player.level = 10
     lp = session.player.lp
 
@@ -277,8 +278,8 @@ def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
     assert session.player.lp == lp - d.LP_RESPAWN_COST - 1
     assert (session.player.x, session.player.y) == session.checkpoint[0]
 
-    # Losing to a non-Calamity monster when the checkpoint is covered does not
-    # trigger a second Calamity respawn penalty in the same turn.
+    # Losing to a non-Juggernaut monster when the checkpoint is covered does not
+    # trigger a second Juggernaut respawn penalty in the same turn.
     session2 = GameSession(8)
     floor2 = session2.floors[0]
     px, py = session2.player.x, session2.player.y
@@ -286,8 +287,8 @@ def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
     session2.checkpoint[0] = checkpoint2
     floor2.field[py][px - 2:px + 2] = [d.CHAR_FLOOR] * 4
     floor2.entities[:] = [d.Monster(px + 1, py, d.CHAR_TO_MONSTER_TRIBE["w"], empowered=3)]
-    session2.calamity.position = checkpoint2
-    session2.calamity.next_turn = 100
+    session2.juggernaut.position = checkpoint2
+    session2.juggernaut.next_turn = 100
     session2.player.level = 1
     lp2 = session2.player.lp
 
@@ -297,15 +298,15 @@ def test_calamity_contact_skips_overlapping_hurlhorn_and_no_double_respawn():
     assert session2.player.lp == lp2 - d.LP_RESPAWN_COST - 1
 
 
-def test_calamity_reaching_surface_commits_final_trace_turn():
+def test_juggernaut_reaching_surface_commits_final_trace_turn():
     trace = TraceRecorder({"stage": 8})
     session = GameSession(8, trace=trace)
-    calamity = session.calamity
+    juggernaut = session.juggernaut
     floor = session.floors[0]
-    calamity.position = (10, 1)
-    calamity.route.clear()
-    calamity.route.append((10, 0))
-    calamity.next_turn = 1
+    juggernaut.position = (10, 1)
+    juggernaut.route.clear()
+    juggernaut.route.append((10, 0))
+    juggernaut.next_turn = 1
     floor.field[0][10:12] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
     floor.field[1][10:12] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
     floor.entities.clear()
@@ -317,16 +318,16 @@ def test_calamity_reaching_surface_commits_final_trace_turn():
     assert session.outcome == trace.outcome == "lose"
     data = trace.to_dict()
     assert len(data["turns"]) == data["final"]["turns"] == 1
-    assert data["turns"][-1]["world"][-1] == {"type": "calamity_reached_surface"}
+    assert data["turns"][-1]["world"][-1] == {"type": "juggernaut_reached_surface"}
 
 
-def test_stage8_repeat_movement_stops_before_calamity():
+def test_stage8_repeat_movement_stops_before_juggernaut():
     session = GameSession(8)
     floor = session.floors[0]
     x, y = session.player.x + 1, session.player.y
     floor.field[y][x] = d.CHAR_FLOOR
     floor.entities.clear()
-    session.calamity.position = (x, y)
+    session.juggernaut.position = (x, y)
 
     result = session.step((1, 0), repeat=True)
 
@@ -335,7 +336,7 @@ def test_stage8_repeat_movement_stops_before_calamity():
     assert (session.player.x, session.player.y) == (x - 1, y)
 
 
-def test_stage8_respawn_avoids_calamity_and_bridgehead():
+def test_stage8_respawn_avoids_juggernaut_and_bridgehead():
     session = GameSession(8)
     field = [[d.CHAR_WALL] * 9 for _ in range(9)]
     for y in range(1, 8):
@@ -346,59 +347,59 @@ def test_stage8_respawn_avoids_calamity_and_bridgehead():
         up=(0, 0), down=(0, 0), island=None, bridgehead=(1, 1),
     )
     session.floors[0] = floor
-    session.calamity.position = (3, 3)
+    session.juggernaut.position = (3, 3)
     session.player.x, session.player.y = (7, 7)
-    forbidden = {(1, 1), (2, 1), *(point for point, _ in stage8.glyphs(session.calamity, 0))}
+    forbidden = {(1, 1), (2, 1), *(point for point, _ in stage8.glyphs(session.juggernaut, 0))}
     for _ in range(20):
         floor.entities.clear()
         queue = Counter({(0, "h2"): 1})
         game_engine._process_respawn_queue(
             session.floors, session.player, session.floor, queue,
-            d.MONSTER_RESPAWN_INTERVAL, stage_num=8, calamity=session.calamity,
+            d.MONSTER_RESPAWN_INTERVAL, stage_num=8, juggernaut=session.juggernaut,
         )
         assert floor.entities
         spawned = floor.entities[-1]
         assert (spawned.x, spawned.y) not in forbidden
 
 
-def test_calamity_breaking_prunes_and_shortens_when_cells_are_cleared():
-    floors, _, calamity = stage8.build()
+def test_juggernaut_breaking_prunes_and_shortens_when_cells_are_cleared():
+    floors, _, juggernaut = stage8.build()
     floor = floors[0]
     floor.field[7][5:7] = [d.CHAR_BARRICADE, d.CHAR_WALL]
-    calamity.position = (5, 8)
-    calamity.route.clear()
-    calamity.route.append((5, 7))
-    calamity.breaking = [(5, 7), (6, 7)]
-    calamity.next_turn = 100
+    juggernaut.position = (5, 8)
+    juggernaut.route.clear()
+    juggernaut.route.append((5, 7))
+    juggernaut.breaking = [(5, 7), (6, 7)]
+    juggernaut.next_turn = 100
 
     # Opening one of the two cells removes it and shortens the remaining wait.
     floor.field[7][5] = d.CHAR_FLOOR
-    assert calamity.advance(stage8.terrain(floors), 89) == ""
-    assert calamity.breaking == [(6, 7)]
-    assert calamity.next_turn == 89 + stage8.BREAK_TURNS
+    assert juggernaut.advance(stage8.terrain(floors), 89) == ""
+    assert juggernaut.breaking == [(6, 7)]
+    assert juggernaut.next_turn == 89 + stage8.BREAK_TURNS
 
-    # Breaking the last wall clears breaking and lets Calamity resume on the next turn.
+    # Breaking the last wall clears breaking and lets Juggernaut resume on the next turn.
     floor.field[7][6] = d.CHAR_FLOOR
-    assert calamity.advance(stage8.terrain(floors), 90) == ""
-    assert calamity.breaking == []
-    assert calamity.next_turn == 91
-    calamity.advance(stage8.terrain(floors), 91)
-    assert calamity.position == (5, 7)
+    assert juggernaut.advance(stage8.terrain(floors), 90) == ""
+    assert juggernaut.breaking == []
+    assert juggernaut.next_turn == 91
+    juggernaut.advance(stage8.terrain(floors), 91)
+    assert juggernaut.position == (5, 7)
 
 
 @pytest.mark.parametrize("covered", [False, True])
-def test_calamity_respawn_chooses_another_cell_on_repeat_or_covered_checkpoint(covered):
-    floors, _, calamity = stage8.build()
-    calamity.position = (3, 3)
+def test_juggernaut_respawn_chooses_another_cell_on_repeat_or_covered_checkpoint(covered):
+    floors, _, juggernaut = stage8.build()
+    juggernaut.position = (3, 3)
     floor = floors[0]
     checkpoint = (3, 3) if covered else (2, 2)
-    destination = stage8.respawn_destination(floor, 0, calamity, checkpoint, repeated=not covered)
+    destination = stage8.respawn_destination(floor, 0, juggernaut, checkpoint, repeated=not covered)
     assert destination != checkpoint
-    assert destination not in dict(stage8.glyphs(calamity, 0))
+    assert destination not in dict(stage8.glyphs(juggernaut, 0))
     assert floor.field[destination[1]][destination[0]] == d.CHAR_FLOOR
 
 
-def test_calamity_prefers_north_then_side_and_breaches_before_backtracking():
+def test_juggernaut_prefers_north_then_side_and_breaches_before_backtracking():
     field = [
         [d.CHAR_FLOOR] * stage8.FIELD_WIDTH for _ in range(stage8.SOUTH_ROW + 1)
     ]
@@ -406,49 +407,49 @@ def test_calamity_prefers_north_then_side_and_breaches_before_backtracking():
     north_wall = row * (d.TILE_HEIGHT + 1)
     side_wall = d.FIELD_X_MARGIN + (column + 1) * (d.TILE_WIDTH + 1)
 
-    calamity = stage8.Calamity(field)
-    assert calamity.target_room == (column, row - 1)
-    assert calamity.route[-1][1] == north_wall - 2
+    juggernaut = stage8.Juggernaut(field)
+    assert juggernaut.target_room == (column, row - 1)
+    assert juggernaut.route[-1][1] == north_wall - 2
 
     field[north_wall] = [d.CHAR_WALL] * stage8.FIELD_WIDTH
     for y in range(north_wall + 1, stage8.SOUTH_ROW):
         field[y][side_wall + d.TILE_WIDTH + 1] = d.CHAR_WALL
-    calamity = stage8.Calamity(field)
-    assert calamity.target_room == (column + 1, row)
-    assert calamity.route[-1][0] == side_wall + 1
+    juggernaut = stage8.Juggernaut(field)
+    assert juggernaut.target_room == (column + 1, row)
+    assert juggernaut.route[-1][0] == side_wall + 1
 
     floor = stage8.FLOOR_COUNT - 1
     top = floor * stage8.FLOOR_STRIDE
-    first_leg = tuple((x, y - top) for x, y in calamity.route)
+    first_leg = tuple((x, y - top) for x, y in juggernaut.route)
     rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
     seen = {index: rooms for index in range(stage8.FLOOR_COUNT)}
-    forecast = stage8.route_on_floor(calamity, floor, field, seen)
+    forecast = stage8.route_on_floor(juggernaut, floor, field, seen)
     assert forecast[:len(first_leg)] == first_leg
     assert forecast[-1][1] == 0
     unseen_row = d.TILE_NUM_Y - 2
     seen[floor] = rooms - {(column + 1, unseen_row)}
-    shortened = stage8.route_on_floor(calamity, floor, field, seen)
+    shortened = stage8.route_on_floor(juggernaut, floor, field, seen)
     assert shortened[:len(first_leg)] == first_leg
     assert shortened[-1][1] == (unseen_row + 1) * (d.TILE_HEIGHT + 1)
-    assert calamity.position == stage8.START
-    assert not calamity.breaking
-    assert tuple((x, y - top) for x, y in calamity.route) == first_leg
+    assert juggernaut.position == stage8.START
+    assert not juggernaut.breaking
+    assert tuple((x, y - top) for x, y in juggernaut.route) == first_leg
     assert field[north_wall][side_wall + 1] == d.CHAR_WALL
 
-    for _ in range(len(calamity.route)):
-        calamity.advance(field, calamity.next_turn)
-    assert calamity.room == (column + 1, row)
-    assert calamity.target_room == (column + 1, row - 1)
+    for _ in range(len(juggernaut.route)):
+        juggernaut.advance(field, juggernaut.next_turn)
+    assert juggernaut.room == (column + 1, row)
+    assert juggernaut.target_room == (column + 1, row - 1)
 
-    for _ in range(len(calamity.route)):
-        if calamity.advance(field, calamity.next_turn).startswith("Breaking"):
+    for _ in range(len(juggernaut.route)):
+        if juggernaut.advance(field, juggernaut.next_turn).startswith("Breaking"):
             break
-    assert calamity.breaking
-    assert all(y == north_wall for _, y in calamity.breaking)
+    assert juggernaut.breaking
+    assert all(y == north_wall for _, y in juggernaut.breaking)
 
 
 def test_plasterer_toggles_only_checkerboard_sites():
-    floors, player, calamity = stage8.build()
+    floors, player, juggernaut = stage8.build()
     floor = floors[player.current_floor]
     y = d.TILE_HEIGHT + 1
     for x in (4, 5, 6, 9, 10, 11):
@@ -460,19 +461,19 @@ def test_plasterer_toggles_only_checkerboard_sites():
     assert "".join(glyphs.get((x, y), "_") for x in (9, 10, 11)) == "._."
 
     player.x, player.y = (4, y)
-    assert construction.advance(floors, player, calamity, 0, (4, y - 1)) is None
+    assert construction.advance(floors, player, juggernaut, 0, (4, y - 1)) is None
     assert floor.field[y][4] == d.CHAR_FLOOR
 
     player.x, player.y = point = (5, y)
-    assert construction.advance(floors, player, calamity, 0, (4, y))
+    assert construction.advance(floors, player, juggernaut, 0, (4, y))
     assert floor.field[y][5] == d.CHAR_BARRICADE
-    assert construction.advance(floors, player, calamity, 0, point) is None
+    assert construction.advance(floors, player, juggernaut, 0, point) is None
     assert floor.field[y][5] == d.CHAR_BARRICADE
-    assert construction.advance(floors, player, calamity, 0, (6, y))
+    assert construction.advance(floors, player, juggernaut, 0, (6, y))
     assert floor.field[y][5] == d.CHAR_FLOOR
 
     construction.rubble.add(point)
-    assert construction.advance(floors, player, calamity, 0, (4, y))
+    assert construction.advance(floors, player, juggernaut, 0, (4, y))
     assert floor.field[y][5] == d.CHAR_BARRICADE
     assert not construction.rubble
 
@@ -552,15 +553,15 @@ def test_stage8_player_can_open_barricade_with_plasterer():
     assert floor.field[7][5] == d.CHAR_FLOOR
 
 
-def test_stage8_calamity_breach_leaves_rubble_without_erasing_new_hazards():
-    floors, _, calamity = stage8.build()
+def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
+    floors, _, juggernaut = stage8.build()
     construction = stage8.Construction()
     floor = floors[0]
     floor.field[7][5:8] = [d.CHAR_BARRICADE, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
-    calamity.breaking = [(5, 7), (6, 7), (7, 7)]
-    breaking = set(calamity.breaking)
+    juggernaut.breaking = [(5, 7), (6, 7), (7, 7)]
+    breaking = set(juggernaut.breaking)
 
-    calamity.advance(stage8.terrain(floors), calamity.next_turn)
+    juggernaut.advance(stage8.terrain(floors), juggernaut.next_turn)
     construction.finish_breach(floors, breaking)
 
     assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]

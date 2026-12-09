@@ -276,9 +276,9 @@ class BlessedUI(BlessedSettingsMixin):
         decor: Optional[list[list[str]]] = None,
         target_floors: Optional[dict[str, int]] = None,
         dim_trail_markers: Optional[set[d.Point]] = None,
-        calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        juggernaut_glyphs: tuple[tuple[d.Point, str], ...] = (),
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
-        calamity_route: tuple[d.Point, ...] = (),
+        juggernaut_route: tuple[d.Point, ...] = (),
         *,
         clear: bool = True,
         dimmed: bool = False,
@@ -475,10 +475,10 @@ class BlessedUI(BlessedSettingsMixin):
                         bg=background)
 
         route_cells = {
-            (x, y) for x, y in calamity_route
+            (x, y) for x, y in juggernaut_route
             if field[y][x] in (d.CHAR_FLOOR, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
         }
-        for x, y in calamity_route:
+        for x, y in juggernaut_route:
             if (x, y) in route_cells:
                 put(x, y, ".", "red", bg=cell_background(x, y), keep_color=True)
 
@@ -488,7 +488,7 @@ class BlessedUI(BlessedSettingsMixin):
                 put(x, y, glyph, "red" if on_route else "yellow",
                     bg=cell_background(x, y), keep_color=on_route)
 
-        for (x, y), glyph in calamity_glyphs:
+        for (x, y), glyph in juggernaut_glyphs:
             put(x, y, glyph, "magenta", bold=True, bg=cell_background(x, y))
 
         for (x, y), glyph in (d_gates or {}).items():
@@ -844,9 +844,9 @@ class BlessedUI(BlessedSettingsMixin):
         view_floor: Optional[int] = None,
         companion: Optional[dict[str, Any]] = None,
         companion_above: bool = False,
-        calamity_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        juggernaut_glyphs: tuple[tuple[d.Point, str], ...] = (),
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
-        calamity_route: tuple[d.Point, ...] = (),
+        juggernaut_route: tuple[d.Point, ...] = (),
     ):
         # Respawn glows are not drawn in the terminal.
         self._stage_num = stage_num
@@ -865,9 +865,9 @@ class BlessedUI(BlessedSettingsMixin):
             decor,
             target_floors,
             dim_trail_markers,
-            calamity_glyphs,
+            juggernaut_glyphs,
             barricade_glyphs,
-            calamity_route,
+            juggernaut_route,
         )
         status_args = (
             player,
