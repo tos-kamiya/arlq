@@ -512,7 +512,9 @@ def get_torched(player: d.Player, torch_radius: int) -> list[list[int]]:
     if player.item == d.ITEM_SPORES:
         torch_radius = 2 if has_ocular else 1
     elif has_ocular:
-        torch_radius += d.OCULAR_TORCH_EXTENSION
+        torch_radius = min(
+            torch_radius + d.OCULAR_TORCH_EXTENSION, d.OCULAR_TORCH_MAX_RADIUS
+        )
 
     for x, y in iterate_ellipse_points(
         player.x, player.y, torch_radius, d.FOV_WIDTH_EXPANSION_RATIO

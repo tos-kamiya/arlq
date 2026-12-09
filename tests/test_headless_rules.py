@@ -1121,6 +1121,23 @@ def test_spores_reduce_torch_radius_and_are_shown_as_an_item():
     assert display.level_item_labels(player) == ("LVL: 100", "+Spores(m)")
 
 
+def test_ocular_torch_radius_caps_large_torch_at_six():
+    player = d.Player(d.FIELD_WIDTH // 2, d.FIELD_HEIGHT // 2, 100, 90)
+    player.fairy = d.Fairy(player.x, player.y, d.CHAR_TO_FAIRY_TRIBE["o"])
+
+    small = get_torched(player, d.TORCH_RADIUS - 1)
+    default = get_torched(player, d.TORCH_RADIUS)
+    large = get_torched(player, d.TORCH_RADIUS + 1)
+
+    def vertical_radius(grid):
+        ys = [y for y, row in enumerate(grid) if any(row)]
+        return max(abs(y - player.y) for y in ys)
+
+    assert vertical_radius(small) == 5
+    assert vertical_radius(default) == d.OCULAR_TORCH_MAX_RADIUS == 6
+    assert large == default
+
+
 def test_level_one_mimic_cannot_defeat_player_on_first_contact():
     player = d.Player(2, 2, 1, 90)
     mimic = d.Monster(
