@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 from copy import copy
 
 from . import defs as d, stage7, stage56
@@ -17,8 +17,8 @@ from .utils import player_spawn_exclusion, rand
 FLOOR_STRIDE = FIELD_HEIGHT - 1
 FLOOR_COUNT = len(d.STAGE8_ROSTER)
 SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
-MOVE_INTERVAL = 6
-START_TURN = 360
+MOVE_INTERVAL = 5
+START_TURN = 300
 EXTRA_CORRIDORS = 3
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
@@ -359,6 +359,7 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
     for index in range(d.STAGE8_INITIAL_KNIGHTS):
         _place_knight(floors, player, juggernaut, index % len(floors))
     scattered = dict(zip(stage7._shuffled(range(1, FLOOR_COUNT)), d.STAGE8_SCATTERED_ROSTER))
+    extra_amoebas = Counter(rand.randrange(FLOOR_COUNT) for _ in range(d.STAGE8_EXTRA_RARE_AMOEBAS))
     for index, (floor, roster) in enumerate(zip(floors, d.STAGE8_ROSTER, strict=True)):
         avoid = {point for point, _ in glyphs(juggernaut, index)}
         if index == 0:
@@ -371,15 +372,16 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
             for _ in range(count):
                 _spawn(floor.entities, floor.field, fairy.char, avoid, floor_index=index)
         floor_roster = [*roster, scattered[index]] if index in scattered else roster
+        if extra_amoebas[index]:
+            floor_roster = [*floor_roster, ("A", extra_amoebas[index], 1)]
         for char, count, empowered in floor_roster:
             for _ in range(count):
                 if spawn_monster(floor, index, char, empowered, avoid) is None:
                     break
         stage56.initialize_monster_barriers(floor)
-        stage7._place_hurlhorns(
-            floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid,
-            axis=(1, 0), rank=d.STAGE8_HURLHORN_RANKS[index],
-        )
+        for rank, count in enumerate(d.STAGE8_HURLHORNS[index], 2):
+            if count:
+                stage7._place_hurlhorns(floor, count, avoid, axis=(1, 0), rank=rank)
     return floors, player, juggernaut
 
 

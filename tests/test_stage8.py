@@ -44,7 +44,7 @@ def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
     assert stage8.floor_index(juggernaut.position) == 3
     assert tuple(glyph for _, glyph in stage8.glyphs(juggernaut, 3)) == ("N", "N", "N", "N")
     assert len(floors[-1].up_stairs) == 4
-    assert player.iris.rations == 5
+    assert player.iris.rations == 3
 
     for index, floor in enumerate(floors):
         monsters = [entity for entity in floor.entities if isinstance(entity, d.Monster)]
@@ -58,8 +58,8 @@ def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():
             [1, 1] if index == 2 else []
         )
         assert [monster.empowered for monster in monsters if monster.tribe.char == "h"] == (
-            [2, 2] if index < 2 else [3, 3]
-        )
+            [2, 2, 2, 2], [2, 2, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]
+        )[index]
         assert sum(isinstance(entity, d.Fairy) and entity.tribe.char == d.CHAR_PEGASUS
                    for entity in floor.entities) == 2
         for char, count in (("b", (4, 3, 3, 3)[index]), ("d", (4, 4, 4, 3)[index])):
@@ -113,6 +113,18 @@ def test_stage8_scattered_monsters_have_distinct_lower_floors():
     assert sorted((char, rank) for char, rank, _ in placements) == [("e", 1), ("m", 1)]
     assert len({index for _, _, index in placements}) == 2
     assert all(index >= 1 for _, _, index in placements)
+
+
+def test_stage8_places_two_extra_rare_amoebas():
+    for seed in range(20):
+        rand.set_seed(seed)
+        floors, _, _ = stage8.build()
+        counts = [
+            sum(isinstance(e, d.Monster) and e.tribe.char == "A" for e in floor.entities)
+            for floor in floors
+        ]
+        assert sum(counts) == stage8.FLOOR_COUNT + d.STAGE8_EXTRA_RARE_AMOEBAS
+        assert all(count >= 1 for count in counts)
 
 
 def test_stage8_hurlhorn_uses_shared_throw():
@@ -192,7 +204,7 @@ def test_stage8_iris_returns_to_bridgehead_after_vortex_and_can_refill():
     player.x, player.y = (base_x, base_y + 1)
     player.lp = 10
     session.step((0, -1))
-    assert iris.rations == 5
+    assert iris.rations == 3
     assert player.lp == d.BRIDGEHEAD_RECOVERY_LP
 
 
@@ -654,14 +666,14 @@ def test_stage8_room_openings_are_four_cells_wide():
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
-def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_turns(language):
+def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_five_turns(language):
     i18n.set_language(language)
     rand.set_seed(12345)
     session = GameSession(8, seed_str="12345")
     juggernaut = session.juggernaut
     assert juggernaut is not None
-    assert juggernaut.next_turn == stage8.START_TURN == 360
-    assert stage8.MOVE_INTERVAL == 6
+    assert juggernaut.next_turn == stage8.START_TURN == 300
+    assert stage8.MOVE_INTERVAL == 5
 
     field = stage8.terrain(session.floors)
     rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
@@ -669,12 +681,12 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_tu
     assert stage8.route_on_floor(juggernaut, stage8.FLOOR_COUNT - 1, field, seen)
     assert not juggernaut.started
 
-    # Before turn 360, Juggernaut stays put and does not announce movement.
+    # Before turn 300, Juggernaut stays put and does not announce movement.
     assert juggernaut.advance(field, stage8.START_TURN - 1) == ""
     assert juggernaut.position == stage8.START
     assert not juggernaut.started
 
-    # On turn 360, GameSession advances Juggernaut and shows the start message.
+    # On turn 300, GameSession advances Juggernaut and shows the start message.
     floor0 = session.floors[0]
     floor0.entities.clear()
     floor0.field[3][6:8] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
@@ -692,7 +704,7 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_tu
     assert session.message[1] == i18n.t("-- The Juggernaut has started moving!")
     assert session.message[1].importance == 7
 
-    # The next normal step occurs 6 turns later without repeating the start message.
+    # The next normal step occurs 5 turns later without repeating the start message.
     pos_after_first = juggernaut.position
     field = stage8.terrain(session.floors)
     assert juggernaut.advance(field, stage8.START_TURN + stage8.MOVE_INTERVAL - 1) == ""
@@ -702,7 +714,7 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_tu
     assert next_event != i18n.t("-- The Juggernaut has started moving!")
 
 
-def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors():
+def test_stage8_knights_start_one_per_floor_and_spawn_four_more_on_random_floors():
     def floor_knights(floor):
         return [
             entity for entity in floor.entities
@@ -714,13 +726,15 @@ def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors
     initial_counts = [len(floor_knights(floor)) for floor in floors]
     assert initial_counts == [1, 1, 1, 1]
     assert sum(initial_counts) == d.STAGE8_INITIAL_KNIGHTS == 4
-    assert d.STAGE8_TOTAL_KNIGHTS == 9
+    assert d.STAGE8_TOTAL_KNIGHTS == 8
 
     bx, by = floors[0].bridgehead or stage8.START_PLAYER
     first_floor_knight = floor_knights(floors[0])[0]
     assert abs(first_floor_knight.x - bx) + abs(first_floor_knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
 
-    for turn in range(1, 421):
+    last_spawn = (d.STAGE8_TOTAL_KNIGHTS - d.STAGE8_INITIAL_KNIGHTS) * d.STAGE8_KNIGHT_SPAWN_INTERVAL
+    assert d.STAGE8_KNIGHT_SPAWN_INTERVAL == 100 and last_spawn == 400
+    for turn in range(1, last_spawn + d.STAGE8_KNIGHT_SPAWN_INTERVAL + 1):
         stage8.spawn_knight(floors, player, juggernaut, turn)
         expected = min(
             d.STAGE8_TOTAL_KNIGHTS,
@@ -728,7 +742,7 @@ def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors
         )
         assert sum(len(floor_knights(floor)) for floor in floors) == expected
 
-    assert sum(len(floor_knights(floor)) for floor in floors) == 9
+    assert sum(len(floor_knights(floor)) for floor in floors) == 8
     for knight in floor_knights(floors[0]):
         assert abs(knight.x - bx) + abs(knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
 
@@ -738,7 +752,7 @@ def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors
         rand.set_seed(seed)
         f_list, p, j = stage8.build()
         before = [len(floor_knights(floor)) for floor in f_list]
-        for turn in range(d.STAGE8_KNIGHT_SPAWN_INTERVAL, 301, d.STAGE8_KNIGHT_SPAWN_INTERVAL):
+        for turn in range(d.STAGE8_KNIGHT_SPAWN_INTERVAL, last_spawn + 1, d.STAGE8_KNIGHT_SPAWN_INTERVAL):
             stage8.spawn_knight(f_list, p, j, turn)
         after = [len(floor_knights(floor)) for floor in f_list]
         for index, (b_count, a_count) in enumerate(zip(before, after, strict=True)):

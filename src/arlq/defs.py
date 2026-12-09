@@ -215,13 +215,13 @@ IRIS_RATION_LP = 30
 MEMBER_STAGE_JESTER_EXP_MULTIPLIER = 1.5
 KNIGHT_INITIAL_LEVEL = 40
 STAGE8_JUGGERNAUT_LEVEL = 500
-STAGE8_TOTAL_KNIGHTS = 9
+STAGE8_TOTAL_KNIGHTS = 8
 STAGE8_INITIAL_KNIGHTS = 4
-STAGE8_KNIGHT_SPAWN_INTERVAL = 60
+STAGE8_KNIGHT_SPAWN_INTERVAL = 100
 STAGE8_KNIGHT_BASE_DISTANCE = 12
-STAGE8_IRIS_RATIONS = 5
-STAGE8_HURLHORNS_PER_FLOOR = 2
-STAGE8_HURLHORN_RANKS = (2, 2, 3, 3)
+STAGE8_IRIS_RATIONS = 3
+# (rank-2 h', rank-3 h'') counts per floor, 1F through 4F.
+STAGE8_HURLHORNS = ((4, 0), (2, 2), (0, 4), (0, 4))
 STAGE8_PEGASI_PER_FLOOR = 2
 STAGE8_PARTY_JOIN_PERCENT = 50
 JESTER_DEPARTURE_LEVEL = 100
@@ -1087,10 +1087,17 @@ STAGE8_ROSTER = [
 ]
 STAGE8_SOLO_MONSTERS = {"b", "c", "d", "V"}
 STAGE8_SCATTERED_ROSTER = (("e", 1, 1), ("m", 1, 1))
+# Rare amoebas added beyond one per floor, each on a floor chosen at random.
+STAGE8_EXTRA_RARE_AMOEBAS = 2
 STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes([
     *STAGE8_ROSTER,
     list(STAGE8_SCATTERED_ROSTER),
-    [("h", STAGE8_HURLHORNS_PER_FLOOR, rank) for rank in sorted(set(STAGE8_HURLHORN_RANKS))],
+    [
+        ("h", count, rank)
+        for counts in STAGE8_HURLHORNS
+        for rank, count in enumerate(counts, 2)
+        if count
+    ],
 ])
 
 
