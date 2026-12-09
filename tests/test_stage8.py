@@ -621,3 +621,33 @@ def test_stage8_places_barriers_around_w_and_clears_them_on_defeat():
     remaining = other_cells if wyrms[1] in floor.entities else set()
     for x, y in set(stage56.barrier_cells(floor, target)) - remaining:
         assert floor.field[y][x] != d.CHAR_BARRIER
+
+
+def test_stage8_room_openings_are_four_cells_wide():
+    rand.set_seed(12345)
+    floors, _, _ = stage8.build()
+    horizontal_widths = []
+    vertical_widths = []
+    for floor in floors:
+        for ty in range(d.TILE_NUM_Y):
+            top = ty * (d.TILE_HEIGHT + 1) + 1
+            for tx in range(d.TILE_NUM_X - 1):
+                x = d.FIELD_X_MARGIN + (tx + 1) * (d.TILE_WIDTH + 1)
+                opened = sum(
+                    floor.field[y][x] != d.CHAR_WALL
+                    for y in range(top, top + d.TILE_HEIGHT)
+                )
+                if opened:
+                    horizontal_widths.append(opened)
+        for ty in range(d.TILE_NUM_Y - 1):
+            y = (ty + 1) * (d.TILE_HEIGHT + 1)
+            for tx in range(d.TILE_NUM_X):
+                left = d.FIELD_X_MARGIN + tx * (d.TILE_WIDTH + 1) + 1
+                opened = sum(
+                    floor.field[y][x] != d.CHAR_WALL
+                    for x in range(left, left + d.TILE_WIDTH)
+                )
+                if opened:
+                    vertical_widths.append(opened)
+    assert horizontal_widths and set(horizontal_widths) == {4}
+    assert vertical_widths and set(vertical_widths) == {4}

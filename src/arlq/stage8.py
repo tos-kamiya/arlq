@@ -178,7 +178,7 @@ def _has_initial_routes(field: list[list[str]]) -> bool:
 
 
 def _make_field() -> list[list[str]]:
-    # Three-cell doorways leave room for the 2x2 footprint at clipped room corners.
+    # Four-cell doorways leave room for the 2x2 footprint at clipped room corners.
     field: list[list[str]] = []
     for index, openings in enumerate(OPENINGS):
         south_openings = OPENINGS[index + 1] if index + 1 < FLOOR_COUNT else (START[0],)
@@ -188,8 +188,8 @@ def _make_field() -> list[list[str]]:
         floor_field, *_ = generate_floor_field(
             up_point=(openings[0], 1) if openings else START_PLAYER,
             down_point=(south_openings[0], FLOOR_STRIDE - 1),
-            corridor_h_width=3,
-            corridor_v_width=3,
+            corridor_h_width=4,
+            corridor_v_width=4,
             island_room_count=0,
             filled_room_count=(0, 1, 2, 2)[index],
             extra_corridors=EXTRA_CORRIDORS,
