@@ -104,14 +104,22 @@ def test_throw_follows_the_step_along_a_column():
     assert (session.player.x, session.player.y) == (1, ROW + 8)
 
 
-def test_throw_flies_over_caltrops_and_stops_before_stairs_barriers_and_characters():
+def test_throw_flies_over_hazards_and_stops_before_barricades_stairs_and_characters():
     session, current = _corridor_session()
     _hurlhorn(current, 2)
     current.field[ROW][5] = d.CHAR_CALTROP
-    current.field[ROW][12] = d.CHAR_BARRIER
+    current.field[ROW][9] = d.CHAR_BARRIER
+    current.field[ROW][12] = d.CHAR_COLLAPSE
+    current.field[ROW][15] = d.CHAR_BARRICADE
+    lp = session.player.lp
+    floor_before = session.floor[0]
     session.step((1, 0))
-    assert session.player.x == 11
+    assert session.player.x == 14
+    assert session.floor[0] == floor_before
+    assert session.player.lp == lp - _step_cost(session) - d.HURLHORN_LP_DAMAGE
     assert current.field[ROW][5] == d.CHAR_CALTROP
+    assert current.field[ROW][9] == d.CHAR_BARRIER
+    assert current.field[ROW][12] == d.CHAR_COLLAPSE
 
     session, current = _corridor_session()
     _hurlhorn(current, 2)
@@ -127,6 +135,29 @@ def test_throw_flies_over_caltrops_and_stops_before_stairs_barriers_and_characte
     session.step((1, 0))
     # Stops before the second Hurlhorn and is not thrown again.
     assert session.player.x == 9
+
+
+def test_landing_on_a_barrier_burns_the_player():
+    session, current = _corridor_session(length=6)
+    _hurlhorn(current, 2)
+    current.field[ROW][6] = d.CHAR_BARRIER
+    lp = session.player.lp
+    session.step((1, 0))
+    assert session.player.x == 6
+    assert session.player.lp == (lp - _step_cost(session) - d.HURLHORN_LP_DAMAGE
+                                 - d.BARRIER_LP_DAMAGE)
+
+
+def test_landing_on_a_collapse_pit_drops_the_player_to_the_next_floor():
+    session, current = _corridor_session(length=6)
+    _hurlhorn(current, 2)
+    current.field[ROW][6] = d.CHAR_COLLAPSE
+    session.floors[2].field[ROW][6] = d.CHAR_FLOOR
+    session.floors[2].entities.clear()
+    floor_before = session.floor[0]
+    session.step((1, 0))
+    assert session.floor[0] == floor_before + 1
+    assert (session.player.x, session.player.y) == (6, ROW)
 
 
 def test_landing_on_a_caltrop_applies_it():

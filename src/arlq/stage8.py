@@ -376,6 +376,7 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
             for _ in range(count):
                 if spawn_monster(floor, index, char, empowered, avoid) is None:
                     break
+        stage56.initialize_monster_barriers(floor)
         stage7._place_hurlhorns(
             floor, d.STAGE8_HURLHORNS_PER_FLOOR, avoid,
             axis=(1, 0), rank=d.STAGE8_HURLHORN_RANKS[index],

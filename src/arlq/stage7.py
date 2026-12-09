@@ -393,13 +393,14 @@ def collect_core_shard(current: Floor, player: d.Player, shard: d.CoreShard) -> 
 
 _CARDINALS: tuple[d.Point, ...] = ((0, -1), (1, 0), (0, 1), (-1, 0))
 # A thrown player flies over these; anything else ends the flight before it.
-_HURL_FLIGHT_CELLS = (d.CHAR_FLOOR, d.CHAR_CALTROP)
+_HURL_FLIGHT_CELLS = (d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_BARRIER, d.CHAR_COLLAPSE)
 
 
 def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Point]:
     """Cells a Hurlhorn's throw carries the player over from start, in order;
-    the last is the landing cell. Walls, doors, barriers, stairs, pits, the
-    map edge and other characters stop the flight. Shards are flown over."""
+    the last is the landing cell. Walls, barricades, doors, stairs, the map
+    edge and other characters stop the flight. Caltrops, barriers, collapse
+    pits and shards are flown over."""
     blockers = {(e.x, e.y) for e in current.entities
                 if isinstance(e, (d.Monster, d.Fairy, d.PartyMember))}
     field = current.field

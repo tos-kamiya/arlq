@@ -500,7 +500,7 @@ The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–
 
 | Display & Name | Description |
 | --- | --- |
-| **h'** Hurlhorn | Stepping into one while your attack is too low throws you on past it in the direction you moved (instead of a respawn), for 1 LP. You stop just before a wall, door, barrier, stair, pit, or other character. With enough attack, you defeat it as usual. |
+| **h'** Hurlhorn | Stepping into one while your attack is too low throws you on past it in the direction you moved (instead of a respawn), for 1 LP. You fly over caltrops, barriers, and collapse pits, and stop just before a wall, barricade, door, stair, or other character. With enough attack, you defeat it as usual. |
 | **k** Marksman | In Stage 7, two Marksmen can be placed diagonally adjacent to each other. |
 | **V'** Vortex | Has the same effects as `V`, and also repositions the player's party members. |
 

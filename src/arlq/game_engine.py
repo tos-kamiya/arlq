@@ -1788,19 +1788,19 @@ def _process_multi_floor_turn(
 
     event_message: Optional[str] = None
     collapse_transition = False
-    collapse_hit = next(
-        (
-            entity
-            for entity in current.entities
-            if isinstance(entity, d.Collapse)
-            and (previous if standing_on_collapse else (player.x, player.y))
-            in d.collapse_footprint((entity.x, entity.y))
-        ),
-        None,
-    )
-    if standing_on_collapse or entered_pit:
+
+    def _fall_into_collapse(collapse_point: d.Point, *, record_trap_contact: bool) -> None:
+        nonlocal current, event_message, collapse_transition
+        collapse_hit = next(
+            (
+                entity
+                for entity in current.entities
+                if isinstance(entity, d.Collapse)
+                and collapse_point in d.collapse_footprint((entity.x, entity.y))
+            ),
+            None,
+        )
         from_floor = floor[0]
-        collapse_point = previous if standing_on_collapse else (player.x, player.y)
         if collapse_hit is not None:
             current.seen[collapse_hit.y][collapse_hit.x] = 1
         current.seen[collapse_point[1]][collapse_point[0]] = 1
@@ -1808,17 +1808,17 @@ def _process_multi_floor_turn(
         checkpoint[0] = (player.x, player.y)
         if trace is not None:
             trace.record_checkpoint("trap_fall", (player.x, player.y), floor[0])
-        if trace is not None:
-            trace.record_contact(
-                {
-                    "type": "trap",
-                    "id": d.CHAR_COLLAPSE,
-                    "outcome": "fallen",
-                    "from_floor": from_floor,
-                    "to_floor": floor[0],
-                    "at": [player.x, player.y],
-                }
-            )
+            if record_trap_contact:
+                trace.record_contact(
+                    {
+                        "type": "trap",
+                        "id": d.CHAR_COLLAPSE,
+                        "outcome": "fallen",
+                        "from_floor": from_floor,
+                        "to_floor": floor[0],
+                        "at": [player.x, player.y],
+                    }
+                )
         event_message = trp(
             "-- The floor gives way! You fall to floor {n}/{total}.", 5
         ).format(n=floor[0] + 1, total=len(floors))
@@ -1831,6 +1831,12 @@ def _process_multi_floor_turn(
             )
         if stage_num in (7, 8):
             stage7.return_waiting_iris(floors, player, floor[0])
+
+    if standing_on_collapse or entered_pit:
+        _fall_into_collapse(
+            previous if standing_on_collapse else (player.x, player.y),
+            record_trap_contact=True,
+        )
     # Stepping into a Hurlhorn too strong to defeat throws the player on past
     # it instead of a respawn: 1 LP and the move, nothing else. The rest of
     # the turn then runs at the landing cell.
@@ -1857,6 +1863,27 @@ def _process_multi_floor_turn(
             trace.record_damage("hurlhorn")
         if repeat_stop_reasons is not None:
             repeat_stop_reasons.add("hurled")
+        if path:
+            landed_collapse = next(
+                (
+                    entity
+                    for entity in current.entities
+                    if isinstance(entity, d.Collapse)
+                    and (entity.x, entity.y) == (player.x, player.y)
+                ),
+                None,
+            )
+            if landed_collapse is not None:
+                if repeat_stop_reasons is not None:
+                    repeat_stop_reasons.add("collapse_triggered")
+                _reveal_collapse_pits(floors, floor[0], landed_collapse)
+            if (
+                current.field[player.y][player.x] == d.CHAR_COLLAPSE
+                and floor[0] + 1 < len(floors)
+            ):
+                if repeat_stop_reasons is not None:
+                    repeat_stop_reasons.add("collapse_transition")
+                _fall_into_collapse((player.x, player.y), record_trap_contact=False)
     guardian_reduced_hazard = d.has_member(player, d.MEMBER_GUARDIAN) and (
         current.field[player.y][player.x] == d.CHAR_BARRIER
     )

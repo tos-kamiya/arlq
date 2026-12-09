@@ -581,3 +581,43 @@ def test_stage8_start_message_omits_seed(language):
     assert session.message[1].importance == 1
     assert "54321" not in session.message[1]
     assert "Seed" not in session.message[1]
+
+
+def test_stage8_places_barriers_around_w_and_clears_them_on_defeat():
+    rand.set_seed(18761)
+    session = GameSession(8)
+    floor = session.floors[2]
+    wyrms = [e for e in floor.entities if isinstance(e, d.Monster) and e.tribe.char == "w"]
+    hurlhorns = [e for e in floor.entities if isinstance(e, d.Monster) and e.tribe.char == "h"]
+    assert len(wyrms) == 2
+
+    wyrm_ring = {point for wyrm in wyrms for point in stage56.barrier_cells(floor, wyrm)}
+    assert all((h.x, h.y) not in wyrm_ring for h in hurlhorns)
+
+    occupied = {(e.x, e.y) for e in floor.entities}
+    reserved = {floor.up, floor.down, *floor.up_stairs, *floor.down_stairs}
+    barriers = {
+        point
+        for wyrm in wyrms
+        for point in stage56.barrier_cells(floor, wyrm)
+        if floor.field[point[1]][point[0]] == d.CHAR_BARRIER
+    }
+    assert barriers
+    for wyrm in wyrms:
+        for x, y in stage56.barrier_cells(floor, wyrm):
+            if (x, y) not in occupied and (x, y) not in reserved:
+                assert floor.field[y][x] != d.CHAR_FLOOR
+
+    target = wyrms[0]
+    other_cells = set(stage56.barrier_cells(floor, wyrms[1]))
+    party = stage56.monster_party(floor, target, stage8_parties=True)
+    for member in party:
+        floor.entities.remove(member)
+    for member in party:
+        game_engine._defeat_monster(
+            member, floor, session.player, [2], [floor.up], Counter(),
+            floors=session.floors, stage_num=8,
+        )
+    remaining = other_cells if wyrms[1] in floor.entities else set()
+    for x, y in set(stage56.barrier_cells(floor, target)) - remaining:
+        assert floor.field[y][x] != d.CHAR_BARRIER
