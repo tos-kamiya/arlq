@@ -8,7 +8,7 @@ from copy import copy
 from . import defs as d, stage7, stage56
 from .bridgehead import place_bridgehead
 from .defs import CHAR_FLOOR, FIELD_HEIGHT, FIELD_WIDTH, Point
-from .i18n import t, trp
+from .i18n import trp
 from .stage_maze import generate_floor_field, tile_at
 from .stage_types import Floor
 from .stage_world import _has_spawn_position, _spawn
@@ -302,7 +302,7 @@ class Juggernaut:
                 if field[y][x] in (d.CHAR_WALL, d.CHAR_BARRICADE):
                     field[y][x] = RUBBLE
             self.breaking.clear()
-            return t("Wall breached")
+            return ""
 
         started_now = not self.started
         self.started = True
@@ -315,15 +315,13 @@ class Juggernaut:
         )):
             self._plan(field)
             if not self.route:
-                return t("No route")
+                return ""
             blocked = self._blocked_step(field)
-            if not started_now:
-                event = t("Heading north") if self.breaching_north else t("Detouring")
         if blocked:
             self.breaking = blocked
             duration = BREAK_TURNS * len(blocked)
             self.next_turn = turn + duration
-            return event or t("Breaking {count} cells").format(count=len(blocked))
+            return event or trp("-- The Juggernaut is breaking through a wall.", 5)
 
         self.position = self.route.popleft()
         if not self.route and not self.reached_surface:

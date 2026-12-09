@@ -454,11 +454,15 @@ def test_juggernaut_prefers_north_then_side_and_breaches_before_backtracking():
     assert juggernaut.room == (column + 1, row)
     assert juggernaut.target_room == (column + 1, row - 1)
 
+    breaking_message = ""
     for _ in range(len(juggernaut.route)):
-        if juggernaut.advance(field, juggernaut.next_turn).startswith("Breaking"):
+        breaking_message = juggernaut.advance(field, juggernaut.next_turn)
+        if breaking_message:
             break
+    assert breaking_message == i18n.t("-- The Juggernaut is breaking through a wall.")
     assert juggernaut.breaking
     assert all(y == north_wall for _, y in juggernaut.breaking)
+    assert juggernaut.advance(field, juggernaut.next_turn) == ""
 
 
 def test_mason_toggles_only_checkerboard_sites():

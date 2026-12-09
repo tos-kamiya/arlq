@@ -871,7 +871,7 @@ class GameSession:
                 self.trace.add_expired({"type": "item_expired", "item": old_source, "reason": "lost_on_defeat"})
         self.message = (
             engine.MESSAGE_TICKS,
-            t("-- Your party lost to the Juggernaut (ATK {attack}) and respawned.").format(attack=attack),
+            t("-- Lost to the Juggernaut (ATK {attack}) and respawned.").format(attack=attack),
         )
 
     def _finish(self):
@@ -887,9 +887,9 @@ class GameSession:
         if self.trace is not None:
             self.trace.set_outcome("win" if won else "lose")
         if self.player.juggernaut_defeated:
-            self.message = (-1, engine.trp(">> The Juggernaut was defeated! <<", 9))
+            self.message = (-1, engine.trp(">> The Juggernaut was slain! <<", 9))
         elif self.juggernaut is not None and self.juggernaut.reached_surface:
-            self.message = (-1, engine.trp(">> Game over: The Juggernaut reached the surface! <<", 9))
+            self.message = (-1, engine.trp(">> The Juggernaut was unleashed onto the surface! <<", 9))
         elif time_up:
             self.message = (
                 -1,
