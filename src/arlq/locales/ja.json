@@ -206,7 +206,7 @@
     "-- The wounded Knight needs Iris.v3's potion.": "-- 負傷した騎士には Iris.v3 のポーションが必要だ。",
     "-- Iris.v3 healed the Knight, and the Knight joined you.": "-- Iris.v3 が騎士をポーションで治療した。騎士が加入した。",
     "-- Iris.v3 gave you a ration.": "-- Iris.v3 が兵糧を分けてくれた。",
-    "Seed: {seed}  The vanguard fell. Heal and recruit its Knights.": "Seed: {seed}  先遣隊は敗れた。負傷した騎士を治療し、仲間にせよ。",
+    "-- The vanguard fell. Heal and recruit its Knights.": "-- 先遣隊は敗れた。負傷した騎士を治療し、仲間にせよ。",
     "Dungeon Explorer": "ダンジョン探検家(D)",
     "Guardian": "守護騎士(G)",
     "Noble": "貴族(N)",

@@ -129,12 +129,6 @@ class GameSession:
         self.queue: engine.Counter[tuple[int, str]] = engine.Counter()
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
-        if self.juggernaut is not None:
-            self.message = (
-                12,
-                engine.trp("Seed: {seed}  The vanguard fell. Heal and recruit its Knights.", 5)
-                .format(seed=self.initial_seed),
-            )
         self._iris_intro_pending = stage_num == 7
         # Stage 7 two-floor view (presentation only, never traced). A UI that
         # can stack two floors sets floor_pair_view; see

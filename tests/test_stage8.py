@@ -3,7 +3,8 @@ from collections import Counter
 import pytest
 
 from arlq import defs as d
-from arlq import game_engine, stage7, stage8, stage56
+from arlq import game_engine, i18n, stage7, stage8, stage56
+from arlq.utils import rand
 from arlq.game_events import Combat, Hurled, PlayerRespawned
 from arlq.game_session import GameSession
 from arlq.stage_types import Floor
@@ -566,3 +567,17 @@ def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
 
     assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
     assert construction.rubble == {(5, 7)}
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+def test_stage8_start_message_omits_seed(language):
+    i18n.set_language(language)
+    rand.set_seed(54321)
+    session = GameSession(8, seed_str="v6.10.2-none-8.1-54321")
+
+    ticks, text = d.STAGE_START_MESSAGES[8]
+    assert session.message[0] == ticks
+    assert session.message[1] == i18n.t(text)
+    assert session.message[1].importance == 1
+    assert "54321" not in session.message[1]
+    assert "Seed" not in session.message[1]
