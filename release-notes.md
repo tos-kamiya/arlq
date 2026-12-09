@@ -1,5 +1,25 @@
 # ARLQ Release Notes
 
+## 6.15.0 - 2026-12-10
+
+- In Stage 7 (and the Stage 8 prototype), Hurlhorn (`h'`) throws now fly
+  over barriers and collapse pits (landing on one still triggers its
+  effect).
+- Treat bridgeheads as dedicated terrain that only the player can enter.
+  Hurlhorn throws stop just before a bridgehead, and hazards (caltrops,
+  Golem fragments, monster barriers), Vortex monster rearrangements, and
+  the Stage 8 Juggernaut cannot overwrite or enter it.
+- Add a "Field of view" setting (small / normal / large) to both GUI and
+  terminal settings menus, and tighten GUI settings row spacing.
+- Cap the Ocular (`o`) torch radius at 6 when using the large torch.
+- Share fairy identification per floor: once a fairy's type is identified,
+  all visible fairies of that type on the same floor display their type.
+- Use blue instead of magenta for the over-max LP gauge.
+- Add a Stage 8 terminal prototype (`arlq-cli --stage 8`) featuring the
+  2×2 Juggernaut (`N`) advancing from 4F toward the surface, barricade
+  construction with the Mason (`M`), Iris.v3 (`I`), and wounded Knights
+  (`K`) to rescue and recruit.
+
 ## 6.14.3 - 2026-12-07
 
 - Use bundled Courier Prime in `arlq-sprites` for map text, status
