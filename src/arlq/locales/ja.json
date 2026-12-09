@@ -2,6 +2,7 @@
     "-- Your party lost to the Juggernaut (ATK {attack}) and respawned.": "-- ジャガーノート（攻撃力 {attack}）に敗れ、パーティーは復活した。",
     ">> The Juggernaut was defeated! <<": ">> ジャガーノートを倒した！ <<",
     ">> Game over: The Juggernaut reached the surface! <<": ">> ゲームオーバー：ジャガーノートが地上に到達した！ <<",
+    "-- The Juggernaut has started moving!": "-- ジャガーノートが動き出した！",
     "Wall breached": "ジャガーノートが壁を破壊した。",
     "No route": "ジャガーノートの進路が塞がれている。",
     "Heading north": "ジャガーノートが北へ向かっている。",

@@ -651,3 +651,52 @@ def test_stage8_room_openings_are_four_cells_wide():
                     vertical_widths.append(opened)
     assert horizontal_widths and set(horizontal_widths) == {4}
     assert vertical_widths and set(vertical_widths) == {4}
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_turns(language):
+    i18n.set_language(language)
+    rand.set_seed(12345)
+    session = GameSession(8, seed_str="12345")
+    juggernaut = session.juggernaut
+    assert juggernaut is not None
+    assert juggernaut.next_turn == stage8.START_TURN == 360
+    assert stage8.MOVE_INTERVAL == 6
+
+    field = stage8.terrain(session.floors)
+    rooms = {(x, y) for x in range(d.TILE_NUM_X) for y in range(d.TILE_NUM_Y)}
+    seen = {index: rooms for index in range(stage8.FLOOR_COUNT)}
+    assert stage8.route_on_floor(juggernaut, stage8.FLOOR_COUNT - 1, field, seen)
+    assert not juggernaut.started
+
+    # Before turn 360, Juggernaut stays put and does not announce movement.
+    assert juggernaut.advance(field, stage8.START_TURN - 1) == ""
+    assert juggernaut.position == stage8.START
+    assert not juggernaut.started
+
+    # On turn 360, GameSession advances Juggernaut and shows the start message.
+    floor0 = session.floors[0]
+    floor0.entities.clear()
+    floor0.field[3][6:8] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
+    session.player.x, session.player.y = (6, 3)
+    for member in session.player.members:
+        member.x, member.y = (6, 3)
+    session.turn = stage8.START_TURN - 1
+
+    session.step((1, 0))
+
+    assert session.turn == stage8.START_TURN
+    assert juggernaut.position != stage8.START
+    assert juggernaut.started
+    assert juggernaut.next_turn == stage8.START_TURN + stage8.MOVE_INTERVAL
+    assert session.message[1] == i18n.t("-- The Juggernaut has started moving!")
+    assert session.message[1].importance == 7
+
+    # The next normal step occurs 6 turns later without repeating the start message.
+    pos_after_first = juggernaut.position
+    field = stage8.terrain(session.floors)
+    assert juggernaut.advance(field, stage8.START_TURN + stage8.MOVE_INTERVAL - 1) == ""
+    assert juggernaut.position == pos_after_first
+    next_event = juggernaut.advance(field, stage8.START_TURN + stage8.MOVE_INTERVAL)
+    assert juggernaut.position != pos_after_first
+    assert next_event != i18n.t("-- The Juggernaut has started moving!")

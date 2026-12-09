@@ -17,7 +17,8 @@ from .utils import player_spawn_exclusion, rand
 FLOOR_STRIDE = FIELD_HEIGHT - 1
 FLOOR_COUNT = len(d.STAGE8_ROSTER)
 SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
-MOVE_INTERVAL = 8
+MOVE_INTERVAL = 6
+START_TURN = 360
 EXTRA_CORRIDORS = 3
 # Floor, column and row in spawn order. None means a random room on 1F.
 KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
@@ -219,7 +220,8 @@ class Juggernaut:
         self.position = START
         self.room = tile_at(START)
         self.previous_room: Point | None = None
-        self.next_turn = MOVE_INTERVAL
+        self.next_turn = START_TURN
+        self.started = False
         self.breaking: list[Point] = []
         self._plan(field)
 
@@ -302,7 +304,9 @@ class Juggernaut:
             self.breaking.clear()
             return t("Wall breached")
 
-        event = ""
+        started_now = not self.started
+        self.started = True
+        event = trp("-- The Juggernaut has started moving!", 7) if started_now else ""
         blocked = self._blocked_step(field) if self.route else []
         if not self.route or (blocked and (
             not self.breaching_north or any(field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked)
@@ -311,12 +315,13 @@ class Juggernaut:
             if not self.route:
                 return t("No route")
             blocked = self._blocked_step(field)
-            event = t("Heading north") if self.breaching_north else t("Detouring")
+            if not started_now:
+                event = t("Heading north") if self.breaching_north else t("Detouring")
         if blocked:
             self.breaking = blocked
             duration = BREAK_TURNS * len(blocked)
             self.next_turn = turn + duration
-            return t("Breaking {count} cells").format(count=len(blocked))
+            return event or t("Breaking {count} cells").format(count=len(blocked))
 
         self.position = self.route.popleft()
         if not self.route and not self.reached_surface:
