@@ -93,7 +93,7 @@ Screens and controls common to `arlq-cli`, `arlq`, and `arlq-sprites`:
 - Your vision is centered on your location, and explored areas remain visible on the automap.
 - After contacting an enemy, its party composition remains in brackets, such as `[aaw]`, to the left of event messages.
 - Temporary status popups appear near the player, while event messages appear at the bottom of the screen.
-- The LP gauge is magenta while LP exceeds its maximum. The background behind `@` turns yellow at 40 LP or below and red at 20 LP or below.
+- The LP gauge is blue while LP exceeds its maximum. The background behind `@` turns yellow at 40 LP or below and red at 20 LP or below.
 
 Controls in `arlq` and `arlq-sprites`:
 

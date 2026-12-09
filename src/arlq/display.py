@@ -345,10 +345,10 @@ def player_wall_break_glyph(player: d.Player) -> Optional[FieldGlyph]:
 
 
 def lp_gauge_tone(player: d.Player) -> Optional[str]:
-    """LP gauge fill: magenta above the maximum, red when low unless Iris
+    """LP gauge fill: blue above the maximum, red when low unless Iris
     still has rations to hand over, else the default white."""
     if player.lp > d.player_lp_max(player):
-        return "magenta"
+        return "blue"
     if player.lp <= d.LP_LOW_THRESHOLD and not iris_rations_left(player):
         return "red"
     return None

@@ -513,7 +513,7 @@ def test_stage7_lp_gauge_stays_white_while_rations_remain():
     iris.rations = 0
     assert lp_gauge_tone(session.player) == "red"
     session.player.lp = d.player_lp_max(session.player) + 1
-    assert lp_gauge_tone(session.player) == "magenta"
+    assert lp_gauge_tone(session.player) == "blue"
 
 
 def test_stage7_places_at_most_one_empowered_vortex_per_floor():
