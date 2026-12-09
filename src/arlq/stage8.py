@@ -20,11 +20,6 @@ SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
 MOVE_INTERVAL = 6
 START_TURN = 360
 EXTRA_CORRIDORS = 3
-# Floor, column and row in spawn order. None means a random room on 1F.
-KNIGHT_ROOMS: tuple[tuple[int, int, int] | None, ...] = (
-    None, None, (1, 2, 0), (1, 3, 2),
-    (1, 4, 2), (2, 1, 1), (1, 0, 1), (3, 4, 1),
-)
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
 START_PLAYER = (32, 1)
@@ -183,8 +178,7 @@ def _make_field() -> list[list[str]]:
     field: list[list[str]] = []
     for index, openings in enumerate(OPENINGS):
         south_openings = OPENINGS[index + 1] if index + 1 < FLOOR_COUNT else (START[0],)
-        protected_rooms = {room[1:] for room in KNIGHT_ROOMS if room is not None and room[0] == index}
-        protected_rooms.update(tile_at((x, 1)) for x in openings)
+        protected_rooms = {tile_at((x, 1)) for x in openings}
         protected_rooms.update(tile_at((x, FLOOR_STRIDE - 1)) for x in south_openings)
         floor_field, *_ = generate_floor_field(
             up_point=(openings[0], 1) if openings else START_PLAYER,
@@ -362,8 +356,8 @@ def build() -> tuple[list[Floor], d.Player, Juggernaut]:
         player.seen_members.add(member.role)
         player.known_member_floors[member.role] = 1
     juggernaut = Juggernaut(field)
-    for room in KNIGHT_ROOMS[:d.STAGE8_INITIAL_KNIGHTS]:
-        _place_knight(floors, player, juggernaut, room)
+    for index in range(d.STAGE8_INITIAL_KNIGHTS):
+        _place_knight(floors, player, juggernaut, index % len(floors))
     scattered = dict(zip(stage7._shuffled(range(1, FLOOR_COUNT)), d.STAGE8_SCATTERED_ROSTER))
     for index, (floor, roster) in enumerate(zip(floors, d.STAGE8_ROSTER, strict=True)):
         avoid = {point for point, _ in glyphs(juggernaut, index)}
@@ -449,53 +443,41 @@ def spawn_knight(
     floors: list[Floor], player: d.Player, juggernaut: Juggernaut, turn: int,
 ) -> None:
     number, remainder = divmod(turn, d.STAGE8_KNIGHT_SPAWN_INTERVAL)
-    room_index = d.STAGE8_INITIAL_KNIGHTS + number - 1
-    if remainder or number < 1 or room_index >= len(KNIGHT_ROOMS):
+    if remainder or number < 1 or d.STAGE8_INITIAL_KNIGHTS + number > d.STAGE8_TOTAL_KNIGHTS:
         return
-    _place_knight(floors, player, juggernaut, KNIGHT_ROOMS[room_index])
+    _place_knight(floors, player, juggernaut, rand.randrange(len(floors)))
 
 
 def _place_knight(
-    floors: list[Floor], player: d.Player, juggernaut: Juggernaut,
-    room: tuple[int, int, int] | None,
+    floors: list[Floor], player: d.Player, juggernaut: Juggernaut, index: int,
 ) -> None:
-    index = room[0] if room is not None else 0
     floor = floors[index]
     occupied = {(entity.x, entity.y) for entity in floor.entities}
     occupied.update(point for point, _ in glyphs(juggernaut, index))
     if player.current_floor == index:
         occupied.add((player.x, player.y))
         occupied.update((member.x, member.y) for member in player.members)
-    if room is None:
-        knight_rooms = {
-            tile_at((entity.x, entity.y)) for entity in floor.entities
-            if isinstance(entity, d.PartyMember) and entity.role == d.MEMBER_KNIGHT
-        }
-        bx, by = floor.bridgehead or START_PLAYER
-        candidates = [
-            (x, y) for y in range(1, FLOOR_STRIDE)
-            for x, cell in enumerate(floor.field[y])
-            if cell == CHAR_FLOOR and (x, y) not in occupied
-            and abs(x - bx) + abs(y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
-            and tile_at((x, y)) not in knight_rooms
-            and not _room_boundary((x, y))
-        ]
-        if not candidates:
-            return
-        x, y = rand.choice(candidates)
-    else:
-        _, column, row = room
-        left = d.FIELD_X_MARGIN + column * (d.TILE_WIDTH + 1) + 1
-        top = row * (d.TILE_HEIGHT + 1) + 1
-        center = left + d.TILE_WIDTH // 2, top + d.TILE_HEIGHT // 2
-        candidates = [
-            (x, y) for y in range(top, top + d.TILE_HEIGHT)
-            for x in range(left, left + d.TILE_WIDTH)
-            if floor.field[y][x] == CHAR_FLOOR and (x, y) not in occupied
-        ]
-        if not candidates:
-            return
-        x, y = min(candidates, key=lambda point: abs(point[0] - center[0]) + abs(point[1] - center[1]))
+    knight_rooms = {
+        tile_at((entity.x, entity.y)) for entity in floor.entities
+        if isinstance(entity, d.PartyMember) and entity.role == d.MEMBER_KNIGHT
+    }
+    bridgehead = (floor.bridgehead or START_PLAYER) if index == 0 else None
+    open_cells = [
+        (x, y) for y in range(1, FLOOR_STRIDE)
+        for x, cell in enumerate(floor.field[y])
+        if cell == CHAR_FLOOR and (x, y) not in occupied
+        and (
+            bridgehead is None
+            or abs(x - bridgehead[0]) + abs(y - bridgehead[1]) >= d.STAGE8_KNIGHT_BASE_DISTANCE
+        )
+        and not _room_boundary((x, y))
+    ]
+    candidates = [point for point in open_cells if tile_at(point) not in knight_rooms]
+    if not candidates:
+        candidates = open_cells
+    if not candidates:
+        return
+    x, y = rand.choice(candidates)
     floor.entities.append(d.PartyMember(x, y, d.MEMBER_KNIGHT, origin_floor=index))
 
 

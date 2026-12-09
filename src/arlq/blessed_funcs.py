@@ -785,10 +785,8 @@ class BlessedUI(BlessedSettingsMixin):
 
         add(ui_display.status_prefix(player, stage_num, turn, game_start_turn))
         if stage_num == 8:
-            from .stage8 import KNIGHT_ROOMS
-
             knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
-            add(f"K: {knights}/{len(KNIGHT_ROOMS)}  ")
+            add(f"K: {knights}/{d.STAGE8_TOTAL_KNIGHTS}  ")
         add(f"LP: {int(player.lp)} ")
         rations = ui_display.iris_rations_left(player)
         if rations:

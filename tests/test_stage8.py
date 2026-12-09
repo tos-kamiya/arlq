@@ -700,3 +700,48 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_six_tu
     next_event = juggernaut.advance(field, stage8.START_TURN + stage8.MOVE_INTERVAL)
     assert juggernaut.position != pos_after_first
     assert next_event != i18n.t("-- The Juggernaut has started moving!")
+
+
+def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors():
+    def floor_knights(floor):
+        return [
+            entity for entity in floor.entities
+            if isinstance(entity, d.PartyMember) and entity.role == d.MEMBER_KNIGHT
+        ]
+
+    rand.set_seed(12345)
+    floors, player, juggernaut = stage8.build()
+    initial_counts = [len(floor_knights(floor)) for floor in floors]
+    assert initial_counts == [1, 1, 1, 1]
+    assert sum(initial_counts) == d.STAGE8_INITIAL_KNIGHTS == 4
+    assert d.STAGE8_TOTAL_KNIGHTS == 9
+
+    bx, by = floors[0].bridgehead or stage8.START_PLAYER
+    first_floor_knight = floor_knights(floors[0])[0]
+    assert abs(first_floor_knight.x - bx) + abs(first_floor_knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
+
+    for turn in range(1, 421):
+        stage8.spawn_knight(floors, player, juggernaut, turn)
+        expected = min(
+            d.STAGE8_TOTAL_KNIGHTS,
+            d.STAGE8_INITIAL_KNIGHTS + turn // d.STAGE8_KNIGHT_SPAWN_INTERVAL,
+        )
+        assert sum(len(floor_knights(floor)) for floor in floors) == expected
+
+    assert sum(len(floor_knights(floor)) for floor in floors) == 9
+    for knight in floor_knights(floors[0]):
+        assert abs(knight.x - bx) + abs(knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
+
+    # Across multiple seeds, timed spawns land on all four floors.
+    spawned_floors = set()
+    for seed in range(20):
+        rand.set_seed(seed)
+        f_list, p, j = stage8.build()
+        before = [len(floor_knights(floor)) for floor in f_list]
+        for turn in range(d.STAGE8_KNIGHT_SPAWN_INTERVAL, 301, d.STAGE8_KNIGHT_SPAWN_INTERVAL):
+            stage8.spawn_knight(f_list, p, j, turn)
+        after = [len(floor_knights(floor)) for floor in f_list]
+        for index, (b_count, a_count) in enumerate(zip(before, after, strict=True)):
+            if a_count > b_count:
+                spawned_floors.add(index)
+    assert spawned_floors == {0, 1, 2, 3}
