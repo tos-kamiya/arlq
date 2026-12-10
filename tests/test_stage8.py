@@ -995,3 +995,25 @@ def test_stage8_party_is_drawn_as_iris_one_knight_and_the_mason():
     assert display.stage8_knights(player) == 3
     assert f"K: 3/{d.STAGE8_TOTAL_KNIGHTS}  " in display.status_prefix(player, 8, 0)
     assert "K: 3/" not in display.status_prefix(player, 7, 0)
+
+
+@pytest.mark.parametrize("stage_num, tone", [(8, "red"), (4, "blue")])
+def test_stage8_party_is_colored_by_its_total_strength(stage_num, tone):
+    from arlq import display
+    bison = d.CHAR_TO_MONSTER_TRIBE["b"]
+    party = [d.Monster(5, 5, bison), d.Monster(5, 6, bison)]
+    # Another species beside them is not in their Stage 8 party.
+    amoeba = d.Monster(6, 5, d.CHAR_TO_MONSTER_TRIBE["a"])
+    entities = [*party, amoeba]
+    known = {d.monster_type_key(entity) for entity in entities}
+    attack = d.monster_level(party[0])
+    assert d.monster_level(party[1]) <= attack < sum(map(d.monster_level, party))
+
+    tones = display.stage_party_tones(entities, known, attack, stage_num)
+
+    if stage_num == 8:
+        assert [tones[monster] for monster in party] == [tone, tone]
+        assert tones[amoeba] == ("blue" if d.monster_level(amoeba) <= attack else "red")
+    else:
+        # Monsters fight alone there.
+        assert tones is None

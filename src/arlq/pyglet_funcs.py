@@ -1913,10 +1913,7 @@ class PygletUI(PygletSettingsMixin):
 
         # Draw entities (monster and treasures)
         player_attack = d.current_player_attack(player)
-        party_tones = (
-            ui_display.monster_party_tones(entities, known_types, player_attack)
-            if stage_num in (5, 6, 7) else None
-        )
+        party_tones = ui_display.stage_party_tones(entities, known_types, player_attack, stage_num)
 
         def paint(glyph: ui_display.FieldGlyph) -> None:
             if glyph.tone in ("member", "member_waiting"):
@@ -1943,7 +1940,7 @@ class PygletUI(PygletSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in (5, 6, 7) else None,
+                party_entities=entities if stage_num in ui_display.PARTY_STAGES else None,
                 party_tones=party_tones,
             ))
 

@@ -566,12 +566,7 @@ class BlessedUI(BlessedSettingsMixin):
             put(x, y, d.CHAR_BARRICADE, "yellow", bg=cell_background(x, y))
 
         player_attack = d.current_player_attack(player)
-        party_tones = (
-            ui_display.monster_party_tones(
-                entities, known_types, player_attack, stage8_parties=stage_num == 8,
-            )
-            if stage_num in (5, 6, 7, 8) else None
-        )
+        party_tones = ui_display.stage_party_tones(entities, known_types, player_attack, stage_num)
 
         def paint(glyph: ui_display.FieldGlyph, rank: bool = False) -> None:
             color = (
@@ -608,7 +603,7 @@ class BlessedUI(BlessedSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in (5, 6, 7, 8) else None,
+                party_entities=entities if stage_num in ui_display.PARTY_STAGES else None,
                 party_tones=party_tones,
             ))
 
