@@ -18,7 +18,7 @@ FLOOR_STRIDE = FIELD_HEIGHT - 1
 FLOOR_COUNT = len(d.STAGE8_ROSTER)
 SOUTH_ROW = FLOOR_COUNT * FLOOR_STRIDE
 MOVE_INTERVAL = 5
-START_TURN = 300
+START_TURN = 250
 EXTRA_CORRIDORS = 3
 BREAK_TURNS = 6
 START = (10, SOUTH_ROW - 2)
@@ -27,6 +27,7 @@ DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
 DIAGONALS = ((-1, -1), (-1, 1), (1, -1), (1, 1))
 OPENINGS = ((), (10, 54), (20, 54), (10, 54))
 RUBBLE = ":"
+_BREAKABLE_CHARS = (d.CHAR_WALL, d.CHAR_BARRICADE, d.CHAR_BRIDGEHEAD)
 
 
 def _shared_wall(openings: tuple[int, ...]) -> list[str]:
@@ -99,11 +100,27 @@ class Construction:
             floor = floors[index]
             if floor.field[local_y][x] != RUBBLE:
                 continue
+            bridgehead = floor.bridgehead
+            if (
+                bridgehead is not None
+                and local_y == bridgehead[1]
+                and bridgehead[0] <= x < bridgehead[0] + 2
+            ):
+                floor.bridgehead = None
+                for bx in range(bridgehead[0], bridgehead[0] + 2):
+                    floor.field[local_y][bx] = CHAR_FLOOR
+                    floor.decor[local_y][bx] = d.DECOR_NONE
+                    floor.broken_walls.add((bx, local_y))
+                    self.rubble.add((bx, index * FLOOR_STRIDE + local_y))
+                changed_floors.add(index)
+                continue
             self.rubble.add((x, y))
             if local_y == 0 and index:
                 stage7.open_seam(floors, index, (x, local_y))
             else:
                 floor.field[local_y][x] = CHAR_FLOOR
+                if floor.decor[local_y][x].startswith(d.DECOR_BRIDGEHEAD_PREFIX):
+                    floor.decor[local_y][x] = d.DECOR_NONE
                 floor.broken_walls.add((x, local_y))
                 changed_floors.add(index)
         for index in changed_floors:
@@ -137,7 +154,7 @@ def _shortest_route(
     if not goals:
         return []
     blockers = (
-        (d.CHAR_GOLEM_WALL, d.CHAR_BRIDGEHEAD)
+        (d.CHAR_GOLEM_WALL,)
         if break_walls else (*d.WALL_CHARS, d.CHAR_BRIDGEHEAD)
     )
     previous: dict[Point, Point] = {start: start}
@@ -283,7 +300,7 @@ class Juggernaut:
             return
         remaining = [
             (x, y) for x, y in self.breaking
-            if field[y][x] in (d.CHAR_WALL, d.CHAR_BARRICADE)
+            if field[y][x] in _BREAKABLE_CHARS
         ]
         if len(remaining) < len(self.breaking):
             self.breaking = remaining
@@ -299,7 +316,7 @@ class Juggernaut:
         self.next_turn = turn + MOVE_INTERVAL
         if self.breaking:
             for x, y in self.breaking:
-                if field[y][x] in (d.CHAR_WALL, d.CHAR_BARRICADE):
+                if field[y][x] in _BREAKABLE_CHARS:
                     field[y][x] = RUBBLE
             self.breaking.clear()
             return ""
@@ -310,7 +327,7 @@ class Juggernaut:
         blocked = self._blocked_step(field) if self.route else []
         if not self.route or (blocked and (
             not self.breaching_north or any(
-                field[y][x] in (d.CHAR_GOLEM_WALL, d.CHAR_BRIDGEHEAD) for x, y in blocked
+                field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked
             )
         )):
             self._plan(field)

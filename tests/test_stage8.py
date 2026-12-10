@@ -712,7 +712,7 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_five_t
     session = GameSession(8, seed_str="12345")
     juggernaut = session.juggernaut
     assert juggernaut is not None
-    assert juggernaut.next_turn == stage8.START_TURN == 300
+    assert juggernaut.next_turn == stage8.START_TURN == 250
     assert stage8.MOVE_INTERVAL == 5
 
     field = stage8.terrain(session.floors)
@@ -721,12 +721,12 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_five_t
     assert stage8.route_on_floor(juggernaut, stage8.FLOOR_COUNT - 1, field, seen)
     assert not juggernaut.started
 
-    # Before turn 300, Juggernaut stays put and does not announce movement.
+    # Before turn 250, Juggernaut stays put and does not announce movement.
     assert juggernaut.advance(field, stage8.START_TURN - 1) == ""
     assert juggernaut.position == stage8.START
     assert not juggernaut.started
 
-    # On turn 300, GameSession advances Juggernaut and shows the start message.
+    # On turn 250, GameSession advances Juggernaut and shows the start message.
     floor0 = session.floors[0]
     floor0.entities.clear()
     floor0.field[3][6:8] = [d.CHAR_FLOOR, d.CHAR_FLOOR]
@@ -844,37 +844,78 @@ def test_bridgehead_terrain_blocks_hazards_monsters_and_allows_player_routing():
     assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
 
 
-def test_juggernaut_routes_around_bridgehead_without_breaking_it():
+@pytest.mark.parametrize("partial", [False, True])
+def test_juggernaut_breaks_bridgehead_into_rubble_and_disables_recovery(partial):
     rand.set_seed(12345)
-    floors, _, juggernaut = stage8.build()
+    session = GameSession(8, seed_str="12345")
+    floors = session.floors
     floor = floors[0]
+    juggernaut = session.juggernaut
+    construction = session.construction
+    assert juggernaut is not None and construction is not None
     bx, by = floor.bridgehead
-    bridgehead_cells = {(bx, by), (bx + 1, by)}
+    bridgehead_cells = ((bx, by), (bx + 1, by))
     assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
 
-    # Place Juggernaut just south of the bridgehead in the same 1F top room.
-    for y in range(1, d.TILE_HEIGHT + 1):
-        for x in range(bx - 3, bx + 5):
+    # Seal the 1F room's sides so the Juggernaut breaches north through the bridgehead.
+    column, row = stage8.tile_at((bx, by))
+    width, height = d.TILE_WIDTH + 1, d.TILE_HEIGHT + 1
+    left = d.FIELD_X_MARGIN + column * width
+    top = row * height
+    for y in range(top + 1, top + height):
+        floor.field[y][left] = d.CHAR_WALL
+        floor.field[y][left + width] = d.CHAR_WALL
+        for x in range(left + 1, left + width):
             if (x, y) not in bridgehead_cells:
                 floor.field[y][x] = d.CHAR_FLOOR
-    juggernaut.position = (bx, by + 2)
-    juggernaut.room = stage8.tile_at(juggernaut.position)
+
+    start_x = bx if not partial else (bx + 1 if bx + 2 < left + width else bx - 1)
+    juggernaut.position = (start_x, by + 1)
+    juggernaut.room = (column, row)
     juggernaut.previous_room = None
     juggernaut.breaking.clear()
-    field = stage8.terrain(floors)
-    juggernaut._plan(field)
+    juggernaut._plan(stage8.terrain(floors))
 
-    construction = stage8.Construction()
-    visited = set()
-    for _ in range(40):
-        if juggernaut.reached_surface:
-            break
-        breaking = set(juggernaut.breaking)
-        juggernaut.advance(stage8.terrain(floors), juggernaut.next_turn)
-        if breaking and not juggernaut.breaking:
-            construction.finish_breach(floors, breaking)
-        visited.update(stage8._juggernaut_cells(juggernaut.position))
+    # First advance starts breaking the bridgehead cell(s).
+    turn = juggernaut.next_turn
+    juggernaut.advance(stage8.terrain(floors), turn)
+    expected_hits = [cell for cell in stage8._juggernaut_cells((start_x, by)) if cell in bridgehead_cells]
+    assert len(expected_hits) == (1 if partial else 2)
+    assert set(juggernaut.breaking) == set(expected_hits)
+    assert juggernaut.next_turn == turn + stage8.BREAK_TURNS * len(expected_hits)
 
-    assert juggernaut.reached_surface
-    assert visited.isdisjoint(bridgehead_cells)
-    assert all(floor.field[y][x] == d.CHAR_BRIDGEHEAD for x, y in bridgehead_cells)
+    # Completing the breach destroys the whole bridgehead and leaves rubble.
+    breaking = set(juggernaut.breaking)
+    juggernaut.advance(stage8.terrain(floors), juggernaut.next_turn)
+    assert not juggernaut.breaking
+    construction.finish_breach(floors, breaking)
+
+    assert floor.bridgehead is None
+    assert all(floor.field[y][x] == d.CHAR_FLOOR for x, y in bridgehead_cells)
+    assert all(floor.decor[y][x] == d.DECOR_NONE for x, y in bridgehead_cells)
+    assert all(cell in construction.rubble for cell in bridgehead_cells)
+    glyphs = dict(construction.glyphs(floor, 0, False))
+    assert all(glyphs.get(cell) == stage8.RUBBLE for cell in bridgehead_cells)
+    assert all(not game_engine.bridgehead.in_bridgehead(floor, cell) for cell in bridgehead_cells)
+
+    # Move the Juggernaut away and verify neither rubble cell recovers LP or refills Iris.
+    juggernaut.position = stage8.START
+    juggernaut.next_turn = 1000
+    floor.entities.clear()
+    player = session.player
+    iris = player.iris
+    assert iris is not None
+    for target_x, target_y in bridgehead_cells:
+        player.x, player.y = (target_x, target_y + 1)
+        player.lp = 15
+        iris.rations = 0
+        session.step((0, -1))
+        assert (player.x, player.y) == (target_x, target_y)
+        assert player.lp == 15 - d.movement_lp_cost(player)
+        assert iris.rations == 0
+
+    # Iris returning from a lower floor still works after the bridgehead is gone.
+    player.members.remove(iris)
+    floors[1].entities.append(iris)
+    stage7.return_waiting_iris(floors, player, 0)
+    assert iris in floor.entities and iris not in floors[1].entities

@@ -321,18 +321,17 @@ def build(config: Optional[GameConfig] = None) -> tuple[list[Floor], d.Player]:
 
 
 def _iris_home_point(home: Floor, player_point: Optional[d.Point] = None) -> d.Point:
-    bridgehead = home.bridgehead
-    assert bridgehead is not None
+    anchor = home.bridgehead or home.up
     points = [point for point in stage56._open_points(home)
               if not in_bridgehead(home, point) and point != player_point]
-    same_room = [point for point in points if tile_at(point) == tile_at(bridgehead)]
+    same_room = [point for point in points if tile_at(point) == tile_at(anchor)]
     separated = [point for point in same_room
-                 if max(abs(point[0] - bridgehead[0]), abs(point[1] - bridgehead[1])) > 1]
+                 if max(abs(point[0] - anchor[0]), abs(point[1] - anchor[1])) > 1]
     if separated or same_room:
         return rand.choice(separated or same_room)
     if points:
-        return min(points, key=lambda p: (abs(p[0] - bridgehead[0])
-                                         + abs(p[1] - bridgehead[1]), p))
+        return min(points, key=lambda p: (abs(p[0] - anchor[0])
+                                         + abs(p[1] - anchor[1]), p))
     raise RuntimeError("no space for Iris near the bridgehead")
 
 
