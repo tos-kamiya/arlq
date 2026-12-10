@@ -142,6 +142,42 @@ def test_stage8_hurlhorn_uses_shared_throw():
     assert session.player.lp == lp - d.HURLHORN_LP_DAMAGE - 1
 
 
+@pytest.mark.parametrize("row_offset", [0, 1])
+def test_stage8_hurlhorn_throw_stops_before_juggernaut(row_offset):
+    session = GameSession(8)
+    floor = session.floors[0]
+    y = 6 + row_offset
+    floor.field[y][4:13] = [d.CHAR_FLOOR] * 8 + [d.CHAR_WALL]
+    floor.entities = [d.Monster(5, y, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2)]
+    session.juggernaut.position = (8, 6)
+    session.player.x, session.player.y = (4, y)
+    lp = session.player.lp
+
+    result = session.step((1, 0))
+
+    assert [event for event in result.events if isinstance(event, Hurled)] == [
+        Hurled(0, (4, y), (7, y))
+    ]
+    assert (session.player.x, session.player.y) == (7, y)
+    assert session.player.lp == lp - d.HURLHORN_LP_DAMAGE - 1
+
+
+def test_stage8_hurlhorn_throw_blocked_immediately_by_juggernaut():
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.field[6][4:12] = [d.CHAR_FLOOR] * 7 + [d.CHAR_WALL]
+    floor.entities = [d.Monster(5, 6, d.CHAR_TO_MONSTER_TRIBE["h"], empowered=2)]
+    session.juggernaut.position = (6, 6)
+    session.player.x, session.player.y = (4, 6)
+    lp = session.player.lp
+
+    result = session.step((1, 0))
+
+    assert not any(isinstance(event, Hurled) for event in result.events)
+    assert (session.player.x, session.player.y) == (4, 6)
+    assert session.player.lp == lp - d.HURLHORN_LP_DAMAGE - 1
+
+
 @pytest.mark.parametrize("rank", [2, 3])
 def test_hurlhorn_placement_prefers_the_stage_axis(rank):
     field = [[d.CHAR_WALL] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]

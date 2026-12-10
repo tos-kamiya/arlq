@@ -1844,7 +1844,11 @@ def _process_multi_floor_turn(
     throw = None
     if (stage_num in (7, 8) and not (standing_on_collapse or collapse_transition)
             and not _on_juggernaut(juggernaut, floor[0], (player.x, player.y))):
-        throw = stage7.hurlhorn_throw(current, player, previous)
+        extra_blockers = (
+            (cell for cell, _ in stage8.glyphs(juggernaut, floor[0]))
+            if juggernaut is not None else ()
+        )
+        throw = stage7.hurlhorn_throw(current, player, previous, extra_blockers)
     if throw is not None:
         hurlhorn, path = throw
         player.x, player.y = path[-1] if path else previous

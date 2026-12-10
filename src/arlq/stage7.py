@@ -14,6 +14,7 @@ into one tall grid. A spanning tree over it is opened first, then a few extra
 corridors make loops. Graph edges that cross a floor seam open as stairs.
 """
 
+from collections.abc import Iterable
 from typing import Optional
 
 from . import defs as d
@@ -396,13 +397,19 @@ _CARDINALS: tuple[d.Point, ...] = ((0, -1), (1, 0), (0, 1), (-1, 0))
 _HURL_FLIGHT_CELLS = (d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_BARRIER, d.CHAR_COLLAPSE)
 
 
-def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Point]:
+def hurl_path(
+    current: Floor,
+    start: d.Point,
+    direction: d.Point,
+    extra_blockers: Iterable[d.Point] = (),
+) -> list[d.Point]:
     """Cells a Hurlhorn's throw carries the player over from start, in order;
     the last is the landing cell. Walls, barricades, doors, stairs, bridgeheads,
     the map edge and other characters stop the flight. Caltrops, barriers,
     collapse pits and shards are flown over."""
     blockers = {(e.x, e.y) for e in current.entities
                 if isinstance(e, (d.Monster, d.Fairy, d.PartyMember))}
+    blockers.update(extra_blockers)
     field = current.field
     path = []
     x, y = start
@@ -416,7 +423,10 @@ def hurl_path(current: Floor, start: d.Point, direction: d.Point) -> list[d.Poin
 
 
 def hurlhorn_throw(
-    current: Floor, player: d.Player, previous: d.Point
+    current: Floor,
+    player: d.Player,
+    previous: d.Point,
+    extra_blockers: Iterable[d.Point] = (),
 ) -> Optional[tuple[d.Monster, list[d.Point]]]:
     """The lone Hurlhorn the player just stepped into, too strong for the
     player to defeat, with the flight on past it in the step's direction.
@@ -433,7 +443,7 @@ def hurlhorn_throw(
         return None
     dx, dy = player.x - previous[0], player.y - previous[1]
     direction = ((dx > 0) - (dx < 0), (dy > 0) - (dy < 0))
-    return hurlhorn, hurl_path(current, (player.x, player.y), direction)
+    return hurlhorn, hurl_path(current, (player.x, player.y), direction, extra_blockers)
 
 
 def _hurlhorn_flights(current: Floor, point: d.Point, axis: d.Point) -> list[list[d.Point]]:
