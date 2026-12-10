@@ -59,6 +59,8 @@ models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treas
            ('?', 'unknown-question', (0, 0)), ('!', 'unknown-exclamation', (0, 0)),
            ('&', 'unknown-ampersand', (0, 0)),
            *[(model, model, (0, 0)) for model in MEMBER_MODELS],
+           # The Stage 8 wounded Knight, lying on its back.
+           *[(f'knight-wounded-{tone}', f'knight-wounded-{tone}', (0, 0)) for tone in 'lmd'],
            ('cat', 'yawning-cat', (0, 0)),
            # Iris in every expression: robot-iris.png (neutral) and
            # robot-iris-<expression>.png, from the one model.

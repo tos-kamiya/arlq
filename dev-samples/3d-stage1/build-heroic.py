@@ -26,7 +26,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from heroic_groups import GROUPS, MEMBER_TONES, MEMBER_VARIANTS, blend_path, group_of
@@ -154,8 +154,14 @@ ROW += [('@_', 'PLAYER COLLAPSED', 400, 0)]
 # shows the first).
 SHARDS = [('shard', 'CORE SHARD'), *[(f'shard{k}', f'CORE SHARD {k + 1}') for k in range(1, 6)]]
 ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
+# The Stage 8 wounded Knight, lying on its back, in each skin tone, for
+# sprite export only.
+WOUNDED_KNIGHTS = [(f'knight-wounded-{tone}', f'KNIGHT WOUNDED {tone.upper()}')
+                   for tone in MEMBER_TONES]
+ROW += [(char, name, 500 + 5 * k, 0) for k, (char, name) in enumerate(WOUNDED_KNIGHTS)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
-            *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS))
+            *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS),
+            *(char for char, _ in WOUNDED_KNIGHTS))
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -186,6 +192,7 @@ MEMBER_SIZES = {'jester': 1.3, 'healer': 1.4, 'rogue': 1.42, 'knight': 1.79, 'gu
                 'explorer': 1.49, 'seer': 1.3, 'mason': 1.49}
 SIZES.update({f'{job}-{gender}-{tone}': MEMBER_SIZES[job]
               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES})
+SIZES.update({char: MEMBER_SIZES['knight'] for char, _ in WOUNDED_KNIGHTS})
 # The unknown symbols float this high above the floor and lean back this many
 # degrees, so they read almost undistorted from the 60-degree camera.
 UNKNOWN_FLOAT = 0.2
@@ -3488,8 +3495,78 @@ def arm_plate(name, start, end, width, depth, mat):
                 mat, sides=16, smooth=True)
 
 
+def bone_rig(name, bones):
+    """An armature from `bones`: bone name -> (head, tail, parent name or None)."""
+    rig = bpy.data.objects.new(name, bpy.data.armatures.new(name))
+    bpy.context.collection.objects.link(rig)
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    for bone_name, (head, tail, parent) in bones.items():
+        bone = rig.data.edit_bones.new(bone_name)
+        bone.head, bone.tail = head, tail
+        if parent:
+            bone.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for pose_bone in rig.pose.bones:
+        pose_bone.rotation_mode = 'QUATERNION'
+    return rig
+
+
+def tag_bone(start, bone):
+    """Mark the objects made since the `start` object set to follow `bone`
+    (see pose_parts()); those already marked keep their bone."""
+    for obj in set(bpy.data.objects) - start:
+        if 'rig_bone' not in obj:
+            obj['rig_bone'] = bone
+
+
+def pose_parts(rig, parts, turns):
+    """Fix each part to the bone named by its 'rig_bone' mark, as the
+    player's armor is (the meshes themselves do not bend), turn the joints,
+    and leave the parts where the pose puts them, without the rig.
+
+    `turns` gives per bone a list of (axis, degrees), the axis in the
+    figure's own frame (X toward its left, -Y ahead, Z up) at rest, so a
+    joint turns the same way wherever its parents have turned it: for a
+    shin, positive about X bends the knee. In place of the list, a bone
+    can be given ('aim', direction): it then points that way in the
+    figure's frame after its parents have turned (give parents first).
+    """
+    bpy.context.view_layer.update()
+    for obj in parts:
+        world = obj.matrix_world.copy()
+        obj.parent, obj.parent_type, obj.parent_bone = rig, 'BONE', obj['rig_bone']
+        bpy.context.view_layer.update()
+        obj.matrix_world = world
+    for bone_name, axis_angles in turns.items():
+        pose_bone = rig.pose.bones[bone_name]
+        if axis_angles[0] == 'aim':
+            bpy.context.view_layer.update()
+            posed = pose_bone.matrix.copy()
+            now = posed.col[1].to_3d()
+            turn = now.rotation_difference(Vector(axis_angles[1])).to_matrix().to_4x4()
+            head = posed.translation.copy()
+            pose_bone.matrix = Matrix.Translation(head) @ turn @ Matrix.Translation(-head) @ posed
+            continue
+        rest = pose_bone.bone.matrix_local.to_3x3()
+        for axis, degrees in axis_angles:
+            turn = Quaternion(axis, math.radians(degrees)).to_matrix()
+            pose_bone.rotation_quaternion = ((rest.inverted() @ turn @ rest).to_quaternion()
+                                             @ pose_bone.rotation_quaternion)
+    bpy.context.view_layer.update()
+    for obj in parts:
+        world = obj.matrix_world.copy()
+        obj.parent = None
+        obj.matrix_world = world
+        del obj['rig_bone']
+    bpy.data.objects.remove(rig)
+
+
 def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0,
-                       head_scale=1.0):
+                       head_scale=1.0, pose=None, eyes_closed=False,
+                       pauldron_edges=True, pauldron_height=0.07):
     """The armored members' figure, first modelled on an earlier player:
     legs from the given (hip, knee, ankle) per side ending in round boots
     (`boot` scales them), a fitted breastplate over a flared hip plate,
@@ -3499,15 +3576,37 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
     `head(x, y)` adds to the helm, and `head_scale` scales the helm and
     head about the neck. Returns nothing; like the player, the body is
     stretched upward and the head tilted back.
+
+    With `pose` (bone name -> list of (axis, degrees), see pose_parts()),
+    the figure is built on a skeleton like the player's instead and posed,
+    neither stretched nor tilted; then `body` returns the arms' joints,
+    {'L': (shoulder, elbow, hand), 'R': ...}, and marks its parts with
+    tag_bone() (unmarked ones follow the chest). The legs are then two
+    plates each, with a round knee between them, so the knee can bend.
+    `eyes_closed` draws each eye as a short dark line bowed downward;
+    `pauldron_edges=False` leaves out the pauldrons' red edges, and
+    `pauldron_height` is their half height (half width 0.14).
     """
     plate, trim, red, skin, eye = mats
     body_start = set(bpy.data.objects)
-    for hip, knee, ankle in legs:
-        tube(prefix + ' leg', [hip, knee, ankle], [0.085, 0.078, 0.07], plate, sides=16,
-             smooth=True)
+    for side, (hip, knee, ankle) in zip('RL', legs):
+        start = set(bpy.data.objects)
+        if pose is None:
+            tube(prefix + ' leg', [hip, knee, ankle], [0.085, 0.078, 0.07], plate, sides=16,
+                 smooth=True)
+        else:
+            tube(prefix + ' thigh', [hip, knee], [0.085, 0.078], plate, sides=16, smooth=True)
+            tag_bone(start, 'thigh.' + side)
+            start = set(bpy.data.objects)
+            sphere(prefix + ' knee', knee, (0.078,) * 3, plate, 20)
+            tube(prefix + ' shin', [knee, ankle], [0.078, 0.07], plate, sides=16, smooth=True)
+            tag_bone(start, 'shin.' + side)
+            start = set(bpy.data.objects)
         sphere(prefix + ' boot', (ankle[0], ankle[1] - 0.03, 0.04),
                (0.075 * boot, 0.09 * boot, 0.045 * boot), trim, 20)
+        tag_bone(start, 'foot.' + side)
     radius = 0.24 * girth
+    pelvis_start = set(bpy.data.objects)
 
     def torso_plate(name, sections, mat):
         # Half-width and half-depth are relative to the shoulder span.
@@ -3524,19 +3623,27 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
                                    (0.383, 0.72, 0.51), (0.391, 0.71, 0.50)], red)
     block(prefix + ' belt buckle', (x, y - radius * 0.51, 0.372),
           (0.073, 0.026, 0.039), plate, 0.008)
+    # The breastplate reaches below the belt; it still moves with the chest.
+    for obj in set(bpy.data.objects) - pelvis_start:
+        obj['rig_bone'] = 'chest' if obj.name == prefix + ' breastplate' else 'pelvis'
     for side in (-1, 1):
         shoulder = (x + side * (radius + 0.03), y - 0.05, 0.63)
         # Darker than the plate, like the player's iron pauldrons.
-        sphere(prefix + ' pauldron', shoulder, (0.14, 0.14, 0.07), trim, 24)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.016,
-                                         location=(shoulder[0], shoulder[1], 0.605))
-        finish(bpy.context.object, red, True, prefix + ' pauldron red edge')
-    body(x, y, radius)
+        sphere(prefix + ' pauldron', shoulder, (0.14, 0.14, pauldron_height), trim, 24)
+        if pauldron_edges:
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.016,
+                                             location=(shoulder[0], shoulder[1], 0.605))
+            finish(bpy.context.object, red, True, prefix + ' pauldron red edge')
+    arms = body(x, y, radius)
     bpy.context.view_layer.update()
     start = set(bpy.data.objects)
-    for obj in start - body_start:
-        obj.matrix_world = (Matrix.Translation((x, y, 0)) @ Matrix.Diagonal((1, 1, ELF_STRETCH, 1))
-                            @ Matrix.Translation((-x, -y, 0)) @ obj.matrix_world)
+    if pose is None:
+        for obj in start - body_start:
+            obj.matrix_world = (Matrix.Translation((x, y, 0))
+                                @ Matrix.Diagonal((1, 1, ELF_STRETCH, 1))
+                                @ Matrix.Translation((-x, -y, 0)) @ obj.matrix_world)
+    else:
+        tag_bone(body_start, 'chest')
     # The player's helm with the faceplate left out and an opening cut into
     # its front, its inner walls dark steel; a round head, like the other
     # characters', sits inside with its face just behind the helm's front,
@@ -3562,13 +3669,48 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
     bpy.data.objects.remove(cutter)
     sphere(prefix + ' head', (x, y - 0.04, 0.80), (0.15, 0.15, 0.15), skin, 32)
     for side in (-1, 1):
-        sphere(prefix + ' eye', (x + side * 0.06, y - 0.175, 0.815), (0.025, 0.012, 0.032), eye,
-               12)
+        if not eyes_closed:
+            sphere(prefix + ' eye', (x + side * 0.06, y - 0.175, 0.815),
+                   (0.025, 0.012, 0.032), eye, 12)
+            continue
+        # The closed lid: a line on the face, lowest in the middle.
+        centre = Vector((x, y - 0.04, 0.80))
+        line = []
+        for dx, dz in ((-0.028, 0.012), (-0.014, 0.003), (0, 0), (0.014, 0.003), (0.028, 0.012)):
+            dx += side * 0.06
+            dz += 0.002
+            depth = math.sqrt(0.15 ** 2 - dx * dx - dz * dz) + 0.004
+            line.append(centre + Vector((dx, -depth, dz)))
+        tube(prefix + ' closed eye', line, [0.005, 0.007, 0.007, 0.007, 0.005], eye, sides=8,
+             smooth=True)
     head(x, y)
     neck = Vector((x, y, 0.66))
-    transform_new(start, Matrix.Translation((0, 0, neck.z * (ELF_STRETCH - 1)))
-                  @ Matrix.Translation(neck) @ Matrix.Rotation(-0.6, 4, 'X')
-                  @ Matrix.Scale(head_scale, 4) @ Matrix.Translation(-neck))
+    if pose is None:
+        transform_new(start, Matrix.Translation((0, 0, neck.z * (ELF_STRETCH - 1)))
+                      @ Matrix.Translation(neck) @ Matrix.Rotation(-0.6, 4, 'X')
+                      @ Matrix.Scale(head_scale, 4) @ Matrix.Translation(-neck))
+        return
+    transform_new(start, Matrix.Translation(neck) @ Matrix.Scale(head_scale, 4)
+                  @ Matrix.Translation(-neck))
+    tag_bone(start, 'head')
+    # The skeleton: bones run from each joint to the next, as in the player's.
+    pelvis = Vector((x, y, 0.36))
+    bones = {'pelvis': (pelvis, pelvis + Vector((0, 0, 0.10)), None),
+             'chest': (pelvis + Vector((0, 0, 0.10)), neck, 'pelvis'),
+             'head': (neck, neck + Vector((0, 0, 0.25)), 'chest')}
+    for side, (hip, knee, ankle) in zip('RL', legs):
+        ankle = Vector(ankle)
+        bones.update({'thigh.' + side: (Vector(hip), Vector(knee), 'pelvis'),
+                      'shin.' + side: (Vector(knee), ankle, 'thigh.' + side),
+                      'foot.' + side: (ankle, ankle + Vector((0, -0.10, -0.02)), 'shin.' + side)})
+    for side, (shoulder, elbow, hand) in arms.items():
+        shoulder, elbow, hand = Vector(shoulder), Vector(elbow), Vector(hand)
+        bones.update({'upper_arm.' + side: (shoulder, elbow, 'chest'),
+                      'forearm.' + side: (elbow, hand, 'upper_arm.' + side),
+                      'hand.' + side: (hand, hand + (hand - elbow).normalized() * 0.08,
+                                       'forearm.' + side)})
+    parts = set(bpy.data.objects) - body_start
+    pose_parts(bone_rig(prefix + ' rig', bones), parts, pose)
 
 
 # The Knight is built larger than the player and the Guardian; its helm is
@@ -3576,7 +3718,70 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
 KNIGHT_HEAD_SCALE = 1.42 / 1.70
 
 
-def knight(x, y, tone):
+def knight_collar(x, y, plate, red, trim):
+    """A large plate collar (gorget) over the top of the breastplate, after
+    a suit of armour the user showed: it closes round the neck and flares
+    out over the chest and shoulders, dipping to a blunt point in front and
+    rising a little at the back, with a dark lame line across it and a red
+    edge at the bottom."""
+    # (height, half-width, half-depth, extra dip in front)
+    rings = [(0.575, 0.27, 0.205, 0.05), (0.62, 0.255, 0.195, 0.03),
+             (0.665, 0.205, 0.155, 0.01), (0.70, 0.135, 0.118, 0.0),
+             (0.73, 0.12, 0.105, 0.0)]
+    count = 32
+
+    def point(z, rx, ry, dip, k):
+        a = 2 * math.pi * k / count
+        front = max(0.0, -math.sin(a))
+        # Shorter and closer in at the back, so it does not stand out
+        # behind the breastplate (the wounded Knight lies on its back).
+        back = max(0.0, math.sin(a)) ** 2 * dip / 0.05
+        return Vector((x + rx * math.cos(a), y + (ry - 0.02 * back) * math.sin(a),
+                       z - dip * front * front + 0.05 * back))
+
+    vertices = [point(*ring, k) for ring in rings for k in range(count)]
+    faces = [(r * count + k, r * count + (k + 1) % count, (r + 1) * count + (k + 1) % count,
+              (r + 1) * count + k) for r in range(len(rings) - 1) for k in range(count)]
+    collar = mesh_object('Knight collar', vertices, faces, plate, True)
+    solid = collar.modifiers.new('Plate thickness', 'SOLIDIFY')
+    solid.thickness = 0.012
+    collar.modifiers.new('Smooth plate', 'SUBSURF').levels = 1
+    for ring, mat, radius in ((rings[0], red, 0.014), (rings[2], trim, 0.008)):
+        z, rx, ry, dip = ring
+        edge = [point(z, rx + 0.004, ry + 0.004, dip, k) for k in range(count + 1)]
+        tube('Knight collar edge', edge, [radius] * len(edge), mat, sides=8, smooth=True)
+
+
+# The wounded Knight of Stage 8, lying on its back (see knight()): per bone,
+# turns as (axis, degrees) in the standing figure's frame (pose_parts()).
+KNIGHT_WOUNDED_POSE = {
+    'chest': [((1, 0, 0), 0)],
+    'head': [((0, 0, 1), -25), ((1, 0, 0), 15)],
+    # The right knee drawn up, the left leg out and a little bent, both
+    # boots on the floor: the hips lie high on the thick body, so the thighs
+    # turn toward the back (the floor) for the feet to reach it.
+    'thigh.R': [((1, 0, 0), 5), ((0, 1, 0), 10)],
+    'shin.R': [((1, 0, 0), 100)],
+    'foot.R': [((1, 0, 0), 5)],
+    'thigh.L': [((1, 0, 0), 20), ((0, 1, 0), -12)],
+    'shin.L': [((1, 0, 0), 25)],
+    'foot.L': [((1, 0, 0), 25)],
+    # Both hands on the wound: the right arm down along the side, its
+    # forearm across the belly (the body is too thick for the arm to lie
+    # on the floor: from the shoulder it could only prop the body up), the
+    # left hand pressed to the side.
+    'upper_arm.R': ('aim', (-0.25, 0.15, -0.95)),
+    'forearm.R': ('aim', (0.80, -0.58, -0.15)),
+    # The left elbow down toward the floor, below the fist.
+    'upper_arm.L': ('aim', (0.25, 0.25, -0.93)),
+    'forearm.L': ('aim', (-0.63, -0.71, -0.31)),
+}
+# The lying figure is turned so its head points this way on the floor
+# (degrees from screen up, clockwise).
+KNIGHT_WOUNDED_HEADING = 112
+
+
+def knight(x, y, tone, pose=None, collar=None):
     """Knight (K), a Stage 5 member who adds its level, from 50 up, to the
     player's attack. A tall, proud veteran in heavy iron plate, built like
     the player but with no cloak and no shield: one great sword held
@@ -3584,9 +3789,20 @@ def knight(x, y, tone):
     helm is open in front and carries a short red plume. Red accents (plume,
     belt, pauldron edges, grip) are shared with the Guardian instead of an
     emblem. `tone` picks one of `MEMBER_SKINS`.
+
+    `pose='wounded'` builds it on its skeleton instead (heavy_armor_figure())
+    in KNIGHT_WOUNDED_POSE and lays it on its back on the floor, centred on
+    (x, y), for Stage 8's wounded Knights: without its sword, eyes closed.
+    `collar` adds the plate collar (knight_collar()), whose red edge then
+    replaces the pauldrons'; by default only the wounded Knight wears it.
+    The wounded Knight's pauldrons are also fuller (less flat) and its
+    right gauntlet smaller.
     """
+    if collar is None:
+        collar = pose is not None
     mats = heavy_armor_materials(tone)
     plate, trim, red = mats[:3]
+    figure_start = set(bpy.data.objects)
     blade = material('Knight great sword blade', (0.70, 0.71, 0.73), roughness=0.25,
                      metallic=0.6, rim=(0.95, 0.97, 1.0), rim_strength=1.0)
 
@@ -3595,10 +3811,24 @@ def knight(x, y, tone):
         # the great sword straight up.
         hand = Vector((x - 0.44, y - 0.12, 0.84))
         elbow = (x - 0.44, y - 0.08, 0.62)
-        arm_plate('Knight right upper arm', (x - radius - 0.03, y - 0.05, 0.60), elbow,
-                  0.17, 0.18, plate)
+        right_shoulder = (x - radius - 0.03, y - 0.05, 0.60)
+        start = set(bpy.data.objects)
+        arm_plate('Knight right upper arm', right_shoulder, elbow, 0.17, 0.18, plate)
+        tag_bone(start, 'upper_arm.R')
+        start = set(bpy.data.objects)
+        if pose is not None:
+            # Fills the elbow when it turns; hidden inside the plates at rest.
+            sphere('Knight right elbow', elbow, (0.06,) * 3, plate, 16)
         arm_plate('Knight right forearm', elbow, hand, 0.16, 0.17, plate)
-        sphere('Knight right gauntlet', tuple(hand), (0.08, 0.08, 0.08), trim, 16)
+        tag_bone(start, 'forearm.R')
+        start = set(bpy.data.objects)
+        # Smaller when wounded: at the end of the outstretched arm it looked
+        # larger than the left one, half hidden at the side.
+        sphere('Knight right gauntlet', tuple(hand), (0.08 if pose is None else 0.065,) * 3,
+               trim, 16)
+        tag_bone(start, 'hand.R')
+        if collar:
+            knight_collar(x, y, plate, red, trim)
         sword_start = set(bpy.data.objects)
         ahead = Vector((0, 0, 1))
         across = Vector((1, 0, 0))
@@ -3613,12 +3843,27 @@ def knight(x, y, tone):
              [(0.06, 0.014), (0.052, 0.014), 0], blade, sides=4)
         transform_new(sword_start, Matrix.Translation(hand) @ Matrix.Scale(0.90, 4, ahead)
                       @ Matrix.Translation(-hand))
+        tag_bone(sword_start, 'hand.R')
+        if pose is not None:
+            # The wounded Knight has lost its sword.
+            for obj in set(bpy.data.objects) - sword_start:
+                bpy.data.objects.remove(obj)
         # Left fist on the hip, the elbow out.
-        elbow = (x + 0.42, y - 0.02, 0.48)
-        arm_plate('Knight left upper arm', (x + radius + 0.03, y - 0.05, 0.60), elbow,
-                  0.17, 0.18, plate)
-        arm_plate('Knight left forearm', elbow, (x + radius + 0.01, y - 0.10, 0.40), 0.16, 0.17, plate)
+        left_shoulder = (x + radius + 0.03, y - 0.05, 0.60)
+        left_elbow = (x + 0.42, y - 0.02, 0.48)
+        left_hand = (x + radius + 0.01, y - 0.10, 0.40)
+        start = set(bpy.data.objects)
+        arm_plate('Knight left upper arm', left_shoulder, left_elbow, 0.17, 0.18, plate)
+        tag_bone(start, 'upper_arm.L')
+        start = set(bpy.data.objects)
+        if pose is not None:
+            sphere('Knight left elbow', left_elbow, (0.06,) * 3, plate, 16)
+        arm_plate('Knight left forearm', left_elbow, left_hand, 0.16, 0.17, plate)
+        tag_bone(start, 'forearm.L')
+        start = set(bpy.data.objects)
         sphere('Knight left gauntlet', (x + radius, y - 0.11, 0.39), (0.08, 0.075, 0.08), trim, 16)
+        tag_bone(start, 'hand.L')
+        return {'R': (right_shoulder, elbow, hand), 'L': (left_shoulder, left_elbow, left_hand)}
 
     def head(x, y):
         # A short red plume from a steel socket on the crown, arcing back
@@ -3633,7 +3878,28 @@ def knight(x, y, tone):
     heavy_armor_figure(x, y, 'Knight', mats, [
         ((x + side * 0.10, y, 0.36), (x + side * 0.11, y - 0.01, 0.18),
          (x + side * 0.12, y - 0.01, 0.06)) for side in (-1, 1)], body, head, girth=1.05,
-        head_scale=KNIGHT_HEAD_SCALE)
+        head_scale=KNIGHT_HEAD_SCALE,
+        pose=None if pose is None else {'wounded': KNIGHT_WOUNDED_POSE}[pose],
+        eyes_closed=pose is not None, pauldron_edges=not collar,
+        pauldron_height=0.07 if pose is None else 0.10)
+    if pose is None:
+        return
+    # Lay the figure on its back (its front up), head toward the heading,
+    # resting on the floor and centred on (x, y).
+    parts = [obj for obj in set(bpy.data.objects) - figure_start if obj.type == 'MESH']
+    transform_new(figure_start, Matrix.Rotation(-math.radians(KNIGHT_WOUNDED_HEADING), 4, 'Z')
+                  @ Matrix.Rotation(-math.pi / 2, 4, 'X') @ Matrix.Translation((-x, -y, -0.36)))
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    points = []
+    for obj in parts:
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        points += [evaluated.matrix_world @ v.co for v in mesh.vertices]
+        evaluated.to_mesh_clear()
+    low = Vector([min(p[k] for p in points) for k in range(3)])
+    high = Vector([max(p[k] for p in points) for k in range(3)])
+    transform_new(figure_start, Matrix.Translation(
+        (x - (low.x + high.x) / 2, y - (low.y + high.y) / 2, -low.z)))
 
 
 def guardian(x, y, tone):
@@ -5629,7 +5895,10 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             'iris3': lambda x, y: robot_iris.build(x, y, v3=True),
             'ration-hyorogan': hyorogan, 'ration-hardtack': hardtack, 'ration-jerky': jerky,
             **{f'{job}-{gender}-{tone}': member_builder(job, gender, tone)
-               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES}}
+               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES},
+            **{f'knight-wounded-{tone}': (lambda tone: lambda x, y: knight(
+                x, y, tone, pose='wounded'))({'l': 'light', 'm': 'medium', 'd': 'dark'}[tone])
+               for tone in MEMBER_TONES}}
 PLAYER_SWORDS = {'@': None, '@c': 'c', '@C': 'C', '@K': 'blessed'}
 builders.update({char + suffix: (lambda sword, facing: lambda x, y: heroic_player(x, y, sword, facing))(
     sword, facing) for char, sword in PLAYER_SWORDS.items() for facing, suffix, _ in PLAYER_FACINGS})
