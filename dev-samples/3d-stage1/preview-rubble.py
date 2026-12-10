@@ -4,7 +4,9 @@ The Juggernaut (build-juggernaut.py) has broken two cells of the east-west
 wall and gone on north; it has also broken one of the barricades
 (build-barricade.py) closing an opening, and two cells of the north-south
 wall. Each broken cell shows the rubble (build-rubble.py), cell (x, y)
-taking 'ab'[(x + y) % 2].
+taking 'ab'[(x + y) % 2]. In the south-west of the room lies what is left
+of the bridgehead (build-bridgehead.py --ruins), placed on its two cells
+as the game places the bridgehead (by bridgehead-ruins.json).
 
 The game does not draw these yet: their images are laid over the rendered
 field afterwards, at the game's scale. The rubble is placed as the rocks
@@ -15,8 +17,8 @@ cell and TERRAIN_OVERHANG north of it), untinted.
 
 --scale draws at that UI scale (default 4, the largest; the game starts at
 1) and enlarges the result to the size at scale 4 with nearest-neighbour
-pixels. RUBBLE_OUT, BARRICADE_OUT and JUGGERNAUT_OUT, as for the build
-scripts, show images written elsewhere. Writes heroic/preview-rubble.jpg by
+pixels. RUBBLE_OUT, BARRICADE_OUT, BRIDGEHEAD_OUT and JUGGERNAUT_OUT, as
+for the build scripts, show images written elsewhere. Writes heroic/preview-rubble.jpg by
 default; needs ImageMagick's `convert`.
 """
 from pathlib import Path
@@ -48,6 +50,7 @@ ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'arlq' / 'assets'
 RUBBLE = Path(os.environ.get('RUBBLE_OUT', ASSETS / 'rubble'))
 BARRICADES = Path(os.environ.get('BARRICADE_OUT', ASSETS / 'barricade'))
 JUGGERNAUT = Path(os.environ.get('JUGGERNAUT_OUT', ASSETS / 'juggernaut'))
+BRIDGEHEAD = Path(os.environ.get('BRIDGEHEAD_OUT', ASSETS / 'bridgehead'))
 # The pit's canvas reach (sprite_terrain.TERRAIN_SIDE, the fallen rocks'
 # TERRAIN_OVERHANG).
 SIDE, OVERHANG = 0.25, 0.25
@@ -61,6 +64,8 @@ SPLIT, OPENING, COLUMN = 6, 15, 21
 BARRICADE = (OPENING + 1, SPLIT)
 BROKEN = [(8, SPLIT), (9, SPLIT), (OPENING + 3, SPLIT), (COLUMN, 10), (COLUMN, 11)]
 JUGGERNAUT_AT, FACING = (8, 2), 'up'
+# The bridgehead's ruins: the west of its two cells.
+RUINS_AT = (5, 12)
 
 ui = SpriteUI(scale=SCALE)
 field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
@@ -108,6 +113,12 @@ with tempfile.TemporaryDirectory() as work:
         overlay(full, RUBBLE / ('rubble-%s.png' % 'ab'[(x + y) % 2]),
                 ui._field_col_x(x) - SIDE * cx, (y + 1) * cy,
                 (1 + 2 * SIDE) * cx, (1 + OVERHANG) * cy)
+    ruins = json.loads((BRIDGEHEAD / 'bridgehead-ruins.json').read_text())
+    x, y = RUINS_AT
+    overlay(full, BRIDGEHEAD / 'bridgehead-ruins.png',
+            ui._field_col_x(x) - ruins['left'] * cx, (y + 1 + ruins['under']) * cy,
+            (ruins['left'] + ruins['cells'] + ruins['right']) * cx,
+            (ruins['under'] + 1 + ruins['overhang']) * cy)
     x, y = BARRICADE
     centred(full, BARRICADES / ('barricade-ew-%s.png' % 'ab'[(x + y) // 2 % 2]),
             json.loads((BARRICADES / 'barricade.json').read_text()), BARRICADE, 1)

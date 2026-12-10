@@ -371,6 +371,21 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 - 出力先は環境変数 `BRIDGEHEAD_OUT` で変えられる（試作をアセットに上書きせずに見るとき）。
 - 見え方は `preview-terrain.py`（上記）の右端で確かめる。
 
+ステージ8でジャガーノートに壊された拠点の残骸は、同じスクリプトに `-- --ruins` を付けて作る。画像 `bridgehead-ruins.png` と `bridgehead-ruins.json`（形式は `bridgehead.json` と同じ）を書き出す。ゲームは拠点の2マスの床の装飾を `bridgehead ruins:/` と `bridgehead ruins:\` にするが、スプライトGUIはまだこの画像を描かない。
+
+```bash
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py -- --ruins
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/bridgehead/bridgehead-ruins.png
+```
+
+- 先に元の拠点を組んで寸法を測り、同じ縮尺と位置で残骸を組む（`build_ruins()`）。拠点と同じ2マスにぴったり重なる。
+- 城壁は短い区間ごとに違う高さで折る（`RUIN_HEIGHTS`）。高さが残った区間だけに笠石と胸壁を少し残し、折れた区間の上には崩れた段の石を1〜2個載せる。低く崩れた区間の両側には石を散らす。塔の範囲にかかる区間は、がれきの山の下の低い1段だけにする。石はワールド座標で積むので、区間をまたいでも目地がそろう。
+- 見張り塔は城壁より低い切り株（`RUIN_TOWER_H`）まで崩し、中は落ちた石で半分埋める。奥（北西）側にだけ、塔の壁のかけらを弧の形に残し、両端へ階段状に低くする（`RUIN_TOWER_SHARD`）。崩れた石は塔の手前と東に3層の山として積み、中庭にもこぼす。
+- 門の柱は左右で違う高さに折り、まぐさ石と扉の片方は前に倒し、もう片方は傾ける。旗竿は中庭に倒れ、破れた青い旗が地面に落ちている。結晶は光を失った暗いかけらになり、真鍮の輪は倒れ、ルーンの円は消える。焚き火は消え、焦げた薪と灰、石の輪だけが残る。
+- 石の約3分の1（`SOOT_SHARE`）を、すすでまだらに黒くする（最大で色の `SOOT_DARK` まで）。
+- 光るものがないので、光の差分画像は作らない。
+- 見え方は `preview-rubble.py`（壁の残骸の節）で確かめる。
+
 ### ステージ6のダンジョンコア
 
 ステージ6のダンジョンコア（`[*]` の3マス）の試作。画像 `src/arlq/assets/dungeon-core/dungeon-core.png` と `dungeon-core.json` を `build-dungeon-core.py` で作る、ゲームで使用する。カメラと輪郭線は橋頭堡と同じ。
@@ -450,7 +465,7 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 - 崩落の岩（`pit/fallen-rocks.png`）と同じカメラ・照明・画像の範囲（マスの左右に0.25マス、北に0.25マス）で書き出す。着色せず、そのままの色で描く前提。
 - ジャガーノートは2マス並べて壊すので、散らし方の違う a と b を書き出す。マス (x, y) に `'ab'[(x + y) % 2]` を使えば、隣り合うマスが同じ形にならない。
 - `-- --quick` を付けるとサンプル数を減らす。出力先は環境変数 `RUBBLE_OUT` で変えられる。
-- `preview-rubble.py` で、ジャガーノートが横の壁を2マス壊して北へ抜け、開口の防壁の1つと縦の壁の2マスも壊れている様子を、ステージ8の床に描いた `heroic/preview-rubble.jpg` を作れる。ゲームはまだ残骸を描かないので、画像は描画の後に重ねる。`--scale`、`BARRICADE_OUT`、`JUGGERNAUT_OUT` は `preview-barricade.py` と同じ。
+- `preview-rubble.py` で、ジャガーノートが横の壁を2マス壊して北へ抜け、開口の防壁の1つと縦の壁の2マスも壊れている様子を、ステージ8の床に描いた `heroic/preview-rubble.jpg` を作れる。部屋の南西には拠点の残骸（`bridgehead-ruins.png`）も、拠点と同じ置き方で2マスに置く。ゲームはまだ残骸を描かないので、画像は描画の後に重ねる。`--scale`、`BARRICADE_OUT`、`JUGGERNAUT_OUT` は `preview-barricade.py` と同じ。`BRIDGEHEAD_OUT` は `build-bridgehead.py` と同じ。
 
 ```bash
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-rubble.py [OUT.jpg] [--scale S]
