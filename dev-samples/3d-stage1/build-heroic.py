@@ -3781,25 +3781,23 @@ KNIGHT_WOUNDED_POSE = {
 KNIGHT_WOUNDED_HEADING = 112
 
 
-def knight(x, y, tone, pose=None, collar=None):
+def knight(x, y, tone, pose=None):
     """Knight (K), a Stage 5 member who adds its level, from 50 up, to the
     player's attack. A tall, proud veteran in heavy iron plate, built like
     the player but with no cloak and no shield: one great sword held
     straight up in the right hand (screen left), the left fist on the hip. The
     helm is open in front and carries a short red plume. Red accents (plume,
-    belt, pauldron edges, grip) are shared with the Guardian instead of an
-    emblem. `tone` picks one of `MEMBER_SKINS`.
+    belt, the collar's edge, grip) are shared with the Guardian (whose
+    pauldrons have the red edges instead) in place of an emblem. `tone` picks one of `MEMBER_SKINS`.
 
     `pose='wounded'` builds it on its skeleton instead (heavy_armor_figure())
     in KNIGHT_WOUNDED_POSE and lays it on its back on the floor, centred on
     (x, y), for Stage 8's wounded Knights: without its sword, eyes closed.
-    `collar` adds the plate collar (knight_collar()), whose red edge then
-    replaces the pauldrons'; by default only the wounded Knight wears it.
-    The wounded Knight's pauldrons are also fuller (less flat) and its
-    right gauntlet smaller.
+    It wears a plate collar (knight_collar()), whose red edge replaces the
+    pauldrons' (the Guardian keeps those), and its pauldrons are fuller
+    (less flat) than the Guardian's. The wounded Knight's right gauntlet is
+    smaller.
     """
-    if collar is None:
-        collar = pose is not None
     mats = heavy_armor_materials(tone)
     plate, trim, red = mats[:3]
     figure_start = set(bpy.data.objects)
@@ -3827,8 +3825,7 @@ def knight(x, y, tone, pose=None, collar=None):
         sphere('Knight right gauntlet', tuple(hand), (0.08 if pose is None else 0.065,) * 3,
                trim, 16)
         tag_bone(start, 'hand.R')
-        if collar:
-            knight_collar(x, y, plate, red, trim)
+        knight_collar(x, y, plate, red, trim)
         sword_start = set(bpy.data.objects)
         ahead = Vector((0, 0, 1))
         across = Vector((1, 0, 0))
@@ -3880,8 +3877,7 @@ def knight(x, y, tone, pose=None, collar=None):
          (x + side * 0.12, y - 0.01, 0.06)) for side in (-1, 1)], body, head, girth=1.05,
         head_scale=KNIGHT_HEAD_SCALE,
         pose=None if pose is None else {'wounded': KNIGHT_WOUNDED_POSE}[pose],
-        eyes_closed=pose is not None, pauldron_edges=not collar,
-        pauldron_height=0.07 if pose is None else 0.10)
+        eyes_closed=pose is not None, pauldron_edges=False, pauldron_height=0.10)
     if pose is None:
         return
     # Lay the figure on its back (its front up), head toward the heading,
