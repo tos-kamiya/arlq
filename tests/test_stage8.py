@@ -123,6 +123,19 @@ def test_stage8_respawn_can_spawn_next_to_same_species_of_another_rank(monkeypat
         assert sorted(monster.empowered for monster in party) == [1, 2]
 
 
+def test_stage8_marksmen_never_spawn_as_a_diagonal_group_of_three(monkeypatch):
+    tribe = d.CHAR_TO_MONSTER_TRIBE["k"]
+    pair = [d.Monster(5, 5, tribe, 1), d.Monster(6, 6, tribe, 1)]
+    floor = Floor(
+        field=[[d.CHAR_FLOOR] * 12 for _ in range(12)],
+        entities=list(pair), seen=[[0] * 12 for _ in range(12)],
+        up=(0, 0), down=(0, 0), island=None,
+    )
+    monkeypatch.setattr(d, "STAGE8_PARTY_JOIN_PERCENT", 100)
+
+    assert stage8._party_spawn_point(floor, "k", set()) is None
+
+
 def test_stage8_scattered_monsters_have_distinct_lower_floors():
     floors, _, _ = stage8.build()
     placements = [

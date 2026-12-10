@@ -440,6 +440,7 @@ def _party_spawn_point(floor: Floor, char: str, avoid: set[Point]) -> Point | No
     open_points = set(stage56._open_points(floor)) - avoid
     candidates = []
     directions = DIAGONALS if char == "k" else ((0, -1), (0, 1))
+    limit = d.STAGE8_MARKSMAN_PARTY_LIMIT if char == "k" else d.STAGE8_PARTY_LIMIT
     for (x, y), monster in monsters.items():
         if monster.tribe.char != char:
             continue
@@ -447,7 +448,7 @@ def _party_spawn_point(floor: Floor, char: str, avoid: set[Point]) -> Point | No
             floor.entities, monster, positions=monsters, stage8_parties=True,
             directions=directions,
         )
-        if len(party) >= 3:
+        if len(party) >= limit:
             continue
         for dx, dy in directions:
             px, py = x + dx, y + dy
