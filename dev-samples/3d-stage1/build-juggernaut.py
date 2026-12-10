@@ -11,12 +11,13 @@ axis; the camera and lights stay put, so the shading matches every other
 sprite. Its eyes face the way it moves: two main eyes side by side with a
 smaller eye beside each, like a spider's.
 
-- Body: a sphere pressed into a low dome with a nearly flat bottom (a
-  steamed bun), its surface displaced by noise into slow ripples. Glossy
+- Body: a sphere pressed into a low block with rounded corners and
+  shoulders, on a nearly flat bottom (a squarish steamed bun), its surface displaced by noise into slow ripples. Glossy
   black, with a violet sheen toward its silhouette and thin violet glowing
   cracks (Voronoi cell edges) over its skin.
 - Eyes: glossy red domes set into the skin, glowing red from within.
-- Haze: a patchy volume of black smoke in a shell round the body, thickest
+- Haze: a patchy volume of black smoke in a shell following the body's
+  rounded-square plan, thickest
   just off the skin, with a faint violet glow. It is clipped at the ground.
 
 It uses the Dungeon Core's 60-degree orthographic camera and ink outline,
@@ -37,6 +38,7 @@ src/arlq/assets/juggernaut):
 With --quick, fewer samples and no light layers (for trying the look).
 """
 from pathlib import Path
+from types import SimpleNamespace
 import json
 import math
 import os
@@ -68,6 +70,11 @@ TOWARD_CAMERA = -VIEW
 # The body: radius across, dome height, and how high the flat bottom's
 # rounded rim rises.
 BODY_R, BODY_H, BOTTOM_H = 0.96, 0.74, 0.12
+# Squareness: the superellipse exponent of the body's plan (2 is round,
+# higher is closer to a square with rounded corners) and of its side
+# profile (higher gives squarer shoulders). The plan's sides run along the
+# grid, so the body fills its 2x2 cells in every facing.
+PLAN_SQUARE, PROFILE_SQUARE = 3.0, 2.4
 # Ripples: (scale, amplitude) of the noise octaves, and the slow bands.
 RIPPLES = ((1.6, 0.075), (3.6, 0.030))
 BANDS = (11.0, 0.022)
@@ -117,8 +124,10 @@ def skin_material():
     out = nodes['Material Output']
     bsdf = nodes['Principled BSDF']
     bsdf.inputs['Base Color'].default_value = (0.010, 0.008, 0.014, 1)
-    bsdf.inputs['Roughness'].default_value = 0.45
-    bsdf.inputs['Coat Weight'].default_value = 0.2
+    bsdf.inputs['Roughness'].default_value = 0.35
+    bsdf.inputs['Coat Weight'].default_value = 0.15
+    # Low reflectance, so the flat top does not mirror the lights as grey.
+    bsdf.inputs['Specular IOR Level'].default_value = 0.1
     bsdf.inputs['Coat Roughness'].default_value = 0.25
     bsdf.inputs['Emission Color'].default_value = (0.62, 0.20, 1.0, 1)
 
@@ -204,9 +213,22 @@ def haze_material():
     out = nodes['Material Output']
     nodes.remove(nodes['Principled BSDF'])
     coords = nodes.new('ShaderNodeTexCoord')
-    length = nodes.new('ShaderNodeVectorMath')
-    length.operation = 'LENGTH'
-    links.new(coords.outputs['Object'], length.inputs[0])
+    # Distance out from the middle, measured with the body's squareness in
+    # plan so the shell follows its corners.
+    parts = nodes.new('ShaderNodeSeparateXYZ')
+    links.new(coords.outputs['Object'], parts.inputs[0])
+
+    def powered(value):
+        return math_node(nodes, links, 'POWER', math_node(nodes, links, 'ABSOLUTE', value),
+                         PLAN_SQUARE)
+
+    across = math_node(nodes, links, 'POWER', math_node(
+        nodes, links, 'ADD', powered(parts.outputs['X']), powered(parts.outputs['Y'])),
+        1 / PLAN_SQUARE)
+    distance = math_node(nodes, links, 'SQRT', math_node(
+        nodes, links, 'ADD', math_node(nodes, links, 'MULTIPLY', across, across),
+        math_node(nodes, links, 'MULTIPLY', parts.outputs['Z'], parts.outputs['Z'])))
+    length = SimpleNamespace(outputs={'Value': distance})
     inner = 1 / HAZE_SCALE
 
     def ramp(value, a, b):
@@ -258,15 +280,25 @@ def new_mesh(name, vertices, faces, mat, uvs=None):
 
 def body_surface(direction):
     """The body's surface point in `direction` (a unit vector from the
-    centre of a unit sphere): a dome with a rounded, nearly flat bottom,
-    rippled by noise and slow horizontal bands."""
+    centre of a unit sphere): a low block with rounded corners and
+    shoulders (superellipses in plan and in profile) on a rounded, nearly
+    flat bottom, rippled by noise and slow horizontal bands."""
     x, y, z = direction
+    flat = math.hypot(x, y)
+    if flat > 1e-6:
+        c, s = abs(x) / flat, abs(y) / flat
+        plan = (c ** PLAN_SQUARE + s ** PLAN_SQUARE) ** (-1 / PLAN_SQUARE)
+    else:
+        plan = 1.0
     if z >= 0:
-        height = BOTTOM_H + (BODY_H - BOTTOM_H) * z
-        across = BODY_R * (1 - 0.08 * z * z)
+        q = PROFILE_SQUARE
+        stretch = (flat ** q + z ** q) ** (-1 / q)
+        height = BOTTOM_H + (BODY_H - BOTTOM_H) * z * stretch
+        across = BODY_R * flat * stretch
     else:
         height = BOTTOM_H * (1 + z) ** 0.5
-        across = BODY_R * (1 - 0.25 * z * z)
+        across = BODY_R * flat * (1 - 0.25 * z * z)
+    across *= plan / flat if flat > 1e-6 else 0.0
     point = Vector((x * across, y * across, height))
     ripple = sum(amp * noise.noise(direction * scale + Vector((3.1, 1.7, 0.4)))
                  for scale, amp in RIPPLES)
@@ -314,9 +346,10 @@ def eyes(skin, mat):
 
 
 def haze(mat):
-    """The volume the haze fills: an ellipsoid round the body, centred on
-    its ground origin (its lower half, below the ground, stays clear)."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1.0)
+    """The volume the haze fills: a box round the body, centred on its
+    ground origin (its lower half, below the ground, stays clear). The
+    material thins the haze out to nothing before the box's faces."""
+    bpy.ops.mesh.primitive_cube_add(size=2.0)
     obj = bpy.context.object
     obj.name = 'Juggernaut haze'
     obj.scale = (BODY_R * HAZE_SCALE, BODY_R * HAZE_SCALE, BODY_H * HAZE_SCALE)
@@ -402,8 +435,10 @@ def build():
 def reach(model, turn):
     """How far the model turned by `turn` reaches past the 2x2 footprint:
     (under, overhang, past each side), in cells."""
-    points = [turn @ obj.matrix_world @ v.co for obj in model if obj.type == 'MESH'
+    points = [turn @ obj.matrix_world @ v.co for obj in model
+              if obj.type == 'MESH' and obj.name != 'Juggernaut haze'
               for v in obj.data.vertices]
+    points += [turn @ point for point in haze_reach()]
     ups = [p.y * math.sin(ELEVATION) + p.z * math.cos(ELEVATION) for p in points]
     half = FOOTPRINT / 2 * CELL_UP
     margin = 0.03
@@ -411,6 +446,22 @@ def reach(model, turn):
     overhang = math.ceil(max(0.0, (max(ups) - half) / CELL_UP + margin) * 20) / 20
     side = max(abs(p.x) for p in points) / CELL_W - FOOTPRINT / 2
     return under, overhang, side
+
+
+def haze_reach():
+    """Points round where the haze thins to nothing (haze_material's
+    distance 1, above the ground), in place of its box's corners."""
+    width, height = BODY_R * HAZE_SCALE, BODY_H * HAZE_SCALE
+    points = []
+    for i in range(72):
+        a = 2 * math.pi * i / 72
+        c, s = math.cos(a), math.sin(a)
+        plan = (abs(c) ** PLAN_SQUARE + abs(s) ** PLAN_SQUARE) ** (-1 / PLAN_SQUARE)
+        for j in range(13):
+            e = math.pi / 2 * j / 12
+            out, up = math.cos(e) * plan, math.sin(e)
+            points.append(Vector((c * out * width, s * out * width, up * height)))
+    return points
 
 
 def render(scene, model, lights, facing, under, overhang):
