@@ -680,6 +680,13 @@ def _scatter_party_members(
         current.entities.append(member)
 
 
+def _clear_barricade_decor(current: Floor, points) -> None:
+    """Drop the look kept for a Stage 8 barricade where a hazard replaced it."""
+    for x, y in points:
+        if current.decor[y][x].startswith(d.DECOR_BARRICADE_PREFIX):
+            current.decor[y][x] = d.DECOR_NONE
+
+
 def _defeat_monster(
     entity: d.Monster,
     current: Floor,
@@ -794,6 +801,7 @@ def _defeat_monster(
             radius=d.CALTROP_SPREAD_RADIUS + (entity.empowered == 2),
         )
         current.persistent_barriers.difference_update(placed_caltrops)
+        _clear_barricade_decor(current, placed_caltrops)
     elif entity.tribe.effect == d.EFFECT_ROCK_SPREAD:
         for x, y in iterate_offsets(
             player.x,
@@ -806,6 +814,7 @@ def _defeat_monster(
             ] in (d.CHAR_FLOOR, d.CHAR_BARRIER, *d.WALL_CHARS, d.CHAR_CALTROP):
                 current.field[y][x] = d.CHAR_GOLEM_WALL
                 current.persistent_barriers.discard((x, y))
+                _clear_barricade_decor(current, ((x, y),))
     elif entity.tribe.effect == d.EFFECT_VORTEX:
         _vortex_rearrange(
             current, player, floor[0], (entity.x, entity.y), floors=floors,

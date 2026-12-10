@@ -85,12 +85,12 @@ class Construction:
         current = floors[floor]
         if current.field[y][x] == d.CHAR_BARRICADE:
             current.field[y][x] = CHAR_FLOOR
+            current.decor[y][x] = d.DECOR_NONE
             current.update_outer_wall_decor()
             return 5, trp("-- The Mason opened the barricade.", 5)
         if not _barricade_site(current, x, y) or point in _juggernaut_cells(juggernaut.position):
             return None
-        if is_rubble(current.decor[y][x]):
-            current.decor[y][x] = d.DECOR_NONE
+        current.decor[y][x] = d.DECOR_BARRICADE_PREFIX + d.barricade_look(x, y)
         current.field[y][x] = d.CHAR_BARRICADE
         current.update_outer_wall_decor()
         return 5, trp("-- The Mason finished the barricade.", 5)

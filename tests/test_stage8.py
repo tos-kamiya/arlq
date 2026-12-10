@@ -522,6 +522,21 @@ def test_juggernaut_prefers_north_then_side_and_breaches_before_backtracking():
     assert juggernaut.advance(field, juggernaut.next_turn) == ""
 
 
+def test_barricade_look_follows_the_boundary_and_takes_turns():
+    row = d.TILE_HEIGHT + 1
+    column = d.FIELD_X_MARGIN + d.TILE_WIDTH + 1
+    # Sites are every other cell, where x + y is even; along a boundary row
+    # the looks take turns.
+    looks = [d.barricade_look(x, row) for x in range(4 + row % 2, 14, 2)]
+    assert all(look.startswith("ew-") for look in looks)
+    assert all(a != b for a, b in zip(looks, looks[1:]))
+    # Down a boundary column too, the sites' looks take turns.
+    sites = [y for y in range(1, d.TILE_HEIGHT + 1) if (column + y) % 2 == 0]
+    looks = [d.barricade_look(column, y) for y in sites]
+    assert all(look.startswith("ns-") for look in looks)
+    assert all(a != b for a, b in zip(looks, looks[1:]))
+
+
 def test_mason_toggles_only_checkerboard_sites():
     floors, player, juggernaut = stage8.build()
     floor = floors[player.current_floor]
@@ -543,13 +558,16 @@ def test_mason_toggles_only_checkerboard_sites():
     assert floor.field[y][5] == d.CHAR_BARRICADE
     assert construction.advance(floors, player, juggernaut, 0, point) is None
     assert floor.field[y][5] == d.CHAR_BARRICADE
+    # The barricade's look is kept in the cell's decoration for the sprite GUI.
+    assert floor.decor[y][5] == d.DECOR_BARRICADE_PREFIX + d.barricade_look(5, y)
     assert construction.advance(floors, player, juggernaut, 0, (6, y))
     assert floor.field[y][5] == d.CHAR_FLOOR
+    assert floor.decor[y][5] == d.DECOR_NONE
 
     floor.decor[y][5] = d.DECOR_RUBBLE
     assert construction.advance(floors, player, juggernaut, 0, (4, y))
     assert floor.field[y][5] == d.CHAR_BARRICADE
-    assert floor.decor[y][5] == d.DECOR_NONE
+    assert floor.decor[y][5] == d.DECOR_BARRICADE_PREFIX + d.barricade_look(5, y)
 
 
 @pytest.mark.parametrize(("enemy", "replacement"), [("X", d.CHAR_CALTROP), ("g", d.CHAR_GOLEM_WALL)])
@@ -558,6 +576,7 @@ def test_stage8_hazards_replace_barricade_terrain(enemy, replacement):
     floor = session.floors[0]
     floor.field[8][5:7] = [d.CHAR_FLOOR] * 2
     floor.field[7][5] = d.CHAR_BARRICADE
+    floor.decor[7][5] = d.DECOR_BARRICADE_PREFIX + d.barricade_look(5, 7)
     floor.entities = [d.Monster(6, 8, d.CHAR_TO_MONSTER_TRIBE[enemy])]
     session.player.x, session.player.y = (5, 8)
     session.player.level = 50
@@ -565,6 +584,8 @@ def test_stage8_hazards_replace_barricade_terrain(enemy, replacement):
     session.step((1, 0))
 
     assert floor.field[7][5] == replacement
+    # The barricade's look goes with it.
+    assert floor.decor[7][5] == d.DECOR_NONE
     assert stage8.terrain(session.floors)[7][5] == replacement
     assert (5, 7) not in dict(session.view()["barricade_glyphs"])
 

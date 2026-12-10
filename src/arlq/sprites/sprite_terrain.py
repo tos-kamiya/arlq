@@ -173,6 +173,38 @@ EXPLORER_DISC_OPACITY = 128
 class SpriteTerrainMixin:
     """Floor, wall, stair, pit and barrier drawing of SpriteUI."""
 
+    # Stage 8's barricade images by look, and their placement (cells,
+    # under, overhang; see barricade.json).
+    _barricade_images = {}
+    _barricade_placement = None
+
+    def _draw_barricade(self, pos, look, tint):
+        """Stage 8's barricade image of `look` (d.barricade_look(), kept in
+        the cell's decoration) on cell `pos`: `cells` cells wide, centred on
+        it, from `under` below it to `overhang` above, among the wall columns
+        of its row (see dev-samples/3d-stage1/build-barricade.py)."""
+        x, y = pos
+        image = self._barricade_images.get(look)
+        if image is None:
+            return
+        cells, under, overhang = (self._barricade_placement[key]
+                                  for key in ('cells', 'under', 'overhang'))
+        width = cells * self.cell_size_x
+        left = self._field_col_x(x) + (1 - cells) * self.cell_size_x / 2
+        bottom = self._draw_top - (y + 1 + under) * self.cell_size_y
+        scale_x = width / image.width
+        scale_y = (under + 1 + overhang) * self.cell_size_y / image.height
+        group = self._row_group(y, 'column')
+        signature = ('barricade', x, y, id(image), left, bottom, scale_x, scale_y,
+                     id(group), tint)
+        sprite = self._draw_bounded_object(
+            left, width, signature,
+            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        )
+        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
+        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
+        self._set_drawable_attribute(sprite, 'color', tint)
+
     def _set_terrain_theme(self, theme):
         self._terrain_theme = theme
         self._wall_images, self._floor_images, self._gray_floor_images = self._theme_images[theme]
@@ -523,6 +555,13 @@ class SpriteTerrainMixin:
             return
         floor = VISIBLE_FLOOR if tile_color == VISIBLE_WALL else FLOOR
         self._draw_floor(x, y, floor, field, discovered_at)
+        if field[y][x] == d.CHAR_BARRICADE and self._barricade_images:
+            decor = self._decor_at(x, y)
+            look = (decor[len(d.DECOR_BARRICADE_PREFIX):]
+                    if decor.startswith(d.DECOR_BARRICADE_PREFIX) else d.barricade_look(x, y))
+            shade = 1.0 if tile_color == VISIBLE_WALL else TERRAIN_EXPLORED_SHADE
+            self._draw_barricade((x, y), look, self._display_color((round(255 * shade),) * 3))
+            return
         if field[y][x] == d.CHAR_GOLEM_WALL and ROCK_SPRITE in self._sprite_images:
             # A wall raised by a Golem is drawn as its rubble, not a column.
             self._place_sprite(ROCK_SPRITE, self._field_col_x(x) + self.cell_size_x / 2,
@@ -537,7 +576,8 @@ class SpriteTerrainMixin:
             return (0 <= wy < len(field) and 0 <= wx < len(field[wy])
                     and field[wy][wx] in (*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE)
                     and discovered_at(wx, wy)
-                    and field[wy][wx] != d.CHAR_GOLEM_WALL)
+                    and field[wy][wx] != d.CHAR_GOLEM_WALL
+                    and not (field[wy][wx] == d.CHAR_BARRICADE and self._barricade_images))
 
         if self._wall_images is not None:
             tint = self._wall_tints[tile_color]

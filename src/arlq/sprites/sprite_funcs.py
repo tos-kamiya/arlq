@@ -359,6 +359,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     # facing) or None, and its forecast route.
     _juggernaut_body = None
     _juggernaut_route = ()
+    # The cells the Mason can build a barricade on, on the floor drawn.
+    _barricade_sites = ()
     _wall_torch_images = {}
     # Respawn cells of this frame on known cells, and those whose column a
     # character's sprite has drawn.
@@ -602,6 +604,16 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                 self._juggernaut_light_images = {
                     facing: mipmapped(pyglet.image.load(str(path)))
                     for facing, path in light_paths.items()}
+        barricade_dir = assets / 'barricade'
+        barricade_paths = {f'{orientation}-{variant}':
+                           barricade_dir / f'barricade-{orientation}-{variant}.png'
+                           for orientation in ('ew', 'ns') for variant in 'ab'}
+        self._barricade_images = {}
+        if all(path.is_file() for path in barricade_paths.values()):
+            self._barricade_placement = json.loads(
+                (barricade_dir / 'barricade.json').read_text())
+            self._barricade_images = {look: mipmapped(pyglet.image.load(str(path)))
+                                      for look, path in barricade_paths.items()}
         self._landing_image = (mipmapped(pyglet.image.load(str(assets / LANDING_FILE)))
                                if (assets / LANDING_FILE).is_file() else None)
         self._barrier_images = [barrier_image(variant) for variant in (0, 1)]
@@ -652,6 +664,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         stage8_draw = {key: kwargs.pop(key) for key in STAGE8_DRAW_KEYS if key in kwargs}
         self._juggernaut_body = stage8_draw.get('juggernaut_body')
         self._juggernaut_route = stage8_draw.get('juggernaut_route') or ()
+        self._barricade_sites = tuple(
+            point for point, glyph in stage8_draw.get('barricade_glyphs') or ()
+            if glyph == '.')
         self.prepare_stage_display(kwargs.get('message'))
         player = kwargs.get('player')
         final_loss = (kwargs.get('extra_keys', False)
@@ -1542,6 +1557,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if not self._drawing_companion:
             result = super()._draw_floor_view(**kwargs)
             self._draw_juggernaut_route(kwargs.get('field'), kwargs.get('skip_row'))
+            self._draw_barricade_sites(kwargs.get('torched'), kwargs.get('show_entities'),
+                                       kwargs.get('skip_row'))
             if self._juggernaut_body is not None and self._juggernaut_images:
                 self._draw_juggernaut(*self._juggernaut_body)
             return result
@@ -2172,6 +2189,25 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._set_drawable_attribute(glow, 'scale_x', scale_x)
         self._set_drawable_attribute(glow, 'scale_y', scale_y)
         self._set_drawable_attribute(glow, 'color', light_tint)
+
+    def _draw_barricade_sites(self, torched, show_all, skip_row=None):
+        """The sites the Mason can build a barricade on: a yellow dot in the
+        middle of each explored site (each site when entities are all
+        shown), like Stage 7's trail dots and the terminal's dots."""
+        radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
+        color = self._display_color(COLOR_MAP[CI_YELLOW])
+        for x, y in self._barricade_sites:
+            if y == skip_row or not (show_all or (torched and torched[y][x])):
+                continue
+            center_x = self._field_col_x(x) + self._field_col_width(x) / 2
+            center_y = self._draw_top - (y + 0.5) * self.cell_size_y
+            group = self._loop_trail_group(y)
+            self._draw_bounded_object(
+                center_x - radius, 2 * radius,
+                ('barricade-site', center_x, center_y, radius, color, id(group)),
+                lambda: pyglet.shapes.Circle(center_x, center_y, radius, color=color,
+                                             batch=self.batch, group=group),
+            )
 
     def _draw_juggernaut_route(self, field, skip_row=None):
         """The Juggernaut's forecast route as red dots on the floor and

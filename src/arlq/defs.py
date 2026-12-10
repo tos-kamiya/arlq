@@ -293,6 +293,17 @@ DECOR_FALLEN_ROCKS: str = "fallen rocks"  # below a pit on the floor above
 # The cell is plain floor; the terminal marks it with ":".
 DECOR_RUBBLE: str = "rubble"
 DECOR_BRIDGEHEAD_RUINS_PREFIX: str = "bridgehead ruins:"
+# Stage 8: a barricade the Mason built, with its look (see barricade_look()).
+DECOR_BARRICADE_PREFIX: str = "barricade:"
+
+
+def barricade_look(x: int, y: int) -> str:
+    """The look of a Stage 8 barricade on cell (x, y): 'ew' across a passage
+    of a room boundary row or 'ns' across one of a boundary column, then
+    'a' (laid from the left) or 'b' (from the right), taking turns along the
+    boundary, as 'ew-a'."""
+    orientation = "ew" if y % (TILE_HEIGHT + 1) == 0 else "ns"
+    return f"{orientation}-{'ab'[(x + y) // 2 % 2]}"
 DECOR_BOSS_ROUTE: str = "boss route"
 DECOR_BOSS_ROUTE_FALLEN_ROCKS: str = "boss route and fallen rocks"
 DECOR_OUTER_WALL: str = "outer wall"

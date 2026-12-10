@@ -493,6 +493,37 @@ def test_juggernaut_route_dots_only_on_floor_and_stairs(sprite_ui, monkeypatch):
         round(ui._field_col_x(x) + 6.5) for x in (3, 5)]
 
 
+def test_barricade_is_drawn_from_its_decoration_and_sites_as_dots(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui.window_width = None
+    monkeypatch.setattr(import_module('pyglet.shapes'), 'Circle',
+                        lambda x, y, radius, **kwargs: SimpleNamespace(x=x, y=y, **kwargs))
+    ui._barricade_placement = {'cells': 1.1, 'under': 0.0, 'overhang': 0.4}
+    ui._barricade_images = {f'{o}-{v}': SimpleNamespace(width=110, height=140, look=f'{o}-{v}')
+                            for o in ('ew', 'ns') for v in 'ab'}
+    ui._draw_barricade((4, 5), 'ns-b', (255, 255, 255))
+    wall, = ui._drawables
+    assert wall.image.look == 'ns-b'
+    # 1.1 cells wide, centred on the cell, from its south edge to 0.4 above.
+    assert wall.scale_x * 110 == pytest.approx(1.1 * 13)
+    assert wall.x + 1.1 * 13 / 2 == pytest.approx(ui._field_col_x(4) + 6.5)
+    assert wall.y == pytest.approx(ui._draw_top - 6 * 20)
+    assert wall.scale_y * 140 == pytest.approx(1.4 * 20)
+    ui._drawables.clear()
+    # Sites show a yellow dot in the middle of the cell, only once explored.
+    ui._barricade_sites = ((2, 7), (6, 7))
+    torched = [[0] * 10 for _ in range(10)]
+    torched[7][6] = 1
+    ui._draw_barricade_sites(torched, False)
+    dot, = ui._drawables
+    assert dot.x == pytest.approx(ui._field_col_x(6) + 6.5)
+    assert dot.y == pytest.approx(ui._draw_top - 7.5 * 20)
+    assert dot.color == pyglet_funcs.COLOR_MAP[pyglet_funcs.CI_YELLOW]
+    ui._drawables.clear()
+    ui._draw_barricade_sites(torched, True)
+    assert len(ui._drawables) == 2
+
+
 def test_collected_chest_is_drawn_behind_player(sprite_ui, monkeypatch):
     ui = sprite_ui
     ui._won_chest_cell = (4, 5)
