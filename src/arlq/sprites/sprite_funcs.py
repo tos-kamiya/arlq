@@ -718,8 +718,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._standing_turn = None
             # A stage starts with the player facing the camera.
             self._player_facing = 'down'
-        # Stage 7's stairs in the shared edge rows are drawn straight.
-        self._seam_stairs = kwargs.get('stage_num') == 7
+        # Stage 7's and 8's stairs in the edge rows two floors share are
+        # drawn straight.
+        self._seam_stairs = kwargs.get('stage_num') in (7, 8)
         self._wounded_knights = kwargs.get('stage_num') == 8
         self._party_knights = (ui_display.stage8_knights(player)
                                if kwargs.get('stage_num') == 8 and player is not None else 0)

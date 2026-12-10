@@ -2098,6 +2098,17 @@ def test_stage7_called_off_search_uses_kneeling_pose(sprite_ui, monkeypatch):
     assert ui._player_sprite(player) == 'player collapsed'
 
 
+@pytest.mark.parametrize('stage_num, seam', [(6, False), (7, True), (8, True)])
+def test_stairs_in_shared_edge_rows_are_straight_on_stages_7_and_8(
+        sprite_ui, monkeypatch, stage_num, seam):
+    ui = sprite_ui
+    monkeypatch.setattr(PygletUI, 'draw_stage', lambda self, **kwargs: None)
+    monkeypatch.setattr(ui, '_update_strength_column_width', lambda: None)
+    ui.window_width, ui.strength_column_width = 400, 0
+    ui.draw_stage(player=d.Player(1, 1, 10, 50), stage_num=stage_num, turn=1, floor_view=True)
+    assert ui._seam_stairs is seam
+
+
 def test_sinking_player_is_drawn_lower_without_hopping_and_keeps_its_gauge(bob_ui):
     ui = bob_ui
     ui._display_color = lambda color: color
