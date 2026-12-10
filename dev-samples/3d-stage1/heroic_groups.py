@@ -21,7 +21,7 @@ MEMBER_VARIANTS = (('jester', 'n'), ('healer', 'f'), ('healer', 'm'), ('rogue', 
 MEMBER_TONES = ('l', 'm', 'd')
 MEMBER_MODELS = tuple(f'{job}-{gender}-{tone}' for job, gender in MEMBER_VARIANTS
                       for tone in MEMBER_TONES)
-MEMBERS = (*dict.fromkeys(job for job, _ in MEMBER_VARIANTS), 'cat', 'iris', 'iris2')
+MEMBERS = (*dict.fromkeys(job for job, _ in MEMBER_VARIANTS), 'cat', 'iris', 'iris2', 'iris3')
 
 
 def group_of(char):

@@ -171,6 +171,9 @@ SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # Stage 7's Iris.v2 shares Iris's glyph but wears a bandolier of ration cases.
 IRIS_V2_SPRITE = 'robot-iris-v2'
 SPRITE_FILES[IRIS_V2_SPRITE] = 'robot-iris-v2.png'
+# Stage 8's Iris.v3: three ration cases and a holder of potions.
+IRIS_V3_SPRITE = 'robot-iris-v3'
+SPRITE_FILES[IRIS_V3_SPRITE] = 'robot-iris-v3.png'
 # The player's images facing up, left and right; facing down (the camera) is
 # the plain image. Keys add the facing to the plain image's key, e.g.
 # 'player sword left' for player-sword-left.png.
@@ -219,6 +222,7 @@ SPRITE_NAMES.update({f'shard{k}': SPRITE_NAMES['shard'] for k in range(1, SHARD_
 SPRITE_NAMES[CAT_SPRITE] = d.MEMBER_YAWNING_CAT
 SPRITE_NAMES[IRIS_SPRITE] = d.MEMBER_IRIS
 SPRITE_NAMES[IRIS_V2_SPRITE] = d.MEMBER_IRIS_V2
+SPRITE_NAMES[IRIS_V3_SPRITE] = d.MEMBER_IRIS_V3
 # The camera turns to a Dungeon Core running wild only so far that it is in
 # sight, with this many cell widths beside its cell.
 CORE_CALAMITY_EDGE_CELLS = 1.5
@@ -1890,6 +1894,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         key = ("J" if glyph.member_role == d.MEMBER_JAVELIN_ELF else
                CAT_SPRITE if glyph.char == 'Y' else
                IRIS_V2_SPRITE if glyph.member_role == d.MEMBER_IRIS_V2 else
+               IRIS_V3_SPRITE if glyph.member_role == d.MEMBER_IRIS_V3 else
                IRIS_SPRITE if glyph.char == 'I' else
                f'{name}-{self._member_skins[glyph.char]}' if name else None)
         if key not in self._sprite_images:

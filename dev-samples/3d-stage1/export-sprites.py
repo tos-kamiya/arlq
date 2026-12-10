@@ -67,6 +67,8 @@ models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treas
              for expr in IRIS_EXPRESSIONS],
            # Iris.v2 (Stage 7) in her neutral eyes only.
            ('iris2', 'robot-iris-v2', (0, 0)),
+           # Iris.v3 (Stage 8), likewise.
+           ('iris3', 'robot-iris-v3', (0, 0)),
            ('ration-hyorogan', 'ration-hyorogan', (0, 0)),
            ('ration-hardtack', 'ration-hardtack', (0, 0)),
            ('ration-jerky', 'ration-jerky', (0, 0))]
@@ -95,7 +97,7 @@ for char, name, (x, y) in models:
                     and obj.users_collection[0].name.startswith('Character ' + model + ' ')}
     for obj in scene.objects:
         obj.hide_render = obj not in selected and obj.type not in ('LIGHT', 'CAMERA')
-    if char in ('iris', 'iris2') or char.startswith('iris-'):
+    if char in ('iris', 'iris2', 'iris3') or char.startswith('iris-'):
         show_expression(selected, char[len('iris-'):] if char.startswith('iris-') else 'neutral')
     camera = scene.camera
     # The lights are aimed at the scene origin; move them with the

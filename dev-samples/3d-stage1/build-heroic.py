@@ -92,7 +92,7 @@ GRID_COLS, GRID_ROWS = 14, 8
 # Seer), Y (female and male for the Healer and Fairy Seer, whose hair
 # shows; the Dungeon Explorer, a dragon, has one build), the Stage 6 yawning cat and robot
 # Iris, the Stage 5 toy chest, and the Stage 6 ivy; a last row for Stage 7's
-# Iris.v2 and hurlhorn.
+# Iris.v2 and hurlhorn, then Stage 8's Iris.v3.
 MEMBER_LABELS = {'jester': 'JESTER', 'healer': 'HEALER', 'rogue': 'ROGUE', 'knight': 'KNIGHT',
                  'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER'}
 GENDER_LABELS = {'f': ' FEMALE', 'm': ' MALE', 'n': ''}
@@ -110,7 +110,9 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
            for job, gender in MEMBER_VARIANTS],
          ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
          # Stage 7: Iris.v2 and the hurlhorn start the last row.
-         ('iris2', 'ROBOT IRIS.V2'), ('h', 'HURLHORN')]
+         ('iris2', 'ROBOT IRIS.V2'), ('h', 'HURLHORN'),
+         # Stage 8: Iris.v3.
+         ('iris3', 'ROBOT IRIS.V3')]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -177,7 +179,7 @@ SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
          'ration-hyorogan': 1.4, 'ration-hardtack': 1.3, 'ration-jerky': 1.45,
          'cat': 1.2,
          # Iris is built at its own size, hovering at the player's shoulder height.
-         'iris': 1.0, 'iris2': 1.0}
+         'iris': 1.0, 'iris2': 1.0, 'iris3': 1.0}
 # Each party member job is one size for both genders and every skin tone.
 MEMBER_SIZES = {'jester': 1.3, 'healer': 1.4, 'rogue': 1.42, 'knight': 1.79, 'guardian': 1.49,
                 'explorer': 1.49, 'seer': 1.3}
@@ -5471,6 +5473,7 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             'L': lifebringer_elf, 'S': sylvan_elf, 'rock': golem_rock,
             'cat': yawning_cat, 'iris': lambda x, y: robot_iris.build(x, y),
             'iris2': lambda x, y: robot_iris.build(x, y, v2=True),
+            'iris3': lambda x, y: robot_iris.build(x, y, v3=True),
             'ration-hyorogan': hyorogan, 'ration-hardtack': hardtack, 'ration-jerky': jerky,
             **{f'{job}-{gender}-{tone}': member_builder(job, gender, tone)
                for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES}}

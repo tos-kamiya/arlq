@@ -326,16 +326,24 @@ Rogue の服とズボンは青みのある黒に近い色にし、縁の光で�
 - `build-robot-iris.py` に `-- --v2` を付けると Iris.v2 を作り、通常の目だけを描く。`-- --out DIR` で書き出し先を変えられる。
 - `build-heroic.py` はメンバーのシーンに `iris2` として置き、全体プレビューの最後の行（ステージ7の行）にハールホーンと並べる。ダンジョンコアの破片6種類は全体プレビューには並べず（`OFF_GRID`）、1種類を `preview-terrain.py` の3行目で確かめる。`export-sprites.py` は通常の目だけを `robot-iris-v2.png` に書き出し、スプライトGUIは Iris.v2 をこの画像で描く。
 
+ステージ8の Iris.v3 は、同じ `build()` に `v3=True` を渡して作る。Iris.v2 と同じ形で、次だけが違う。
+
+- 兵糧は3つで、すべて弾帯のケースに入れる（`V3_CASE_ANGLES`）。小さい扉は付けない。
+- 扉があった右上、ベルトの上に、負傷した騎士を治療するポーションの入れ物を付ける（`build_potion_holder()`）。胴の丸みに沿った革のホルスターに真鍮の縁を付け、コルク栓をした赤いポーションの小瓶を3本立てて差す。小瓶は上半分が見え、ゲームでの大きさでも見えるよう、わずかに光らせる。
+- `build-robot-iris.py` に `-- --v3` を付けると Iris.v3 を作り、通常の目だけを描く。
+- `build-heroic.py` はメンバーのシーンに `iris3` として置き、全体プレビューの最後の行でハールホーンの次に並べる。`export-sprites.py` は `robot-iris-v3.png` に書き出し、スプライトGUIは Iris.v3 をこの画像で描く（ステージ8はまだ端末版だけで遊べる）。
+
 ```bash
 # ゲーム用の画像（メンバーのシーンから。手順は「キャラクター素材の再生成」）
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --group members
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --preview-only
 (cd dev-samples/3d-stage1/heroic && convert preview-angle60.png -quality 90 preview-angle60.jpg && rm preview-angle60.png)
-blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/export-sprites.py -- --only iris iris-joy iris-worry iris-panic iris-surprise iris-curious iris-idle iris2
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/export-sprites.py -- --only iris iris-joy iris-worry iris-panic iris-surprise iris-curious iris-idle iris2 iris3
 .venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/characters/robot-iris*.png
 # 確認用の画像（単体のモデルから。約2分）
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-robot-iris.py
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-robot-iris.py -- --v2
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-robot-iris.py -- --v3
 sh dev-samples/3d-stage1/robot-iris/preview-expressions.sh
 sh dev-samples/3d-stage1/robot-iris/preview-with-player.sh
 ```

@@ -219,6 +219,12 @@ class Parts:
                              rim_strength=.15)
         self.tin = material('Iris.v2 olive tin case', (.20, .25, .10), .45, .5, rim=(.8, .9, .7),
                             rim_strength=.2)
+        # Iris.v3's potion holder: red potion in clear glass, glowing a
+        # little so it reads at the game's size, and cork stoppers.
+        self.potion = see_through(material('Iris.v3 potion', (.55, .02, .05), .15,
+                                           emission=(1.0, .05, .10), strength=0.7,
+                                           rim=(1.0, .5, .5), rim_strength=.3, coat=.6), 0.95)
+        self.cork = material('Iris.v3 cork', (.45, .30, .16), .8)
 
 
 P = None    # the Parts of the robot being built
@@ -418,9 +424,10 @@ def belt_z(x):
     return BELT_MID - BELT_SLOPE * x
 
 
-def build_bandolier():
-    """The belt round the body and its four ration cases, each held across
-    the belt by a loop, with brass caps on both ends."""
+def build_bandolier(angles=CASE_ANGLES):
+    """The belt round the body and its ration cases (one at each of
+    angles), each held across the belt by a loop, with brass caps on both
+    ends."""
     steps = 96
     bm = bmesh.new()
     rings = []
@@ -444,7 +451,7 @@ def build_bandolier():
     obj = bpy.data.objects.new('Iris.v2 bandolier', mesh)
     bpy.context.collection.objects.link(obj)
     place(obj, P.belt, name='Iris.v2 bandolier')
-    for degrees in CASE_ANGLES:
+    for degrees in angles:
         a = math.radians(degrees)
         normal = Vector((math.sin(a), -math.cos(a), 0))
         along = Vector((math.cos(a), math.sin(a), -BELT_SLOPE * math.cos(a))).normalized()
@@ -459,6 +466,42 @@ def build_bandolier():
                       CASE_R + 0.006, P.brass, 24), 0.004)
         bevel(rod('Iris.v2 ration case loop', centre - axis * BELT_HALF * 0.8,
                   centre + axis * BELT_HALF * 0.8, CASE_R + 0.008, P.belt, 24), 0.006)
+
+
+# Iris.v3 (Stage 8) carries three rations, all in cases on the bandolier
+# (no small locker), and above the belt on her right a holder of potions
+# for the wounded knight: a leather holster bent round the body with a
+# brass rim, three corked vials standing in it, their tops showing.
+V3_CASE_ANGLES = (-62, -24, 14)
+HOLDER_ANGLE = math.radians(36)
+HOLDER_Z = FLOAT + 0.50     # the holster's foot
+HOLDER_H = 0.08
+HOLDER_HALF = 0.11
+VIAL_R = 0.034
+VIAL_OUT = 0.042            # the vials' axes off the body surface
+VIAL_H = 0.19
+VIAL_STEP = 0.072           # between the vials, across the front
+
+
+def build_potion_holder():
+    centre = HOLDER_ANGLE
+    curved_panel('Iris.v3 potion holder back', HOLDER_HALF, HOLDER_Z - 0.01,
+                 HOLDER_Z + HOLDER_H + 0.04, 0.02, 0.0, 0.010, P.belt, centre)
+    curved_panel('Iris.v3 potion holster', HOLDER_HALF, HOLDER_Z, HOLDER_Z + HOLDER_H, 0.02,
+                 0.006, VIAL_OUT + VIAL_R + 0.012, P.belt, centre)
+    curved_panel('Iris.v3 potion holster rim', HOLDER_HALF + 0.004, HOLDER_Z + HOLDER_H - 0.014,
+                 HOLDER_Z + HOLDER_H + 0.002, 0.006, 0.004, VIAL_OUT + VIAL_R + 0.018, P.brass,
+                 centre)
+    for k in (-1, 0, 1):
+        a = centre + k * VIAL_STEP / (BODY_R + VIAL_OUT)
+        x, y, _ = on_surface(BODY_R, a, 0, VIAL_OUT)
+        z0 = HOLDER_Z + 0.01
+        cylinder('Iris.v3 potion vial', VIAL_R, z0, z0 + VIAL_H * 0.72, P.potion, 24, x, y,
+                 edge=0.008)
+        cylinder('Iris.v3 potion neck', VIAL_R * 0.55, z0 + VIAL_H * 0.72, z0 + VIAL_H * 0.86,
+                 P.potion, 16, x, y)
+        cylinder('Iris.v3 potion cork', VIAL_R * 0.62, z0 + VIAL_H * 0.84, z0 + VIAL_H,
+                 P.cork, 16, x, y, edge=0.004)
 
 
 def build_arm(side):
@@ -670,19 +713,24 @@ def show_expression(objects, name):
             obj.hide_render = obj['iris_expression'] != name
 
 
-def build(x=0.0, y=0.0, body_col=None, glow_col=None, v2=False):
+def build(x=0.0, y=0.0, body_col=None, glow_col=None, v2=False, v3=False):
     """Build Iris standing at (x, y) and return its objects. Its parts go
     into body_col and its glowing parts into glow_col (the scene's own
     collection by default); only the neutral eyes render. With v2, build
     Iris.v2 instead: the bandolier of ration cases, a small locker for
-    one more ration above it in place of the tall door, and smaller eyes."""
+    one more ration above it in place of the tall door, and smaller eyes.
+    With v3, build Iris.v3: as Iris.v2 but with three ration cases and a
+    potion holder in place of the small locker."""
     global P
     scene_col = bpy.context.scene.collection
     P = Parts(body_col or scene_col, glow_col or scene_col)
     start = set(bpy.data.objects)
     build_canister()
     build_antenna()
-    if v2:
+    if v3:
+        build_bandolier(V3_CASE_ANGLES)
+        build_potion_holder()
+    elif v2:
         build_bandolier()
         build_door(FLOAT + 0.545, FLOAT + 0.67, 0.065, math.radians(18))
     else:
@@ -690,7 +738,7 @@ def build(x=0.0, y=0.0, body_col=None, glow_col=None, v2=False):
     build_arm(-1)
     build_arm(1)
     floor = build_hover()
-    build_eyes(V2_EYE_SIZE if v2 else 1.0)
+    build_eyes(V2_EYE_SIZE if v2 or v3 else 1.0)
     objects = set(bpy.data.objects) - start
     # Shrink everything to SCALE, lift it to HOVER_Z, lean it back by
     # FACE_TILT and move it to (x, y); the floor glow stays on the floor.
