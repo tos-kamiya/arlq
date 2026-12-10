@@ -1,5 +1,13 @@
 # ARLQ Release Notes
 
+## 6.15.1 - 2026-12-10
+
+- Fix Stage 8 Hurlhorn (`h'` / `h''`) throws flying over the Juggernaut:
+  throws now stop just before the Juggernaut's 2×2 cells.
+- In Stage 8, allow the Juggernaut to break the bridgehead into rubble
+  (`:`), disabling its LP recovery and ration refill once destroyed, and
+  change the Juggernaut's movement start turn from 300 to 250.
+
 ## 6.15.0 - 2026-12-10
 
 - In Stage 7 (and the Stage 8 prototype), Hurlhorn (`h'`) throws now fly
