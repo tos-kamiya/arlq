@@ -5703,7 +5703,7 @@ def fairy_seer(x, y, tone, gender='female'):
 def mason(x, y, tone, gender='male'):
     """Mason (M), a Stage 8 member: a stonemason who raises barricades for
     the party, sturdily built, dressed as a working craftsman of old: a
-    loose olive green tunic with short sleeves to the elbow, belted with
+    loose madder red tunic, its skirt below the belt dark indigo, with short sleeves to the elbow, belted with
     brown leather over black trousers, dark leather boots, a dark felt cap
     over short hair and, for the man, a short full beard. A chisel and a leather pouch
     hang at the belt. One hand holds a hammer with a squared block head,
@@ -5716,8 +5716,12 @@ def mason(x, y, tone, gender='male'):
     """
     male = gender == 'male'
     broad = 1.0 if male else 0.95  # her shoulders' spread
-    tunic = material('Mason olive tunic', (0.16, 0.17, 0.075), 0.0, 0.7,
-                     rim=(0.85, 0.9, 0.6), rim_strength=0.55)
+    tunic = material('Mason madder red tunic', (0.42, 0.055, 0.035), 0.0, 0.7,
+                     rim=(1.0, 0.7, 0.6), rim_strength=0.55)
+    # The tunic's skirt below the belt in a quieter dark indigo, so the red
+    # stays on the chest and sleeves.
+    skirt = material('Mason indigo tunic skirt', (0.035, 0.045, 0.10), 0.0, 0.75,
+                     rim=(0.6, 0.65, 0.85), rim_strength=0.6)
     trousers = material('Mason black trousers', (0.035, 0.035, 0.04), 0.0, 0.7,
                         rim=(0.55, 0.6, 0.75), rim_strength=0.7)
     boots = material('Mason dark leather boots', (0.10, 0.06, 0.03), 0.0, 0.55,
@@ -5844,7 +5848,7 @@ def mason(x, y, tone, gender='male'):
                                  (x + 0.06, y - 0.13, 0.975)], [0.018, 0.022, 0.018], hair,
              sides=8, smooth=True)
 
-    elf_figure(x, y, 'Mason', tunic, skin, eye, body, head, skirt=(0.225, 0.21, 0.19),
+    elf_figure(x, y, 'Mason', skirt, skin, eye, body, head, skirt=(0.225, 0.21, 0.19), torso=tunic,
                skirt_z=(0.32, 0.45, 0.58), ears=False,
                body_radii=[(rx * (1.0 if male else 0.93), ry) for rx, ry in
                            ((0.19, 0.15), (0.235, 0.175), (0.225, 0.165), (0.095, 0.085))],
