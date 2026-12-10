@@ -173,6 +173,9 @@ JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
 # The Stage 8 draw options the Pyglet frontend does not take.
 STAGE8_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
                     'barricade_glyphs')
+# The count of Stage 8's Knights in the party, as large as the messages shown
+# beside the player, starts this many cell widths right of the Knight's cell.
+PARTY_COUNT_X = 0.7
 IRIS_SPRITE = 'robot-iris'
 SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # Stage 7's Iris.v2 shares Iris's glyph but wears a bandolier of ration cases.
@@ -393,6 +396,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _seam_stairs = False
     # Whether Knights waiting to be met are drawn wounded (Stage 8).
     _wounded_knights = False
+    # Stage 8's Knights in the party, drawn as one with this count beside it.
+    _party_knights = 0
     # The window's height before Stage 7's two-floor view grew it.
     _floor_pair_restore_height = None
 
@@ -703,6 +708,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # Stage 7's stairs in the shared edge rows are drawn straight.
         self._seam_stairs = kwargs.get('stage_num') == 7
         self._wounded_knights = kwargs.get('stage_num') == 8
+        self._party_knights = (ui_display.stage8_knights(player)
+                               if kwargs.get('stage_num') == 8 and player is not None else 0)
         self._floor_depth_shade = floor_depth_shade(kwargs.get('stage_num'), kwargs.get('view_floor'))
         theme = STAGE_TERRAIN_THEMES.get(kwargs.get('stage_num'), 'ruins')
         if theme != self._terrain_theme and theme in self._theme_images:
@@ -1980,6 +1987,38 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                               follower=glyph.tone == 'member')
         finally:
             self._enlarge_neighbors = True
+        if (glyph.tone == 'member' and glyph.member_role == d.MEMBER_KNIGHT
+                and self._party_knights >= 2):
+            self._draw_party_count((glyph.x, glyph.y), self._party_knights)
+
+    def _party_count_font(self):
+        """The font of the messages shown beside the player (see
+        _draw_player_status_popup()), as (name, size)."""
+        scale = self._status_font_scale() * MESSAGE_FONT_SIZE_SCALE
+        if self._hud_font is not None:
+            name, size = self._hud_font
+            return name, size * scale
+        return self.font_name, self._scaled_text_size(scale)
+
+    def _draw_party_count(self, pos, count):
+        """How many Knights the one following stands for: a number like the
+        messages beside the player, from the lower right of its cell, like
+        the terminal's digit after the K."""
+        x, y = pos
+        font_name, font_size = self._party_count_font()
+        left = self._field_col_x(x) + self.cell_size_x * PARTY_COUNT_X
+        bottom = self._draw_top - (y + 1) * self.cell_size_y
+        group = self._row_group(y, 'familiar-front')
+        text = str(count)
+        text_color = (*self._display_color(COLOR_MAP['default']), 255)
+        self._draw_object(
+            ('party-count', text, font_name, font_size, left, bottom, text_color, id(group)),
+            lambda: pyglet.text.Label(
+                text, font_name=font_name, font_size=font_size, weight='bold',
+                x=left, y=bottom, anchor_x='left', anchor_y='bottom',
+                color=text_color, batch=self._text_batch, group=group,
+            ),
+        )
 
     def _loop_trail_group(self, y):
         return self._row_group(y, 'mark')

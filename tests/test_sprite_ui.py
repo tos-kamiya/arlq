@@ -2656,6 +2656,20 @@ def test_stage8_waiting_knight_lies_wounded_and_still(bob_ui, stage8, tone, woun
     assert bool(bob_ui._bobbing) is (tone == 'member_waiting' and not wounded)
 
 
+@pytest.mark.parametrize('knights, badge', [(1, False), (3, True)])
+def test_stage8_following_knight_shows_the_knights_count(bob_ui, monkeypatch, knights, badge):
+    counts = []
+    monkeypatch.setattr(bob_ui, '_draw_party_count', lambda pos, count: counts.append((pos, count)))
+    bob_ui._party_knights = knights
+    bob_ui._member_variants = {'K': 'knight-n', 'M': 'mason-f'}
+    bob_ui._member_skins = dict.fromkeys(sprite_funcs.MEMBER_SPRITES, 'm')
+    bob_ui._draw_member(display.FieldGlyph(4, 5, 'K', 'member', member_role=d.MEMBER_KNIGHT))
+    bob_ui._draw_member(display.FieldGlyph(5, 5, 'M', 'member', member_role=d.MEMBER_MASON))
+    bob_ui._draw_member(display.FieldGlyph(6, 5, 'K', 'member_waiting',
+                                           member_role=d.MEMBER_KNIGHT))
+    assert counts == ([((4, 5), 3)] if badge else [])
+
+
 def test_player_hops_but_following_fairy_stays(bob_ui, monkeypatch):
     monkeypatch.setattr(bob_ui, '_player_sprite', lambda player: '@')
     monkeypatch.setattr(bob_ui, '_draw_lp_gauge', lambda *args: None)

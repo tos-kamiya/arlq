@@ -784,9 +784,6 @@ class BlessedUI(BlessedSettingsMixin):
             x += self.term.length(text)
 
         add(ui_display.status_prefix(player, stage_num, turn, game_start_turn))
-        if stage_num == 8:
-            knights = sum(member.role == d.MEMBER_KNIGHT for member in player.members)
-            add(f"K: {knights}/{d.STAGE8_TOTAL_KNIGHTS}  ")
         add(f"LP: {int(player.lp)} ")
         rations = ui_display.iris_rations_left(player)
         if rations:

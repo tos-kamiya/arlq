@@ -1926,6 +1926,8 @@ class PygletUI(PygletSettingsMixin):
                 (glyph.x, glyph.y), glyph.char, self._tone_color(glyph.tone, glyph.dim), bold=glyph.bold
             )
 
+        party_glyphs = (ui_display.stage8_party_members(player) if stage_num == 8
+                        else ui_display.member_glyphs(player))
         drawing_entities = ui_display.entities_for_drawing(entities)
         entity_glyphs = []
         if show_entities:
@@ -1959,7 +1961,7 @@ class PygletUI(PygletSettingsMixin):
             occupied.add((px, py))
             if player.fairy is not None and px + 1 < d.FIELD_WIDTH:
                 occupied.add((px + 1, py))
-            occupied.update((glyph.x, glyph.y) for glyph in ui_display.member_glyphs(player))
+            occupied.update((glyph.x, glyph.y) for glyph in party_glyphs)
             wall_break = ui_display.player_wall_break_glyph(player)
             if wall_break is not None:
                 occupied.add((wall_break.x, wall_break.y))
@@ -1993,7 +1995,7 @@ class PygletUI(PygletSettingsMixin):
             paint(glyph)
 
         if not floor_view:
-            for glyph in ui_display.member_glyphs(player):
+            for glyph in party_glyphs:
                 paint(glyph)
             self._draw_player_wall_break_glyph(player)
             if player.status_popup and player.status_popup_ticks > 0:

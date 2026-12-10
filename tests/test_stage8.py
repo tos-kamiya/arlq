@@ -979,3 +979,19 @@ def test_juggernaut_breaks_bridgehead_into_rubble_and_disables_recovery(partial)
     floors[1].entities.append(iris)
     stage7.return_waiting_iris(floors, player, 0)
     assert iris in floor.entities and iris not in floors[1].entities
+
+
+def test_stage8_party_is_drawn_as_iris_one_knight_and_the_mason():
+    from arlq import display
+    player = d.Player(10, 5, 100, 90)
+    player.members.extend([
+        d.PartyMember(9, 5, d.MEMBER_IRIS_V3), d.PartyMember(8, 5, d.MEMBER_MASON),
+        d.PartyMember(7, 5, d.MEMBER_KNIGHT), d.PartyMember(7, 5, d.MEMBER_KNIGHT),
+        d.PartyMember(6, 5, d.MEMBER_KNIGHT),
+    ])
+    glyphs = display.stage8_party_members(player)
+    assert [(g.x, g.y, g.member_role) for g in glyphs] == [
+        (9, 5, d.MEMBER_IRIS_V3), (8, 5, d.MEMBER_KNIGHT), (7, 5, d.MEMBER_MASON)]
+    assert display.stage8_knights(player) == 3
+    assert f"K: 3/{d.STAGE8_TOTAL_KNIGHTS}  " in display.status_prefix(player, 8, 0)
+    assert "K: 3/" not in display.status_prefix(player, 7, 0)
