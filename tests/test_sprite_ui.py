@@ -2638,6 +2638,24 @@ def test_waiting_members_hop_and_followers_stay(bob_ui, tone, role, bobs):
     assert bool(bob_ui._bobbing) is bobs
 
 
+@pytest.mark.parametrize('stage8, tone, wounded', [
+    (True, 'member_waiting', True),
+    (True, 'member', False),
+    (False, 'member_waiting', False),
+])
+def test_stage8_waiting_knight_lies_wounded_and_still(bob_ui, stage8, tone, wounded):
+    bob_ui._wounded_knights = stage8
+    bob_ui._member_variants = {'K': 'knight-n'}
+    bob_ui._member_skins = dict.fromkeys(sprite_funcs.MEMBER_SPRITES, 'd')
+    bob_ui._draw_member(display.FieldGlyph(4, 5, 'K', tone, member_role=d.MEMBER_KNIGHT))
+    key = 'knight-wounded-d' if wounded else 'knight-n-d'
+    assert bob_ui._drawables[0].image is (
+        bob_ui._sprite_images[key] if tone == 'member_waiting'
+        else bob_ui._follower_image(key))
+    # A wounded Knight does not hop like the others waiting to be met.
+    assert bool(bob_ui._bobbing) is (tone == 'member_waiting' and not wounded)
+
+
 def test_player_hops_but_following_fairy_stays(bob_ui, monkeypatch):
     monkeypatch.setattr(bob_ui, '_player_sprite', lambda player: '@')
     monkeypatch.setattr(bob_ui, '_draw_lp_gauge', lambda *args: None)

@@ -201,6 +201,11 @@ MEMBER_SKINS = ('l', 'm', 'd')
 SPRITE_FILES.update({f'{name}-{skin}': f'{name}-{skin}.png'
                      for names in MEMBER_SPRITES.values() for name in names
                      for skin in MEMBER_SKINS})
+# Stage 8's Knights waiting to be met lie wounded on their backs, in the
+# skin tone the standing Knight has.
+WOUNDED_KNIGHT_SPRITE = 'knight-wounded'
+SPRITE_FILES.update({f'{WOUNDED_KNIGHT_SPRITE}-{skin}': f'{WOUNDED_KNIGHT_SPRITE}-{skin}.png'
+                     for skin in MEMBER_SKINS})
 SPRITE_NAMES = {
     '@': 'Player', 'a': 'Amoeba', 'A': 'Rare Amoeba', 'b': 'Bison',
     'B': 'Buffalo', 'c': 'Chimera', 'C': 'Rare Chimera', 'd': 'Komodo Dragon',
@@ -227,6 +232,7 @@ SPRITE_NAMES.update({f'{name}-{skin}': role
                      for skin in MEMBER_SKINS})
 SPRITE_NAMES.update({f'shard{k}': SPRITE_NAMES['shard'] for k in range(1, SHARD_VARIANTS)})
 SPRITE_NAMES[CAT_SPRITE] = d.MEMBER_YAWNING_CAT
+SPRITE_NAMES.update({f'{WOUNDED_KNIGHT_SPRITE}-{skin}': d.MEMBER_KNIGHT for skin in MEMBER_SKINS})
 SPRITE_NAMES[IRIS_SPRITE] = d.MEMBER_IRIS
 SPRITE_NAMES[IRIS_V2_SPRITE] = d.MEMBER_IRIS_V2
 SPRITE_NAMES[IRIS_V3_SPRITE] = d.MEMBER_IRIS_V3
@@ -385,6 +391,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _player_hidden = False
     stairs_under_checkpoint = True
     _seam_stairs = False
+    # Whether Knights waiting to be met are drawn wounded (Stage 8).
+    _wounded_knights = False
     # The window's height before Stage 7's two-floor view grew it.
     _floor_pair_restore_height = None
 
@@ -694,6 +702,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._player_facing = 'down'
         # Stage 7's stairs in the shared edge rows are drawn straight.
         self._seam_stairs = kwargs.get('stage_num') == 7
+        self._wounded_knights = kwargs.get('stage_num') == 8
         self._floor_depth_shade = floor_depth_shade(kwargs.get('stage_num'), kwargs.get('view_floor'))
         theme = STAGE_TERRAIN_THEMES.get(kwargs.get('stage_num'), 'ruins')
         if theme != self._terrain_theme and theme in self._theme_images:
@@ -1951,6 +1960,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                IRIS_V3_SPRITE if glyph.member_role == d.MEMBER_IRIS_V3 else
                IRIS_SPRITE if glyph.char == 'I' else
                f'{name}-{self._member_skins[glyph.char]}' if name else None)
+        waiting = glyph.tone == 'member_waiting'
+        wounded = (f'{WOUNDED_KNIGHT_SPRITE}-{self._member_skins[glyph.char]}'
+                   if self._wounded_knights and waiting
+                   and glyph.member_role == d.MEMBER_KNIGHT else None)
+        if wounded in self._sprite_images:
+            key = wounded
         if key not in self._sprite_images:
             return super()._draw_member(glyph)
         color = self._tone_color('default')
@@ -1958,10 +1973,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._enlarge_neighbors = False
         try:
             # Followers stay still, smaller and with a faded outline; members
-            # waiting to be met hop.
+            # waiting to be met hop, but for wounded Knights lying down.
             self._draw_sprite((glyph.x, glyph.y), key, color,
                               disc_scale=0.0 if glyph.tone == 'member' else 1.0,
-                              bob=glyph.tone == 'member_waiting',
+                              bob=waiting and key != wounded,
                               follower=glyph.tone == 'member')
         finally:
             self._enlarge_neighbors = True

@@ -291,7 +291,7 @@ Rogue の服とズボンは青みのある黒に近い色にし、縁の光で�
 
 ### ステージ8の負傷したナイト
 
-ステージ8用に、負傷して仰向けに倒れたナイト（キー `knight-wounded-l` / `-m` / `-d`、画像 `knight-wounded-*.png`）を作る。全体プレビューには並べない（`OFF_GRID`）。ゲームにはまだ組み込んでいない。
+ステージ8用に、負傷して仰向けに倒れたナイト（キー `knight-wounded-l` / `-m` / `-d`、画像 `knight-wounded-*.png`）を作る。全体プレビューには並べない（`OFF_GRID`）。スプライト版GUIは、ステージ8でまだ合流していないナイトを、立ち姿と同じ肌の色のこの画像で描き、ほかの合流前の仲間のようには跳ねさせない（`sprite_funcs.py` の `WOUNDED_KNIGHT_SPRITE`）。合流したナイトは立ち姿で描く。
 
 - 立ち姿のナイトは従来どおり部品を直接置いて作る（縦に伸ばし、頭を後ろへ傾ける）。`knight(x, y, tone, pose='wounded')` のときだけ、プレイヤーの甲冑（`rigged-armor/`）と同じように骨格を組み、各部品をボーンに固定して（メッシュ自体は曲げない）関節を回す。共通の `heavy_armor_figure()` の `pose` 引数、`bone_rig()`、`tag_bone()`、`pose_parts()` で行う。
 - ボーンは `pelvis`、`chest`、`head`、`thigh` / `shin` / `foot`、`upper_arm` / `forearm` / `hand`（それぞれ `.L` / `.R`。`L` は本人の左）。関節は立ち姿の部品の位置（股・膝・足首、肩・肘・手）に置く。
