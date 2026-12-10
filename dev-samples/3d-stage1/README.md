@@ -380,6 +380,26 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 - 出力先は環境変数 `DUNGEON_CORE_OUT` で変えられる（試作をアセットに上書きせずに見るとき）。
 - 見え方は `preview-terrain.py`（上記）の右端で確かめる。
 
+### ステージ8のジャガーノート
+
+ステージ8のジャガーノート（CLIでは2×2マスの `N`）の試作。`build-juggernaut.py` で、画像 `src/arlq/assets/juggernaut/juggernaut-{down,up,left,right}.png` と `juggernaut.json` を作る。まだゲームでは使っていない（ステージ8はGUIに未対応）。カメラと輪郭線はダンジョンコアと同じ。
+
+```bash
+blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-juggernaut.py
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/juggernaut/*.png
+```
+
+- 黒いお饅頭のような低い半球で、底はほぼ平ら。表面をノイズでゆるく波打たせる。艶のある黒で、輪郭に近いほど紫のつやが出る。
+- 皮の一部（ボロノイの境界のうち、ゆるいノイズが高いところ）に、ダンジョンコアと同じ紫の細いひびが光る。下ほど強く光る。
+- 進行方向に、蜘蛛の目を模した赤く光る目が4つある。中央に大きな目が2つ、その両横の少し上に小さな目が2つ（`EYES`）。
+- 体のまわりに、黒いモヤを体積として漂わせる。皮のすぐ外が最も濃く、外へ薄くなるまだらな煙で、わずかに紫に光る。地面より下には出さない。
+- モヤのメッシュが体を囲むため、体に外側の輪郭（external contour）ができない。そのため輪郭線は体のシルエットから描く。
+- 1つのモデルを鉛直軸のまわりに回して4方向を書き出す。カメラと照明は固定するので、陰影は他のキャラクターと揃う。60度の見下ろしなので、上向き（奥向き）でも体の上の縁から目が少しのぞく。
+- 1マスの幅が1単位。本体は2マスの幅で、足元の原点は4マスが接する点。`juggernaut.json` の `cells` は画像の幅（マス単位。モヤを含めて切れない幅にし、原点を中央に置く）。`under` と `overhang` は、2×2の南端より南、北端より北へのはみ出し。
+- 光の差分画像 `juggernaut-*-light.png` も書き出す（`light_layer.py`）。中の点光源を消し、ひび・目・モヤの発光を0にしてもう一度描く。
+- `-- --quick` を付けると、サンプル数を減らし、光の差分画像を省く（見た目の試行用。12スレッドで約1分半。通常は約7分）。
+- 出力先は環境変数 `JUGGERNAUT_OUT` で変えられる（試作をアセットに上書きせずに見るとき）。
+
 ### 仲間の光の柱
 
 仲間（`n` `o`、今後の `p` `l` も同じ）は、モンスターと区別するため薄い緑の光の柱に囲まれて表示する。
