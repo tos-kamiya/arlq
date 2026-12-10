@@ -3718,15 +3718,18 @@ def heavy_armor_figure(x, y, prefix, mats, legs, body, head, girth=1.0, boot=1.0
 KNIGHT_HEAD_SCALE = 1.42 / 1.70
 
 
-def knight_collar(x, y, plate, red, trim):
-    """A large plate collar (gorget) over the top of the breastplate, after
-    a suit of armour the user showed: it closes round the neck and flares
-    out over the chest and shoulders, dipping to a blunt point in front and
-    rising a little at the back, with a dark lame line across it and a red
-    edge at the bottom."""
+def armor_collar(x, y, prefix, plate, red, trim, girth=1.05):
+    """A large plate collar (gorget) over the top of the breastplate of the
+    Knight and the Guardian, after a suit of armour the user showed: it
+    closes round the neck and flares out over the chest and shoulders,
+    dipping to a blunt point in front and rising a little at the back, with
+    a dark lame line across it and a red edge at the bottom. Its flare is
+    sized for the Knight's `girth` (heavy_armor_figure()) and widens with it;
+    the neck stays one size."""
     # (height, half-width, half-depth, extra dip in front)
-    rings = [(0.575, 0.27, 0.205, 0.05), (0.62, 0.255, 0.195, 0.03),
-             (0.665, 0.205, 0.155, 0.01), (0.70, 0.135, 0.118, 0.0),
+    widen = girth / 1.05
+    rings = [(0.575, 0.27 * widen, 0.205 * widen, 0.05), (0.62, 0.255 * widen, 0.195 * widen, 0.03),
+             (0.665, 0.205 * widen, 0.155 * widen, 0.01), (0.70, 0.135, 0.118, 0.0),
              (0.73, 0.12, 0.105, 0.0)]
     count = 32
 
@@ -3742,14 +3745,14 @@ def knight_collar(x, y, plate, red, trim):
     vertices = [point(*ring, k) for ring in rings for k in range(count)]
     faces = [(r * count + k, r * count + (k + 1) % count, (r + 1) * count + (k + 1) % count,
               (r + 1) * count + k) for r in range(len(rings) - 1) for k in range(count)]
-    collar = mesh_object('Knight collar', vertices, faces, plate, True)
+    collar = mesh_object(prefix + ' collar', vertices, faces, plate, True)
     solid = collar.modifiers.new('Plate thickness', 'SOLIDIFY')
     solid.thickness = 0.012
     collar.modifiers.new('Smooth plate', 'SUBSURF').levels = 1
     for ring, mat, radius in ((rings[0], red, 0.014), (rings[2], trim, 0.008)):
         z, rx, ry, dip = ring
         edge = [point(z, rx + 0.004, ry + 0.004, dip, k) for k in range(count + 1)]
-        tube('Knight collar edge', edge, [radius] * len(edge), mat, sides=8, smooth=True)
+        tube(prefix + ' collar edge', edge, [radius] * len(edge), mat, sides=8, smooth=True)
 
 
 # The wounded Knight of Stage 8, lying on its back (see knight()): per bone,
@@ -3787,16 +3790,15 @@ def knight(x, y, tone, pose=None):
     the player but with no cloak and no shield: one great sword held
     straight up in the right hand (screen left), the left fist on the hip. The
     helm is open in front and carries a short red plume. Red accents (plume,
-    belt, the collar's edge, grip) are shared with the Guardian (whose
-    pauldrons have the red edges instead) in place of an emblem. `tone` picks one of `MEMBER_SKINS`.
+    belt, the collar's edge, grip) are shared with the Guardian in place of
+    an emblem. `tone` picks one of `MEMBER_SKINS`.
 
     `pose='wounded'` builds it on its skeleton instead (heavy_armor_figure())
     in KNIGHT_WOUNDED_POSE and lays it on its back on the floor, centred on
     (x, y), for Stage 8's wounded Knights: without its sword, eyes closed.
-    It wears a plate collar (knight_collar()), whose red edge replaces the
-    pauldrons' (the Guardian keeps those), and its pauldrons are fuller
-    (less flat) than the Guardian's. The wounded Knight's right gauntlet is
-    smaller.
+    Like the Guardian, it wears a plate collar (armor_collar()), whose red
+    edge replaces the pauldrons', and full (not flat) pauldrons. The
+    wounded Knight's right gauntlet is smaller.
     """
     mats = heavy_armor_materials(tone)
     plate, trim, red = mats[:3]
@@ -3825,7 +3827,7 @@ def knight(x, y, tone, pose=None):
         sphere('Knight right gauntlet', tuple(hand), (0.08 if pose is None else 0.065,) * 3,
                trim, 16)
         tag_bone(start, 'hand.R')
-        knight_collar(x, y, plate, red, trim)
+        armor_collar(x, y, 'Knight', plate, red, trim)
         sword_start = set(bpy.data.objects)
         ahead = Vector((0, 0, 1))
         across = Vector((1, 0, 0))
@@ -3907,12 +3909,14 @@ def guardian(x, y, tone):
     the body, whose two ends bend back a little toward the body, like the
     bracket "〔" seen from above; straight edges and corners so shields would
     join without gaps. No weapon and no cloak. Heavy steel boots (proof
-    against caltrops). `tone` picks one of `MEMBER_SKINS`.
+    against caltrops). The Knight's plate collar and full pauldrons.
+    `tone` picks one of `MEMBER_SKINS`.
     """
     mats = heavy_armor_materials(tone)
     plate, trim, red = mats[:3]
 
     def body(x, y, radius):
+        armor_collar(x, y, 'Guardian', plate, red, trim, girth=1.15)
         # Both arms reach forward to the shield's grips.
         for side in (-1, 1):
             elbow = (x + side * (radius + 0.06), y - 0.18, 0.46)
@@ -3923,7 +3927,7 @@ def guardian(x, y, tone):
     heavy_armor_figure(x, y, 'Guardian', mats, [
         ((x + side * 0.11, y, 0.36), (x + side * 0.19, y - 0.04, 0.20),
          (x + side * 0.15, y, 0.06)) for side in (-1, 1)], body, lambda x, y: None,
-        girth=1.15, boot=1.4)
+        girth=1.15, boot=1.4, pauldron_edges=False, pauldron_height=0.10)
     # The shield is built after the stretch, so it stays broad. Seen from
     # above it is a flat board with both ends bent back toward the body;
     # it faces straight ahead, leaned back a little toward the camera. Seen
