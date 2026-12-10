@@ -290,9 +290,16 @@ DECOR_BRIDGEHEAD_PREFIX: str = "bridgehead:"
 DECOR_FALLEN_ROCKS: str = "fallen rocks"  # below a pit on the floor above
 # Stage 8: what is left where the Juggernaut broke a wall or a barricade, and
 # of the bridgehead (with its part's character, as for DECOR_BRIDGEHEAD_PREFIX).
-# The cell is plain floor; the terminal marks it with ":".
-DECOR_RUBBLE: str = "rubble"
+# The cell is plain floor; the terminal marks it with ":". The rubble keeps
+# its look (see rubble_look()), as "rubble:a".
+DECOR_RUBBLE_PREFIX: str = "rubble:"
 DECOR_BRIDGEHEAD_RUINS_PREFIX: str = "bridgehead ruins:"
+def rubble_look(x: int, y: int) -> str:
+    """The look of Stage 8 rubble on cell (x, y): 'a' or 'b', so that the
+    two cells the Juggernaut breaks side by side differ."""
+    return "ab"[(x + y) % 2]
+
+
 # Stage 8: a barricade the Mason built, with its look (see barricade_look()).
 DECOR_BARRICADE_PREFIX: str = "barricade:"
 

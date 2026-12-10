@@ -400,7 +400,7 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 - 出力先は環境変数 `BRIDGEHEAD_OUT` で変えられる（試作をアセットに上書きせずに見るとき）。
 - 見え方は `preview-terrain.py`（上記）の右端で確かめる。
 
-ステージ8でジャガーノートに壊された拠点の残骸は、同じスクリプトに `-- --ruins` を付けて作る。画像 `bridgehead-ruins.png` と `bridgehead-ruins.json`（形式は `bridgehead.json` と同じ）を書き出す。ゲームは拠点の2マスの床の装飾を `bridgehead ruins:/` と `bridgehead ruins:\` にするが、スプライトGUIはまだこの画像を描かない。
+ステージ8でジャガーノートに壊された拠点の残骸は、同じスクリプトに `-- --ruins` を付けて作る。画像 `bridgehead-ruins.png` と `bridgehead-ruins.json`（形式は `bridgehead.json` と同じ）を書き出す。ゲームは拠点の2マスの床の装飾を `bridgehead ruins:/` と `bridgehead ruins:\` にし、スプライト版GUIはこの画像を拠点と同じく2つに分けて、`bridgehead-ruins.json` の置き方で描く。視野の外では暗くする。
 
 ```bash
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py -- --ruins
@@ -482,7 +482,7 @@ PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-barricade.py [OUT.
 
 ### ステージ8の壁の残骸
 
-ステージ8でジャガーノートが壁や防壁を壊した跡（CLIでは `:`）の試作。`build-rubble.py` で、画像 `src/arlq/assets/rubble/rubble-{a,b}.png` を作る。まだゲームでは使っていない。
+ステージ8でジャガーノートが壁や防壁を壊した跡（CLIでは `:`）の試作。`build-rubble.py` で、画像 `src/arlq/assets/rubble/rubble-{a,b}.png` を作る。
 
 ```bash
 blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-rubble.py
@@ -492,9 +492,9 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 - 壁の跡にも防壁の跡にも同じ見た目を使う。白っぽいコンクリートの破片で、大きな塊6個（`CHUNKS`）と小さなかけら（`GRIT`）を、薄い白い粉塵の上に散らす。粉塵はマスの中央ほど濃い。
 - 塊は、箱の角を平面で数か所（`CUTS`）切り落とした形で、割れた面と角を持つ。塊ごとに色の濃さを変え、細かい凹凸を付ける。通れるマスなので、平たく低く置く。塊には細い輪郭線を付け、粉塵には付けない。
 - 崩落の岩（`pit/fallen-rocks.png`）と同じカメラ・照明・画像の範囲（マスの左右に0.25マス、北に0.25マス）で書き出す。着色せず、そのままの色で描く前提。
-- ジャガーノートは2マス並べて壊すので、散らし方の違う a と b を書き出す。マス (x, y) に `'ab'[(x + y) % 2]` を使えば、隣り合うマスが同じ形にならない。
+- ジャガーノートは2マス並べて壊すので、散らし方の違う a と b を書き出す。マス (x, y) に `'ab'[(x + y) % 2]` を使えば、隣り合うマスが同じ形にならない。ゲームは壁や防壁が壊れると、この種類（`defs.py` の `rubble_look()`）をマスのデコレーションに書き（`rubble:a`）、スプライト版GUIはそれを見て、崩落の岩と同じ置き方で、着色せずに描く（`sprite_terrain.py` の `TERRAIN_FILES`）。
 - `-- --quick` を付けるとサンプル数を減らす。出力先は環境変数 `RUBBLE_OUT` で変えられる。
-- `preview-rubble.py` で、ジャガーノートが横の壁を2マス壊して北へ抜け、開口の防壁の1つと縦の壁の2マスも壊れている様子を、ステージ8の床に描いた `heroic/preview-rubble.jpg` を作れる。部屋の南西には拠点の残骸（`bridgehead-ruins.png`）も、拠点と同じ置き方で2マスに置く。ゲームはまだ残骸を描かないので、画像は描画の後に重ねる。`--scale`、`BARRICADE_OUT`、`JUGGERNAUT_OUT` は `preview-barricade.py` と同じ。`BRIDGEHEAD_OUT` は `build-bridgehead.py` と同じ。
+- `preview-rubble.py` で、ジャガーノートが横の壁を2マス壊して北へ抜け、開口の防壁の1つと縦の壁の2マスも壊れている様子を、ステージ8の床に描いた `heroic/preview-rubble.jpg` を作れる。部屋の南西には拠点の残骸（`bridgehead-ruins.png`）も、拠点と同じ置き方で2マスに置く。画像は描画の後に重ねる（ゲームと同じ前後関係ではない）。`--scale`、`BARRICADE_OUT`、`JUGGERNAUT_OUT` は `preview-barricade.py` と同じ。`BRIDGEHEAD_OUT` は `build-bridgehead.py` と同じ。
 
 ```bash
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-rubble.py [OUT.jpg] [--scale S]

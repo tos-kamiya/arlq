@@ -26,7 +26,8 @@ TERRAIN_SIDE = 0.25
 TERRAIN_OVERHANG = {d.CHAR_STAIRS_UP: 0.5, d.CHAR_STAIRS_DOWN: 0.5,
                     'seam-up': 0.5, 'seam-down': 0.5,
                     d.CHAR_COLLAPSE: 0.25,
-                    d.DECOR_FALLEN_ROCKS: 0.25}
+                    d.DECOR_FALLEN_ROCKS: 0.25,
+                    'rubble-a': 0.25, 'rubble-b': 0.25}
 # Image key of the golem's rubble.
 ROCK_SPRITE = 'golem rock'
 # Field cells are wider than the text GUI's (13) so characters overflow

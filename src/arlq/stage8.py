@@ -64,7 +64,7 @@ def _barricade_site(floor: Floor, x: int, y: int) -> bool:
 
 
 def is_rubble(value: str) -> bool:
-    return value == d.DECOR_RUBBLE or value.startswith(d.DECOR_BRIDGEHEAD_RUINS_PREFIX)
+    return value.startswith((d.DECOR_RUBBLE_PREFIX, d.DECOR_BRIDGEHEAD_RUINS_PREFIX))
 
 
 class Construction:
@@ -121,7 +121,7 @@ class Construction:
                 stage7.open_seam(floors, index, (x, local_y))
             else:
                 floor.field[local_y][x] = CHAR_FLOOR
-                floor.decor[local_y][x] = d.DECOR_RUBBLE
+                floor.decor[local_y][x] = d.DECOR_RUBBLE_PREFIX + d.rubble_look(x, local_y)
                 floor.broken_walls.add((x, local_y))
                 changed_floors.add(index)
         for index in changed_floors:

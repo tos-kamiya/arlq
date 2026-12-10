@@ -352,6 +352,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _wall_tints = TERRAIN_THEMES['ruins'][4]
     _respawn_glows = frozenset()
     _bridgehead_light_images = {}
+    _bridgehead_ruins_images = {}
+    _bridgehead_ruins_placement = None
     _dungeon_core_light_images = {}
     _juggernaut_images = {}
     _juggernaut_light_images = {}
@@ -542,21 +544,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                 if (assets / filename).is_file()}
         bridgehead_path = assets / 'bridgehead' / 'bridgehead.png'
         if bridgehead_path.is_file():
-            placement = json.loads((bridgehead_path.parent / 'bridgehead.json').read_text())
-            self._bridgehead_under = placement['under']
-            self._bridgehead_height = 1 + placement['under'] + placement['overhang']
-            bridgehead = mipmapped(pyglet.image.load(str(bridgehead_path)))
-            # The image may reach past the two cells' sides; it is split at
-            # the line between them, and each part keeps its overhang.
-            left, right = placement.get('left', 0.0), placement.get('right', 0.0)
-            self._bridgehead_spans = {'/': (left, left + 1), '\\': (0.0, 1 + right)}
-            split = round(bridgehead.width * (left + 1) / (left + 2 + right))
-
-            def halves(image):
-                return {'/': image.get_region(0, 0, split, image.height),
-                        '\\': image.get_region(split, 0, image.width - split, image.height)}
-
-            self._bridgehead_images = halves(bridgehead)
+            (self._bridgehead_spans, self._bridgehead_under,
+             self._bridgehead_height), halves = self._bridgehead_halves(bridgehead_path)
+            self._bridgehead_images = halves(mipmapped(pyglet.image.load(str(bridgehead_path))))
             # The light its fire and crystal give, kept bright out of view.
             light_path = bridgehead_path.with_name('bridgehead-light.png')
             self._bridgehead_light_images = (
@@ -565,6 +555,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         else:
             self._bridgehead_images = {}
             self._bridgehead_light_images = {}
+        # Stage 8's ruins of the bridgehead, left where the Juggernaut broke it.
+        ruins_path = assets / 'bridgehead' / 'bridgehead-ruins.png'
+        self._bridgehead_ruins_images = {}
+        if ruins_path.is_file():
+            self._bridgehead_ruins_placement, halves = self._bridgehead_halves(ruins_path)
+            self._bridgehead_ruins_images = halves(
+                mipmapped(pyglet.image.load(str(ruins_path))))
         self._terrain_regions = {}
         core_dir = assets / 'dungeon-core'
         core_paths = {growth: core_dir / f'dungeon-core-{growth}.png'
@@ -2189,6 +2186,25 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._set_drawable_attribute(glow, 'scale_x', scale_x)
         self._set_drawable_attribute(glow, 'scale_y', scale_y)
         self._set_drawable_attribute(glow, 'color', light_tint)
+
+    @staticmethod
+    def _bridgehead_halves(path):
+        """The placement of a bridgehead image by its json beside it (spans
+        of '/' and '\\' as (reach west, width), under, height, in cells) and
+        a function splitting such an image into its two cells' parts."""
+        placement = json.loads(path.with_suffix('.json').read_text())
+        # The image may reach past the two cells' sides; it is split at the
+        # line between them, and each part keeps its overhang.
+        left, right = placement.get('left', 0.0), placement.get('right', 0.0)
+        spans = {'/': (left, left + 1), '\\': (0.0, 1 + right)}
+
+        def halves(image):
+            split = round(image.width * (left + 1) / (left + 2 + right))
+            return {'/': image.get_region(0, 0, split, image.height),
+                    '\\': image.get_region(split, 0, image.width - split, image.height)}
+
+        return ((spans, placement['under'], 1 + placement['under'] + placement['overhang']),
+                halves)
 
     def _draw_barricade_sites(self, torched, show_all, skip_row=None):
         """The sites the Mason can build a barricade on: a yellow dot in the

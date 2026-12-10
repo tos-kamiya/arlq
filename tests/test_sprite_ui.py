@@ -2510,6 +2510,55 @@ def test_bridgehead_parts_reach_past_the_cells_sides(sprite_ui):
     assert right.scale_x * 360 == pytest.approx(1.2 * ui.cell_size_x)
 
 
+def test_stage8_rubble_and_ruins_are_drawn_from_their_decoration(monkeypatch):
+    ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    ui._floor_images = None
+    ui._terrain_images = {'rubble-a': object(), 'rubble-b': object()}
+    ui._cur_torched = [[1, 1, 0, 0]]
+    calls = []
+    monkeypatch.setattr(SpriteUI, '_draw_floor', lambda *args: None)
+    monkeypatch.setattr(SpriteUI, '_draw_terrain',
+                        lambda self, pos, char, layer, tint=None: calls.append((pos, char, tint)))
+    monkeypatch.setattr(SpriteUI, '_draw_bridgehead',
+                        lambda self, pos, part, visible, ruins=False:
+                        calls.append((pos, part, visible, ruins)))
+    field = [[d.CHAR_FLOOR] * 4]
+    ui._decor = [[d.DECOR_RUBBLE_PREFIX + 'b', d.DECOR_RUBBLE_PREFIX + 'a',
+                  d.DECOR_BRIDGEHEAD_RUINS_PREFIX + '/', d.DECOR_BRIDGEHEAD_RUINS_PREFIX + '\\']]
+    for x in range(4):
+        ui._draw_tile(x, 0, pyglet_funcs.FLOOR, field, lambda x, y: x != 3)
+    # The look kept in the decoration picks the image; the rubble is untinted,
+    # and the ruins, like the bridgehead, dim out of view; unexplored cells
+    # show neither.
+    assert calls == [((0, 0), 'rubble-b', (255, 255, 255)), ((1, 0), 'rubble-a', (255, 255, 255)),
+                     ((2, 0), '/', False, True)]
+    calls.clear()
+    # A cell that is no longer floor shows no rubble, as in the terminal.
+    field[0][0] = d.CHAR_CALTROP
+    ui._draw_tile(0, 0, pyglet_funcs.FLOOR, field, lambda x, y: True)
+    assert calls == []
+
+
+def test_bridgehead_ruins_are_placed_by_their_own_json(sprite_ui):
+    ui = sprite_ui
+    ui._bridgehead_ruins_placement = ({'/': (0.0, 1.0), '\\': (0.0, 1.05)}, 0.45, 1.5)
+    ui._bridgehead_ruins_images = {'/': SimpleNamespace(width=300, height=450),
+                                   '\\': SimpleNamespace(width=315, height=450)}
+    ui._bridgehead_light_images = {part: SimpleNamespace(width=300, height=620)
+                                   for part in ('/', '\\')}
+    ui._draw_bridgehead((4, 5), '/', True, ruins=True)
+    ui._draw_bridgehead((5, 5), '\\', False, ruins=True)
+    left, right = ui._drawables
+    assert left.image is ui._bridgehead_ruins_images['/']
+    assert right.x == pytest.approx(left.x + ui.cell_size_x)
+    assert right.scale_x * 315 == pytest.approx(1.05 * ui.cell_size_x)
+    assert left.y == pytest.approx(ui.window_height - 6.45 * ui.cell_size_y)
+    assert left.scale_y * 450 == pytest.approx(1.5 * ui.cell_size_y)
+    # No fire or crystal is left to light them.
+    assert right.color == (140, 140, 140)
+
+
 @pytest.fixture
 def bob_ui(sprite_ui):
     ui = sprite_ui

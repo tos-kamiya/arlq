@@ -564,7 +564,7 @@ def test_mason_toggles_only_checkerboard_sites():
     assert floor.field[y][5] == d.CHAR_FLOOR
     assert floor.decor[y][5] == d.DECOR_NONE
 
-    floor.decor[y][5] = d.DECOR_RUBBLE
+    floor.decor[y][5] = d.DECOR_RUBBLE_PREFIX + "a"
     assert construction.advance(floors, player, juggernaut, 0, (4, y))
     assert floor.field[y][5] == d.CHAR_BARRICADE
     assert floor.decor[y][5] == d.DECOR_BARRICADE_PREFIX + d.barricade_look(5, y)
@@ -660,7 +660,7 @@ def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
     construction.finish_breach(floors, breaking)
 
     assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
-    assert floor.decor[7][5:8] == [d.DECOR_RUBBLE, d.DECOR_NONE, d.DECOR_NONE]
+    assert floor.decor[7][5:8] == [d.DECOR_RUBBLE_PREFIX + d.rubble_look(5, 7), d.DECOR_NONE, d.DECOR_NONE]
     assert dict(construction.glyphs(floor, 0, False)) == {(5, 7): stage8.RUBBLE}
 
 

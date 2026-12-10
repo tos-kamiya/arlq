@@ -161,7 +161,11 @@ TERRAIN_FILES = {d.CHAR_STAIRS_UP: 'stairs/stairs-up.png',
                  'seam-up': 'stairs/stairs-seam-up.png',
                  'seam-down': 'stairs/stairs-seam-down.png',
                  d.CHAR_COLLAPSE: 'pit/pit.png',
-                 d.DECOR_FALLEN_ROCKS: 'pit/fallen-rocks.png'}
+                 d.DECOR_FALLEN_ROCKS: 'pit/fallen-rocks.png',
+                 # Stage 8's rubble of a broken wall or barricade, by its look
+                 # (d.rubble_look()); placed like the fallen rocks, untinted.
+                 'rubble-a': 'rubble/rubble-a.png',
+                 'rubble-b': 'rubble/rubble-b.png'}
 TERRAIN_EXPLORED_SHADE = 0.55
 # Opacity of the yellow ground disc that marks each stair.
 STAIR_DISC_OPACITY = 90
@@ -413,16 +417,26 @@ class SpriteTerrainMixin:
             pos, image, 'column' if char == d.CHAR_STAIRS_UP else 'wall'
         )
 
-    def _draw_bridgehead(self, pos, part, visible):
-        image = self._bridgehead_images.get(part)
-        if image is None:
-            return super()._draw_bridgehead(pos, part, visible)
+    def _draw_bridgehead(self, pos, part, visible, ruins=False):
+        """One of the bridgehead's two cells (part '/' or '\\'), or with
+        `ruins`, of Stage 8's ruins of it, placed alike."""
+        if ruins:
+            if part not in self._bridgehead_ruins_images:
+                return
+            image = self._bridgehead_ruins_images[part]
+            spans, under, height = self._bridgehead_ruins_placement
+        else:
+            image = self._bridgehead_images.get(part)
+            if image is None:
+                return super()._draw_bridgehead(pos, part, visible)
+            spans, under, height = (self._bridgehead_spans, self._bridgehead_under,
+                                    self._bridgehead_height)
         x, y = pos
-        reach, span = self._bridgehead_spans[part]
+        reach, span = spans[part]
         left = self._field_col_x(x) - reach * self.cell_size_x
-        bottom = self._draw_top - (y + 1 + self._bridgehead_under) * self.cell_size_y
+        bottom = self._draw_top - (y + 1 + under) * self.cell_size_y
         scale_x = span * self.cell_size_x / image.width
-        scale_y = self._bridgehead_height * self.cell_size_y / image.height
+        scale_y = height * self.cell_size_y / image.height
         shade = 1 if visible else TERRAIN_EXPLORED_SHADE
         tint = self._display_color((round(255 * shade),) * 3)
         group = self._row_group(y, 'column')
@@ -438,7 +452,7 @@ class SpriteTerrainMixin:
         self._set_drawable_attribute(sprite, 'scale_x', scale_x)
         self._set_drawable_attribute(sprite, 'scale_y', scale_y)
         self._set_drawable_attribute(sprite, 'color', tint)
-        light = self._bridgehead_light_images.get(part)
+        light = None if ruins else self._bridgehead_light_images.get(part)
         if visible or light is None:
             return
         # Out of view, the fire's and the crystal's own light is added back
@@ -538,6 +552,15 @@ class SpriteTerrainMixin:
                 and field[y][x] not in FALLEN_ROCK_BLOCKERS
                 and d.DECOR_FALLEN_ROCKS in self._terrain_images):
             self._fallen_rock_draws += ((x, y),)
+        decor = self._decor_at(x, y)
+        if field[y][x] == d.CHAR_FLOOR and discovered_at(x, y):
+            rubble = 'rubble-' + decor[len(d.DECOR_RUBBLE_PREFIX):]
+            if decor.startswith(d.DECOR_RUBBLE_PREFIX) and rubble in self._terrain_images:
+                self._draw_terrain((x, y), rubble, 'wall', tint=(255, 255, 255))
+            elif decor.startswith(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):
+                visible = bool(self._cur_torched is not None and self._cur_torched[y][x])
+                self._draw_bridgehead((x, y), decor[len(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):],
+                                      visible, ruins=True)
         if (x, y) in self._respawn_glows and discovered_at(x, y):
             # Respawns show in the current view and on explored cells outside it.
             self._respawn_draws += ((x, y),)
