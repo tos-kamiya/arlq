@@ -13,7 +13,7 @@ from pyglet.window import key as pgkey
 from .. import defs as d
 from .. import display as ui_display
 from ..arlq import barrier_lp_damage
-from ..game_events import Combat, FloorChanged, Rewound
+from ..game_events import Combat, FloorChanged, MemberJoined, Rewound
 from ..i18n import t as tr
 from ..pyglet_funcs import (
     CELL_SIZE_X,
@@ -173,6 +173,13 @@ JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
 # The Stage 8 draw options the Pyglet frontend does not take.
 STAGE8_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
                     'barricade_glyphs')
+# The size of the respawn column where a Stage 8 Knight joined the party,
+# relative to a respawn's.
+KNIGHT_JOIN_COLUMN_SIZE = 0.6
+# Off for now: the column was not seen in play.
+KNIGHT_JOIN_COLUMN = False
+# Its height alone is scaled down again by this.
+KNIGHT_JOIN_COLUMN_HEIGHT = 0.5
 # The count of Stage 8's Knights in the party, as large as the messages shown
 # beside the player, starts this many cell widths right of the Knight's cell.
 PARTY_COUNT_X = 0.7
@@ -398,6 +405,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _wounded_knights = False
     # Stage 8's Knights in the party, drawn as one with this count beside it.
     _party_knights = 0
+    # Where Stage 8's Knights joined the party last turn, as (floor, cell):
+    # for the turn, a smaller respawn column stands around the Knight drawn
+    # in the party, or where it joined when the party shows none.
+    _knight_joins = ()
+    _knight_join_draws = ()
+    _knight_join_drawn = False
     # The window's height before Stage 7's two-floor view grew it.
     _floor_pair_restore_height = None
 
@@ -710,6 +723,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._wounded_knights = kwargs.get('stage_num') == 8
         self._party_knights = (ui_display.stage8_knights(player)
                                if kwargs.get('stage_num') == 8 and player is not None else 0)
+        # Knights join beside the player: shown on its floor, not while
+        # another floor is viewed.
+        self._knight_join_draws = tuple(
+            pos for floor, pos in self._knight_joins
+            if self._wounded_knights and not kwargs.get('floor_view')
+            and player is not None and floor == player.current_floor)
         self._floor_depth_shade = floor_depth_shade(kwargs.get('stage_num'), kwargs.get('view_floor'))
         theme = STAGE_TERRAIN_THEMES.get(kwargs.get('stage_num'), 'ruins')
         if theme != self._terrain_theme and theme in self._theme_images:
@@ -1041,6 +1060,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
 
     def present_turn(self, result, view):
         self._update_player_facing(result)
+        self._knight_joins = tuple(
+            (event.floor, event.at) for event in result.events
+            if KNIGHT_JOIN_COLUMN
+            and isinstance(event, MemberJoined) and event.role == d.MEMBER_KNIGHT)
         if any(isinstance(event, (FloorChanged, Rewound)) for event in result.events):
             self._standing_turn = view.get('turn')
         # A floor transition draws the next view under its fade-in.
@@ -1844,6 +1867,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._player_cell = None
         self._fallen_rock_draws = ()
         self._respawn_draws = ()
+        self._knight_join_drawn = False
         self._respawn_columns_drawn = frozenset()
         self._field_text_cells = frozenset()
         self._floor_cells = {}
@@ -1882,6 +1906,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                 self._draw_respawn_column(self._field_col_x(x) + self.cell_size_x / 2,
                                           (y + 0.5) * self.cell_size_y, 1.0, y,
                                           RESPAWN_COLUMN_UNSEEN_COLOR)
+        if not self._knight_join_drawn:
+            for pos in self._knight_join_draws:
+                self._draw_knight_join(pos)
         if self._floor_backdrop_pending:
             self._draw_floor_backdrop()
         if self._floor_cells:
@@ -1987,9 +2014,19 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                               follower=glyph.tone == 'member')
         finally:
             self._enlarge_neighbors = True
-        if (glyph.tone == 'member' and glyph.member_role == d.MEMBER_KNIGHT
-                and self._party_knights >= 2):
-            self._draw_party_count((glyph.x, glyph.y), self._party_knights)
+        if glyph.tone == 'member' and glyph.member_role == d.MEMBER_KNIGHT:
+            if self._party_knights >= 2:
+                self._draw_party_count((glyph.x, glyph.y), self._party_knights)
+            if self._knight_join_draws:
+                self._draw_knight_join((glyph.x, glyph.y))
+                self._knight_join_drawn = True
+
+    def _draw_knight_join(self, pos):
+        """The healed Knight rises in a smaller respawn column."""
+        x, y = pos
+        self._draw_respawn_column(self._field_col_x(x) + self.cell_size_x / 2,
+                                  (y + 0.5) * self.cell_size_y, KNIGHT_JOIN_COLUMN_SIZE,
+                                  y, COLOR_MAP['default'], height=KNIGHT_JOIN_COLUMN_HEIGHT)
 
     def _party_count_font(self):
         """The font of the messages shown beside the player (see
@@ -2481,17 +2518,18 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                   size * PILLAR_RADIUS, size * PILLAR_HEIGHT, row, color,
                                   familiar)
 
-    def _draw_respawn_column(self, cx, cy, size, row, color):
+    def _draw_respawn_column(self, cx, cy, size, row, color, height=1.0):
         """Swirled light column of a respawned character, in its ground disc's main color.
 
         The space between the bands takes a dimmer copy of that color.
+        `height` scales the column's height alone.
         """
         gap_color = tuple(round(c * RESPAWN_COLUMN_GAP_SHADE) for c in color)
         for side in ('back', 'front'):
             for gaps, tint in ((False, color), (True, gap_color)):
                 self._draw_light_wall(self._respawn_column_images[side, gaps], side, cx, cy,
                                       size * RESPAWN_COLUMN_RADIUS,
-                                      size * RESPAWN_COLUMN_HEIGHT, row, tint)
+                                      size * RESPAWN_COLUMN_HEIGHT * height, row, tint)
 
     def _draw_light_wall(self, image, side, cx, cy, radius, height, row, color,
                          familiar=False):

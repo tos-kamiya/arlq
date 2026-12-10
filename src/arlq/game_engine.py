@@ -35,6 +35,7 @@ from .game_events import (
     FloorChanged,
     GameEvent,
     Hurled,
+    MemberJoined,
     PlayerRespawned,
     ShardCollected,
     WallEvent,
@@ -1996,6 +1997,7 @@ def _process_multi_floor_turn(
             _emit(events, combat_event)
         if isinstance(entity, d.CoreShard):
             _emit(events, ShardCollected(floor[0], (entity.x, entity.y), entity.uid))
+        met_at = (entity.x, entity.y)
         contact_origin = (player.x, player.y)
         contact = _resolve_contact(
             hit,
@@ -2010,6 +2012,8 @@ def _process_multi_floor_turn(
         )
         if stage_num == 7 and current.player_respawn_glow is not None:
             _emit(events, PlayerRespawned(floor[0], contact_origin, (player.x, player.y)))
+        if isinstance(entity, d.PartyMember) and any(member is entity for member in player.members):
+            _emit(events, MemberJoined(floor[0], met_at, entity.role))
         if mouse_move and player.lp < contact_lp and repeat_stop_reasons is not None:
             repeat_stop_reasons.add("damage")
         if combat_event is not None:

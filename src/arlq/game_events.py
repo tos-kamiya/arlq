@@ -80,6 +80,13 @@ class IrisRation(GameEvent):
 
 
 @dataclass
+class MemberJoined(GameEvent):
+    # A member met on cell `at` joined the party.
+    at: Point
+    role: str
+
+
+@dataclass
 class Rewound(GameEvent):
     message: str
     trail: dict[int, set[Point]]

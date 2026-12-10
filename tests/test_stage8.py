@@ -5,7 +5,7 @@ import pytest
 from arlq import defs as d
 from arlq import game_engine, i18n, stage7, stage8, stage56
 from arlq.utils import rand
-from arlq.game_events import Combat, Hurled, PlayerRespawned
+from arlq.game_events import Combat, Hurled, MemberJoined, PlayerRespawned
 from arlq.game_session import GameSession
 from arlq.stage_types import Floor
 from arlq.trace import TraceRecorder
@@ -995,6 +995,27 @@ def test_stage8_party_is_drawn_as_iris_one_knight_and_the_mason():
     assert display.stage8_knights(player) == 3
     assert f"K: 3/{d.STAGE8_TOTAL_KNIGHTS}  " in display.status_prefix(player, 8, 0)
     assert "K: 3/" not in display.status_prefix(player, 7, 0)
+
+
+@pytest.mark.parametrize("with_iris", [True, False])
+def test_stage8_knight_joining_is_reported_where_it_lay(with_iris):
+    session = GameSession(8)
+    floor = session.floors[0]
+    floor.entities = [d.PartyMember(6, 7, d.MEMBER_KNIGHT)]
+    floor.field[7][4:7] = [d.CHAR_FLOOR] * 3
+    player = session.player
+    player.x, player.y = (5, 7)
+    if not with_iris:
+        player.members = [m for m in player.members if m.role != d.MEMBER_IRIS_V3]
+
+    result = session.step((1, 0))
+
+    joins = [event for event in result.events if isinstance(event, MemberJoined)]
+    if with_iris:
+        assert joins == [MemberJoined(0, (6, 7), d.MEMBER_KNIGHT)]
+    else:
+        # Without Iris.v3's potion the Knight stays where it lies.
+        assert joins == []
 
 
 @pytest.mark.parametrize("stage_num, tone", [(8, "red"), (4, "blue")])

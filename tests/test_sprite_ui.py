@@ -2670,6 +2670,26 @@ def test_stage8_following_knight_shows_the_knights_count(bob_ui, monkeypatch, kn
     assert counts == ([((4, 5), 3)] if badge else [])
 
 
+def test_stage8_joined_knight_rises_in_a_smaller_respawn_column(bob_ui, monkeypatch):
+    columns = []
+    monkeypatch.setattr(bob_ui, '_draw_respawn_column',
+                        lambda cx, cy, size, row, color, height=1.0:
+                        columns.append((row, size, height)))
+    bob_ui._member_variants = {'K': 'knight-n'}
+    bob_ui._member_skins = dict.fromkeys(sprite_funcs.MEMBER_SPRITES, 'm')
+    bob_ui._knight_join_draws = ((6, 7),)
+    # Around the Knight the party shows, at its cell.
+    bob_ui._draw_member(display.FieldGlyph(4, 5, 'K', 'member', member_role=d.MEMBER_KNIGHT))
+    join = (sprite_funcs.KNIGHT_JOIN_COLUMN_SIZE, sprite_funcs.KNIGHT_JOIN_COLUMN_HEIGHT)
+    assert columns == [(5, *join)]
+    assert sprite_funcs.KNIGHT_JOIN_COLUMN_SIZE < 1
+    columns.clear()
+    bob_ui._knight_join_drawn = False
+    # Where it joined, when the party shows no Knight.
+    bob_ui._draw_field_layers()
+    assert columns == [(7, *join)]
+
+
 def test_player_hops_but_following_fairy_stays(bob_ui, monkeypatch):
     monkeypatch.setattr(bob_ui, '_player_sprite', lambda player: '@')
     monkeypatch.setattr(bob_ui, '_draw_lp_gauge', lambda *args: None)
@@ -3154,3 +3174,4 @@ def test_stage7_win_faces_camera_and_confetti_needs_iris_v2_nearby(sprite_ui, mo
     draw()
     assert ui._confetti_cell is None
     assert ui._player_facing == 'left'
+
