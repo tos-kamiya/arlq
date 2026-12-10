@@ -283,6 +283,7 @@ class GameSession:
         if self.juggernaut is not None and self.construction is not None:
             if not self.player.juggernaut_defeated:
                 options["juggernaut_glyphs"] = stage8.glyphs(self.juggernaut, view_floor)
+                options["juggernaut_body"] = stage8.body(self.juggernaut, view_floor)
                 options["juggernaut_route"] = stage8.route_on_floor(
                     self.juggernaut, view_floor, stage8.terrain(self.floors),
                     self.juggernaut_seen_rooms,

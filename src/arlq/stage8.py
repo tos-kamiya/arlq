@@ -517,6 +517,30 @@ def glyphs(juggernaut: Juggernaut, floor: int) -> tuple[tuple[Point, str], ...]:
     )
 
 
+# The way the Juggernaut faces, by the step it takes next.
+FACINGS = {(0, 1): "down", (0, -1): "up", (-1, 0): "left", (1, 0): "right"}
+
+
+def facing(juggernaut: Juggernaut) -> str:
+    """The way the Juggernaut faces: toward its next step, also while it
+    breaks the wall in that step's way; up (toward the surface) when it has
+    none."""
+    if not juggernaut.route:
+        return "up"
+    (nx, ny), (x, y) = juggernaut.route[0], juggernaut.position
+    return FACINGS.get(((nx > x) - (nx < x), (ny > y) - (ny < y)), "up")
+
+
+def body(juggernaut: Juggernaut, floor: int) -> tuple[Point, str] | None:
+    """The upper left cell of the Juggernaut's 2x2 in `floor`'s rows (above
+    or below them when only part of it is on the floor) and the way it
+    faces, or None when none of it is on `floor`."""
+    if not glyphs(juggernaut, floor):
+        return None
+    x, y = juggernaut.position
+    return (x, y - floor * FLOOR_STRIDE), facing(juggernaut)
+
+
 def respawn_destination(
     floor: Floor, index: int, juggernaut: Juggernaut, checkpoint: Point, repeated: bool,
 ) -> Point:

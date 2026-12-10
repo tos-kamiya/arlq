@@ -20,6 +20,7 @@ from ..pyglet_funcs import (
     CELL_SIZE_Y,
     CI_BLUE,
     CI_GREEN,
+    CI_RED,
     CI_YELLOW,
     COLOR_MAP,
     FLOOR_PAIR_FIELD_ROWS,
@@ -166,6 +167,12 @@ SHARD_VARIANTS = 6
 # core's violet, not the text's yellow, which is the unidentified monsters'
 # "?" disc color.
 CORE_DISC_COLOR = (150, 95, 235)
+# Stage 8's Juggernaut: one image over its 2x2 cells per facing, with its
+# glow's light layer (see dev-samples/3d-stage1/build-juggernaut.py).
+JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
+# The Stage 8 draw options the Pyglet frontend does not take.
+STAGE8_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
+                    'barricade_glyphs')
 IRIS_SPRITE = 'robot-iris'
 SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # Stage 7's Iris.v2 shares Iris's glyph but wears a bandolier of ration cases.
@@ -346,6 +353,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _respawn_glows = frozenset()
     _bridgehead_light_images = {}
     _dungeon_core_light_images = {}
+    _juggernaut_images = {}
+    _juggernaut_light_images = {}
+    # The Juggernaut of the floor drawn: ((x, y) of its upper left cell,
+    # facing) or None, and its forecast route.
+    _juggernaut_body = None
+    _juggernaut_route = ()
     _wall_torch_images = {}
     # Respawn cells of this frame on known cells, and those whose column a
     # character's sprite has drawn.
@@ -573,6 +586,22 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                     growth: mipmapped(pyglet.image.load(str(path)))
                     for growth, path in light_paths.items()}
         self._dungeon_core_growth = 'small'
+        juggernaut_dir = assets / 'juggernaut'
+        juggernaut_paths = {facing: juggernaut_dir / f'juggernaut-{facing}.png'
+                            for facing in JUGGERNAUT_FACINGS}
+        self._juggernaut_images = {}
+        self._juggernaut_light_images = {}
+        if all(path.is_file() for path in juggernaut_paths.values()):
+            self._juggernaut_placement = json.loads(
+                (juggernaut_dir / 'juggernaut.json').read_text())
+            self._juggernaut_images = {facing: mipmapped(pyglet.image.load(str(path)))
+                                       for facing, path in juggernaut_paths.items()}
+            light_paths = {facing: path.with_name(f'{path.stem}-light.png')
+                           for facing, path in juggernaut_paths.items()}
+            if all(path.is_file() for path in light_paths.values()):
+                self._juggernaut_light_images = {
+                    facing: mipmapped(pyglet.image.load(str(path)))
+                    for facing, path in light_paths.items()}
         self._landing_image = (mipmapped(pyglet.image.load(str(assets / LANDING_FILE)))
                                if (assets / LANDING_FILE).is_file() else None)
         self._barrier_images = [barrier_image(variant) for variant in (0, 1)]
@@ -619,6 +648,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._row_groups[order]
 
     def draw_stage(self, *, decor=None, **kwargs):
+        # Stage 8's Juggernaut and its route are drawn here, after the floor.
+        stage8_draw = {key: kwargs.pop(key) for key in STAGE8_DRAW_KEYS if key in kwargs}
+        self._juggernaut_body = stage8_draw.get('juggernaut_body')
+        self._juggernaut_route = stage8_draw.get('juggernaut_route') or ()
         self.prepare_stage_display(kwargs.get('message'))
         player = kwargs.get('player')
         final_loss = (kwargs.get('extra_keys', False)
@@ -637,7 +670,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         field = kwargs.get('field')
         if field:
             self._set_edge_shade_field(field)
-        self._last_stage_draw = (decor, kwargs.copy())
+        self._last_stage_draw = (decor, {**kwargs, **stage8_draw})
         turn = kwargs.get('turn')
         self._player_walk_pose = (
             None if not turn or turn == self._standing_turn
@@ -699,6 +732,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._confetti_cell = None
             self._confetti_since = None
         result = super().draw_stage(decor=decor, **kwargs)
+        # Redrawn as it is when the mouse path changes.
+        if self._path_stage_draw is not None:
+            self._path_stage_draw.update(stage8_draw)
         return result
 
     def _draw_text(
@@ -1504,7 +1540,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
 
     def _draw_floor_view(self, **kwargs):
         if not self._drawing_companion:
-            return super()._draw_floor_view(**kwargs)
+            result = super()._draw_floor_view(**kwargs)
+            self._draw_juggernaut_route(kwargs.get('field'), kwargs.get('skip_row'))
+            if self._juggernaut_body is not None and self._juggernaut_images:
+                self._draw_juggernaut(*self._juggernaut_body)
+            return result
         # The other floor of the pair: its own terrain decorations, view and
         # depth, and none of the player's surroundings. Its deferred floor
         # layers are drawn now, at its place on screen.
@@ -2075,6 +2115,88 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._set_drawable_attribute(glow_sprite, 'scale_x', scale_x)
         self._set_drawable_attribute(glow_sprite, 'scale_y', scale_y)
         self._set_drawable_attribute(glow_sprite, 'color', light_tint)
+
+    def _juggernaut_cells_in_view(self, pos):
+        x, y = pos
+        torched = self._cur_torched
+        return torched is not None and any(
+            0 <= cy < len(torched) and 0 <= cx < len(torched[cy]) and torched[cy][cx]
+            for cx, cy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)))
+
+    def _juggernaut_placement_on(self, pos, image):
+        """The Juggernaut image's width, left, bottom and scales with the
+        upper left of its 2x2 cells at `pos`: `cells` cells wide, centred on
+        them, from `under` below them to `overhang` above."""
+        x, y = pos
+        placement = self._juggernaut_placement
+        cells, under, overhang = placement['cells'], placement['under'], placement['overhang']
+        width = cells * self.cell_size_x
+        left = self._field_col_x(x) + (2 - cells) * self.cell_size_x / 2
+        bottom = self._draw_top - (y + 2 + under) * self.cell_size_y
+        height = (under + 2 + overhang) * self.cell_size_y
+        return width, left, bottom, width / image.width, height / image.height
+
+    def _draw_juggernaut(self, pos, facing):
+        """Stage 8's Juggernaut on its 2x2 cells, turned to `facing`. Out of
+        view it is dimmed like the explored terrain, and the light of its glow
+        is added back over it, so the glow stays bright."""
+        x, y = pos
+        image = self._juggernaut_images.get(facing) or self._juggernaut_images['down']
+        light = self._juggernaut_light_images.get(facing)
+        width, left, bottom, scale_x, scale_y = self._juggernaut_placement_on(pos, image)
+        shade = 1.0 if light is None or self._juggernaut_cells_in_view(pos) else TERRAIN_EXPLORED_SHADE
+        tint = self._display_color((round(255 * shade),) * 3)
+        # In the row of its lower cells, among the characters.
+        group = self._row_group(y + 1, 'sprite')
+        signature = ('juggernaut', id(image), left, bottom, scale_x, scale_y, id(group), tint)
+        sprite = self._draw_bounded_object(
+            left, width, signature,
+            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        )
+        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
+        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
+        self._set_drawable_attribute(sprite, 'color', tint)
+        if shade == 1.0:
+            return
+        light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
+        light_group = self._row_group(y + 1, 'pillar-front')
+        signature = ('juggernaut-light', id(light), left, bottom, scale_x, scale_y,
+                     id(light_group), light_tint)
+        glow = self._draw_bounded_object(
+            left, width, signature,
+            lambda: pyglet.sprite.Sprite(light, x=left, y=bottom,
+                                         blend_src=pyglet.gl.GL_SRC_ALPHA,
+                                         blend_dest=pyglet.gl.GL_ONE,
+                                         batch=self.batch, group=light_group),
+        )
+        self._set_drawable_attribute(glow, 'scale_x', scale_x)
+        self._set_drawable_attribute(glow, 'scale_y', scale_y)
+        self._set_drawable_attribute(glow, 'color', light_tint)
+
+    def _draw_juggernaut_route(self, field, skip_row=None):
+        """The Juggernaut's forecast route as red dots on the floor and
+        stairs, like the terminal's; dimmed out of view."""
+        if not field:
+            return
+        torched = self._cur_torched
+        radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
+        for x, y in self._juggernaut_route:
+            if (y == skip_row or not 0 <= y < len(field) or not 0 <= x < len(field[y])
+                    or field[y][x] not in (d.CHAR_FLOOR, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)):
+                continue
+            seen = torched is not None and torched[y][x]
+            color = self._display_color(
+                COLOR_MAP[CI_RED] if seen else self._dim_color(COLOR_MAP[CI_RED]))
+            center_x = self._field_col_x(x) + self.cell_size_x / 2
+            center_y = self._draw_top - (y + 0.5) * self.cell_size_y
+            # Under the characters of its row.
+            group = self._row_group(y, 'wall')
+            self._draw_bounded_object(
+                center_x - radius, 2 * radius,
+                ('juggernaut-route', center_x, center_y, radius, color, id(group)),
+                lambda: pyglet.shapes.Circle(center_x, center_y, radius, color=color,
+                                             batch=self.batch, group=group),
+            )
 
     def _draw_rank_mark(self, pos, mark, color):
         """Tinted 3D apostrophe(s) at the upper right of the sprite in `pos`."""

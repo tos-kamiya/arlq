@@ -853,8 +853,10 @@ class BlessedUI(BlessedSettingsMixin):
         juggernaut_glyphs: tuple[tuple[d.Point, str], ...] = (),
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
         juggernaut_route: tuple[d.Point, ...] = (),
+        juggernaut_body: Optional[tuple[d.Point, str]] = None,
     ):
-        # Respawn glows are not drawn in the terminal.
+        # Respawn glows are not drawn in the terminal, nor is the Juggernaut's
+        # facing (`juggernaut_body`): its cells are `juggernaut_glyphs`.
         self._stage_num = stage_num
         show_entities = show_entities or self.map_mode
         companion_args = None

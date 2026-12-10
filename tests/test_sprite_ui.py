@@ -447,6 +447,52 @@ def test_dungeon_core_glow_stays_bright_out_of_view(sprite_ui):
     ui._draw_dungeon_core((4, 5))
     assert [sprite.color for sprite in ui._drawables] == [(255, 255, 255)]
 
+def test_juggernaut_spans_its_cells_faces_and_keeps_its_glow_out_of_view(sprite_ui):
+    ui = sprite_ui
+    ui._juggernaut_placement = {'cells': 2.8, 'under': 0.0, 'overhang': 0.05}
+    ui._juggernaut_images = {facing: SimpleNamespace(width=280, height=410, facing=facing)
+                             for facing in sprite_funcs.JUGGERNAUT_FACINGS}
+    ui._juggernaut_light_images = {}
+    ui._cur_torched = [[False] * 10 for _ in range(10)]
+    ui._draw_juggernaut((4, 5), 'left')
+    body, = ui._drawables
+    assert body.image.facing == 'left'
+    # 2.8 cells wide, centred on the 2x2, from its south edge up past it.
+    assert body.scale_x * 280 == pytest.approx(2.8 * 13)
+    assert body.x + 2.8 * 13 / 2 == pytest.approx(ui._field_col_x(4) + 13)
+    assert body.y == pytest.approx(ui._draw_top - 7 * 20)
+    assert body.scale_y * 410 == pytest.approx(2.05 * 20)
+    # Without a light layer it is not dimmed.
+    assert body.color == (255, 255, 255)
+    ui._drawables.clear()
+    ui._juggernaut_light_images = {facing: SimpleNamespace(width=280, height=410)
+                                   for facing in sprite_funcs.JUGGERNAUT_FACINGS}
+    ui._draw_juggernaut((4, 5), 'up')
+    body, light = ui._drawables
+    assert body.color == (140, 140, 140) and light.color == (115, 115, 115)
+    assert body.group.order < light.group.order
+    ui._drawables.clear()
+    # One of its cells in view shows it lit.
+    ui._cur_torched[6][5] = True
+    ui._draw_juggernaut((4, 5), 'up')
+    assert [sprite.color for sprite in ui._drawables] == [(255, 255, 255)]
+
+
+def test_juggernaut_route_dots_only_on_floor_and_stairs(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui.window_width = None
+    monkeypatch.setattr(import_module('pyglet.shapes'), 'Circle',
+                        lambda x, y, radius, **kwargs: SimpleNamespace(x=x, y=y, **kwargs))
+    field = [[d.CHAR_FLOOR] * 10 for _ in range(10)]
+    field[3][4] = d.CHAR_WALL
+    field[3][5] = d.CHAR_STAIRS_UP
+    ui._cur_torched = [[True] * 10 for _ in range(10)]
+    ui._juggernaut_route = ((3, 3), (4, 3), (5, 3))
+    ui._draw_juggernaut_route(field)
+    assert [round(dot.x) for dot in ui._drawables] == [
+        round(ui._field_col_x(x) + 6.5) for x in (3, 5)]
+
+
 def test_collected_chest_is_drawn_behind_player(sprite_ui, monkeypatch):
     ui = sprite_ui
     ui._won_chest_cell = (4, 5)

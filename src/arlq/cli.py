@@ -383,8 +383,8 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         else:
             args.seed = int(time.time()) % 100000
 
-    if args.stage == 8 and not args.terminal:
-        parser.error("Stage 8 requires terminal mode (arlq-cli)")
+    if args.stage == 8 and not (args.terminal or args.sprites):
+        parser.error("Stage 8 requires terminal or sprite mode (arlq-cli, arlq-sprites)")
     if trace_data is not None:
         args.include_iris = trace_includes_iris(trace_data)
     if trace_data is None and not versioned_seed and args.field_of_view_override is None:

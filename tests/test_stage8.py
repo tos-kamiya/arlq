@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, deque
 
 import pytest
 
@@ -36,6 +36,27 @@ def test_juggernaut_route_shows_only_rooms_seen_on_the_displayed_floor():
     session.juggernaut_seen_rooms[2].clear()
     assert not session.view(1)["juggernaut_route"]
     assert session.view(3)["juggernaut_route"]
+
+
+@pytest.mark.parametrize(("step", "facing"), [
+    ((0, 1), "down"), ((0, -1), "up"), ((-1, 0), "left"), ((1, 0), "right"),
+])
+def test_juggernaut_body_faces_its_next_step(step, facing):
+    session = GameSession(8, seed_str="12345")
+    juggernaut = session.juggernaut
+    x, y = juggernaut.position
+    floor = stage8.floor_index(juggernaut.position)
+    juggernaut.route = deque([(x + step[0], y + step[1])])
+    view = session.view(floor)
+    assert view["juggernaut_body"] == ((x, y - floor * stage8.FLOOR_STRIDE), facing)
+    # Breaking the wall in that step's way keeps the facing.
+    juggernaut.breaking = [(x + step[0], y + step[1])]
+    assert stage8.facing(juggernaut) == facing
+    juggernaut.route.clear()
+    assert stage8.facing(juggernaut) == "up"
+    # Not on the floor shown: no body.
+    other = 0 if floor else 1
+    assert stage8.body(juggernaut, other) is None
 
 
 def test_stage8_has_four_floors_and_lp_suppliers_spawn_alone():

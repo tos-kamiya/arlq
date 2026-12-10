@@ -360,7 +360,7 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 - 兵糧は3つで、すべて弾帯のケースに入れる（`V3_CASE_ANGLES`）。小さい扉は付けない。
 - 扉があった右上、ベルトの上に、負傷した騎士を治療するポーションの入れ物を付ける（`build_potion_holder()`）。胴の丸みに沿った革のホルスターに真鍮の縁を付け、コルク栓をした赤いポーションの小瓶を3本立てて差す。小瓶は上半分が見え、ゲームでの大きさでも見えるよう、わずかに光らせる。
 - `build-robot-iris.py` に `-- --v3` を付けると Iris.v3 を作り、通常の目だけを描く。
-- `build-heroic.py` はメンバーのシーンに `iris3` として置き、全体プレビューの最後の行でハールホーンの次に並べる。`export-sprites.py` は `robot-iris-v3.png` に書き出し、スプライトGUIは Iris.v3 をこの画像で描く（ステージ8はまだ端末版だけで遊べる）。
+- `build-heroic.py` はメンバーのシーンに `iris3` として置き、全体プレビューの最後の行でハールホーンの次に並べる。`export-sprites.py` は `robot-iris-v3.png` に書き出し、スプライトGUIは Iris.v3 をこの画像で描く。
 
 ```bash
 # ゲーム用の画像（メンバーのシーンから。手順は「キャラクター素材の再生成」）
@@ -434,7 +434,7 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 
 ### ステージ8のジャガーノート
 
-ステージ8のジャガーノート（CLIでは2×2マスの `N`）の試作。`build-juggernaut.py` で、画像 `src/arlq/assets/juggernaut/juggernaut-{down,up,left,right}.png` と `juggernaut.json` を作る。まだゲームでは使っていない（ステージ8はGUIに未対応）。カメラと輪郭線はダンジョンコアと同じ。
+ステージ8のジャガーノート（CLIでは2×2マスの `N`）の試作。`build-juggernaut.py` で、画像 `src/arlq/assets/juggernaut/juggernaut-{down,up,left,right}.png` と `juggernaut.json` を作る。スプライト版GUIは、2×2マスの上にこの画像を、次に進む向きのものを選んで重ねる（`sprite_funcs.py` の `_draw_juggernaut()`）。カメラと輪郭線はダンジョンコアと同じ。
 
 ```bash
 blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-juggernaut.py
