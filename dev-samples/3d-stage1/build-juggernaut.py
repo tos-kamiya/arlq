@@ -84,7 +84,7 @@ EYES = ((-12, 0.46, 0.100), (12, 0.46, 0.100),
         (-30, 0.54, 0.058), (30, 0.54, 0.058))
 # The haze: a volume round the body, as a share of the body's size, and
 # its density at the thickest.
-HAZE_SCALE, HAZE_DENSITY = 1.45, 14.0
+HAZE_SCALE, HAZE_DENSITY = 1.45, 8.0
 # Facing: the turn about Z that brings the front (-Y) round to it.
 FACINGS = {'down': 0, 'up': 180, 'left': -90, 'right': 90}
 SAMPLES = 32 if QUICK else 128
@@ -145,7 +145,7 @@ def skin_material():
     cells.inputs['Scale'].default_value = 2.4
     links.new(warped.outputs[0], cells.inputs['Vector'])
     crack = nodes.new('ShaderNodeMapRange')
-    crack.inputs['From Min'].default_value = 0.016
+    crack.inputs['From Min'].default_value = 0.030
     crack.inputs['From Max'].default_value = 0.0
     links.new(cells.outputs['Distance'], crack.inputs['Value'])
     # Cracks glow more toward the bottom, as if lit from inside.
@@ -154,8 +154,8 @@ def skin_material():
     low = nodes.new('ShaderNodeMapRange')
     low.inputs['From Min'].default_value = BODY_H
     low.inputs['From Max'].default_value = 0.0
-    low.inputs['To Min'].default_value = 0.0
-    low.inputs['To Max'].default_value = 5.0
+    low.inputs['To Min'].default_value = 2.0
+    low.inputs['To Max'].default_value = 10.0
     links.new(split.outputs['Z'], low.inputs['Value'])
     # Only some of the cell edges glow: those where slow noise is high.
     patch = nodes.new('ShaderNodeTexNoise')
@@ -174,7 +174,7 @@ def skin_material():
     rim = nodes.new('ShaderNodeEmission')
     rim.inputs['Color'].default_value = (0.50, 0.16, 0.95, 1)
     links.new(math_node(nodes, links, 'MULTIPLY',
-                        math_node(nodes, links, 'POWER', weight.outputs['Facing'], 3.0), 0.9),
+                        math_node(nodes, links, 'POWER', weight.outputs['Facing'], 2.5), 2.0),
               rim.inputs['Strength'])
     add = nodes.new('ShaderNodeAddShader')
     links.new(bsdf.outputs[0], add.inputs[0])
