@@ -428,6 +428,26 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-barricade.py [OUT.jpg] [--scale S]
 ```
 
+### ステージ8の壁の残骸
+
+ステージ8でジャガーノートが壁や防壁を壊した跡（CLIでは `:`）の試作。`build-rubble.py` で、画像 `src/arlq/assets/rubble/rubble-{a,b}.png` を作る。まだゲームでは使っていない。
+
+```bash
+blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-rubble.py
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/rubble/*.png
+```
+
+- 壁の跡にも防壁の跡にも同じ見た目を使う。白っぽいコンクリートの破片で、大きな塊6個（`CHUNKS`）と小さなかけら（`GRIT`）を、薄い白い粉塵の上に散らす。粉塵はマスの中央ほど濃い。
+- 塊は、箱の角を平面で数か所（`CUTS`）切り落とした形で、割れた面と角を持つ。塊ごとに色の濃さを変え、細かい凹凸を付ける。通れるマスなので、平たく低く置く。塊には細い輪郭線を付け、粉塵には付けない。
+- 崩落の岩（`pit/fallen-rocks.png`）と同じカメラ・照明・画像の範囲（マスの左右に0.25マス、北に0.25マス）で書き出す。着色せず、そのままの色で描く前提。
+- ジャガーノートは2マス並べて壊すので、散らし方の違う a と b を書き出す。マス (x, y) に `'ab'[(x + y) % 2]` を使えば、隣り合うマスが同じ形にならない。
+- `-- --quick` を付けるとサンプル数を減らす。出力先は環境変数 `RUBBLE_OUT` で変えられる。
+- `preview-rubble.py` で、ジャガーノートが横の壁を2マス壊して北へ抜け、開口の防壁の1つと縦の壁の2マスも壊れている様子を、ステージ8の床に描いた `heroic/preview-rubble.jpg` を作れる。ゲームはまだ残骸を描かないので、画像は描画の後に重ねる。`--scale`、`BARRICADE_OUT`、`JUGGERNAUT_OUT` は `preview-barricade.py` と同じ。
+
+```bash
+PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-rubble.py [OUT.jpg] [--scale S]
+```
+
 ### 仲間の光の柱
 
 仲間（`n` `o`、今後の `p` `l` も同じ）は、モンスターと区別するため薄い緑の光の柱に囲まれて表示する。
