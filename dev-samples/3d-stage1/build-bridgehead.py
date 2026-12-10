@@ -11,7 +11,8 @@ back west corner flying a plain blue banner, with a brass watch glass on a
 swivel post for spotting monsters. Alone in the yard stands an arcane
 apparatus, a cyan crystal floating in brass rings over a rune circle, the
 touch of the capital's research; a campfire burns on the forecourt before
-the gate. The whole is raised on a low earth mound. Like the characters, it
+the gate, on the floor before the low earth mound the outpost is raised
+on, which ends just before the gatehouse. Like the characters, it
 is drawn simplified and exaggerated: big stones, merlons, gate and banner.
 
 With `-- --ruins`, it builds instead what is left once the Stage 8
@@ -72,6 +73,9 @@ GATE_HALF, GATE_H, GATEHOUSE_H, PIER = 0.20, 0.48, 0.68, 0.14
 # The watchtower at the back west corner.
 TOWER_X, TOWER_Y, TOWER_R, TOWER_H = -HALF_W + 0.06, NORTH - 0.06, 0.30, 1.15
 MOUND = 0.08
+# The mound's front edge, just before the gatehouse: it ends there so the
+# outpost keeps to its two cells; the campfire burns on the floor before it.
+MOUND_SOUTH = SOUTH - 0.10
 
 
 def material(name, color, roughness=0.65, metallic=0.0, rim_strength=0.0,
@@ -687,7 +691,7 @@ def build_outpost():
     crystal_light.data.energy, crystal_light.data.color = 1.2, (0.3, 0.8, 1.0)
     crystal_light.data.shadow_soft_size = 0.05
 
-    # Outside, on the mound in front of the gate, a little to the east of its
+    # Outside, on the floor in front of the gate, a little to the east of its
     # middle: the campfire, ringed with stones.
     FX, FY = GATE_HALF - 0.06, SOUTH - 0.22
     for k in range(7):
@@ -716,10 +720,12 @@ def build_outpost():
     return (crystal_light, fire_light)
 
 # Everything stands on a low earth mound, a little wider than the walls,
-# reaching out in front far enough for the campfire before the gate.
-# The scale is fitted without the forecourt (the campfire and the mound
-# before the gatehouse), as the outpost was before them; they may reach
-# past the cells' sides.
+# ending just before the gatehouse (MOUND_SOUTH); what lies further south,
+# the campfire and in the ruins what fell out of the gate, stays on the
+# floor. The scale is fitted to the mound as it once was, reaching out to
+# the campfire (footprint), without the forecourt (the campfire and the
+# mound), as the outpost was before them; they may reach past the cells'
+# sides.
 FORECOURT = ('Earth mound', 'Hearth stone', 'Firewood', 'Flame', 'Ash')
 footprint = [Vector((x, y, z)) for x in (-HALF_W - 0.10, HALF_W + 0.10)
              for y in (SOUTH - 0.12, NORTH + 0.10) for z in (0, MOUND)]
@@ -728,16 +734,29 @@ turn = (Matrix.Translation(pivot) @ Matrix.Rotation(YAW, 4, 'Z')
         @ Matrix.Translation(-pivot))
 
 
+def on_mound(obj):
+    """Whether the middle of obj (a mesh's bounds, a light's place) is over
+    the mound."""
+    if obj.type == 'MESH':
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        y = sum(c.y for c in corners) / len(corners)
+    else:
+        y = obj.location.y
+    return y >= MOUND_SOUTH
+
+
 def settle(point_lights):
-    """Raise everything on the mound, then turn it toward screen right."""
+    """Raise everything over the mound onto it, then turn it toward screen
+    right."""
     lift = Matrix.Translation((0, 0, MOUND))
     bpy.context.view_layer.update()
     for obj in scene.objects:
-        if obj.type == 'MESH':
+        if obj.type == 'MESH' and on_mound(obj):
             obj.matrix_world = lift @ obj.matrix_world
     for light in point_lights:
-        light.location.z += MOUND
-    box('Earth mound', -HALF_W - 0.10, HALF_W + 0.10, SOUTH - 0.36, NORTH + 0.10, 0, MOUND,
+        if on_mound(light):
+            light.location.z += MOUND
+    box('Earth mound', -HALF_W - 0.10, HALF_W + 0.10, MOUND_SOUTH, NORTH + 0.10, 0, MOUND,
         earth, 0.03)
     bpy.context.view_layer.update()
     for obj in scene.objects:
