@@ -63,10 +63,11 @@ def _barricade_site(floor: Floor, x: int, y: int) -> bool:
     )
 
 
-class Construction:
-    def __init__(self) -> None:
-        self.rubble: set[Point] = set()
+def is_rubble(value: str) -> bool:
+    return value == d.DECOR_RUBBLE or value.startswith(d.DECOR_BRIDGEHEAD_RUINS_PREFIX)
 
+
+class Construction:
     def advance(
         self, floors: list[Floor], player: d.Player, juggernaut: Juggernaut,
         previous_floor: int, previous: Point,
@@ -88,7 +89,8 @@ class Construction:
             return 5, trp("-- The Mason opened the barricade.", 5)
         if not _barricade_site(current, x, y) or point in _juggernaut_cells(juggernaut.position):
             return None
-        self.rubble.discard(point)
+        if is_rubble(current.decor[y][x]):
+            current.decor[y][x] = d.DECOR_NONE
         current.field[y][x] = d.CHAR_BARRICADE
         current.update_outer_wall_decor()
         return 5, trp("-- The Mason finished the barricade.", 5)
@@ -107,27 +109,25 @@ class Construction:
                 and bridgehead[0] <= x < bridgehead[0] + 2
             ):
                 floor.bridgehead = None
-                for bx in range(bridgehead[0], bridgehead[0] + 2):
+                for bx, part in zip(range(bridgehead[0], bridgehead[0] + 2), "/\\"):
                     floor.field[local_y][bx] = CHAR_FLOOR
-                    floor.decor[local_y][bx] = d.DECOR_NONE
+                    floor.decor[local_y][bx] = d.DECOR_BRIDGEHEAD_RUINS_PREFIX + part
                     floor.broken_walls.add((bx, local_y))
-                    self.rubble.add((bx, index * FLOOR_STRIDE + local_y))
                 changed_floors.add(index)
                 continue
-            self.rubble.add((x, y))
+            # A broken shared edge wall becomes a stair like the others, with
+            # no rubble.
             if local_y == 0 and index:
                 stage7.open_seam(floors, index, (x, local_y))
             else:
                 floor.field[local_y][x] = CHAR_FLOOR
-                if floor.decor[local_y][x].startswith(d.DECOR_BRIDGEHEAD_PREFIX):
-                    floor.decor[local_y][x] = d.DECOR_NONE
+                floor.decor[local_y][x] = d.DECOR_RUBBLE
                 floor.broken_walls.add((x, local_y))
                 changed_floors.add(index)
         for index in changed_floors:
             floors[index].update_outer_wall_decor()
 
     def glyphs(self, floor: Floor, index: int, show_sites: bool) -> tuple[tuple[Point, str], ...]:
-        top = index * FLOOR_STRIDE
         markers = {}
         if show_sites:
             markers = {
@@ -137,8 +137,10 @@ class Construction:
                 if _barricade_site(floor, x, y)
             }
         markers.update(
-            ((x, y - top), RUBBLE) for x, y in self.rubble
-            if top < y < top + FLOOR_STRIDE and floor.field[y - top][x] == CHAR_FLOOR
+            ((x, y), RUBBLE)
+            for y, row in enumerate(floor.decor)
+            for x, value in enumerate(row)
+            if is_rubble(value) and floor.field[y][x] == CHAR_FLOOR
         )
         return tuple(markers.items())
 

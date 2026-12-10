@@ -525,10 +525,10 @@ def test_mason_toggles_only_checkerboard_sites():
     assert construction.advance(floors, player, juggernaut, 0, (6, y))
     assert floor.field[y][5] == d.CHAR_FLOOR
 
-    construction.rubble.add(point)
+    floor.decor[y][5] = d.DECOR_RUBBLE
     assert construction.advance(floors, player, juggernaut, 0, (4, y))
     assert floor.field[y][5] == d.CHAR_BARRICADE
-    assert not construction.rubble
+    assert floor.decor[y][5] == d.DECOR_NONE
 
 
 @pytest.mark.parametrize(("enemy", "replacement"), [("X", d.CHAR_CALTROP), ("g", d.CHAR_GOLEM_WALL)])
@@ -618,7 +618,25 @@ def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
     construction.finish_breach(floors, breaking)
 
     assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
-    assert construction.rubble == {(5, 7)}
+    assert floor.decor[7][5:8] == [d.DECOR_RUBBLE, d.DECOR_NONE, d.DECOR_NONE]
+    assert dict(construction.glyphs(floor, 0, False)) == {(5, 7): stage8.RUBBLE}
+
+
+def test_stage8_breach_through_a_shared_edge_wall_leaves_a_stair_without_rubble():
+    floors, _, _ = stage8.build()
+    construction = stage8.Construction()
+    upper, lower = floors[0], floors[1]
+    x = 30
+    assert lower.field[0][x] == d.CHAR_WALL
+    lower.field[0][x] = stage8.RUBBLE
+
+    construction.finish_breach(floors, {(x, stage8.FLOOR_STRIDE)})
+
+    assert lower.field[0][x] != stage8.RUBBLE
+    assert (x, 0) in lower.broken_walls
+    assert all(not stage8.is_rubble(value) for floor in (upper, lower)
+               for row in floor.decor for value in row)
+    assert not construction.glyphs(lower, 1, False)
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
@@ -892,8 +910,8 @@ def test_juggernaut_breaks_bridgehead_into_rubble_and_disables_recovery(partial)
 
     assert floor.bridgehead is None
     assert all(floor.field[y][x] == d.CHAR_FLOOR for x, y in bridgehead_cells)
-    assert all(floor.decor[y][x] == d.DECOR_NONE for x, y in bridgehead_cells)
-    assert all(cell in construction.rubble for cell in bridgehead_cells)
+    assert [floor.decor[y][x] for x, y in bridgehead_cells] == [
+        d.DECOR_BRIDGEHEAD_RUINS_PREFIX + "/", d.DECOR_BRIDGEHEAD_RUINS_PREFIX + "\\"]
     glyphs = dict(construction.glyphs(floor, 0, False))
     assert all(glyphs.get(cell) == stage8.RUBBLE for cell in bridgehead_cells)
     assert all(not game_engine.bridgehead.in_bridgehead(floor, cell) for cell in bridgehead_cells)

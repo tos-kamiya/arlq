@@ -288,6 +288,11 @@ CHAR_COLLAPSE: str = "O"
 DECOR_NONE: str = ""
 DECOR_BRIDGEHEAD_PREFIX: str = "bridgehead:"
 DECOR_FALLEN_ROCKS: str = "fallen rocks"  # below a pit on the floor above
+# Stage 8: what is left where the Juggernaut broke a wall or a barricade, and
+# of the bridgehead (with its part's character, as for DECOR_BRIDGEHEAD_PREFIX).
+# The cell is plain floor; the terminal marks it with ":".
+DECOR_RUBBLE: str = "rubble"
+DECOR_BRIDGEHEAD_RUINS_PREFIX: str = "bridgehead ruins:"
 DECOR_BOSS_ROUTE: str = "boss route"
 DECOR_BOSS_ROUTE_FALLEN_ROCKS: str = "boss route and fallen rocks"
 DECOR_OUTER_WALL: str = "outer wall"
