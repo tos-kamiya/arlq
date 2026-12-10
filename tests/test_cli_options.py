@@ -237,14 +237,11 @@ def test_interactive_stage_selection_applies_changed_field_of_view(
     assert recorded.params["large_torch"] is (chosen_fov == "large")
 
 
-def test_stage8_runs_in_terminal_and_sprite_modes_only(monkeypatch):
+def test_stage8_runs_in_every_mode(monkeypatch):
     for argv, kwargs in ((["arlq-cli", "--stage", "8"], {"terminal_only": True}),
                          (["arlq-sprites", "--stage", "8"], {"sprites_only": True}),
-                         (["arlq", "--sprites", "--stage", "8"], {})):
+                         (["arlq", "--sprites", "--stage", "8"], {}),
+                         (["arlq", "--stage", "8"], {})):
         monkeypatch.setattr(sys, "argv", argv)
         args, *_ = _prepare_cli_session(**kwargs)
         assert args.stage == 8
-    monkeypatch.setattr(sys, "argv", ["arlq", "--stage", "8"])
-    with pytest.raises(SystemExit) as error:
-        _prepare_cli_session()
-    assert error.value.code == 2

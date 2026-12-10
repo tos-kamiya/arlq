@@ -148,7 +148,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
     )
     general.add_argument(
         "--stage", action="store", type=int, default=0,
-        help="Stage (1 through 7, or 8 for the terminal prototype).",
+        help="Stage (1 through 7, or 8 for the prototype).",
     )
     general.add_argument(
         "--seed", action="store",
@@ -383,8 +383,6 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
         else:
             args.seed = int(time.time()) % 100000
 
-    if args.stage == 8 and not (args.terminal or args.sprites):
-        parser.error("Stage 8 requires terminal or sprite mode (arlq-cli, arlq-sprites)")
     if trace_data is not None:
         args.include_iris = trace_includes_iris(trace_data)
     if trace_data is None and not versioned_seed and args.field_of_view_override is None:

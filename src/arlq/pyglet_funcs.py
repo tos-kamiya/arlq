@@ -1163,6 +1163,10 @@ class PygletUI(PygletSettingsMixin):
         color = COLOR_MAP[CI_GREEN]
         self._draw_field_text(pos, "+", color if visible else self._dim_color(color))
 
+    def _stage8_party_glyphs(self, player):
+        """Stage 8's party as the terminal labels it, e.g. IK3M."""
+        return ui_display.stage8_party_glyphs(player)
+
     def _draw_member(self, glyph):
         self._draw_text((glyph.x, glyph.y), glyph.char, self._tone_color("default"),
                         bold=glyph.bold, x_offset=self._field_text_x_offset(),
@@ -1225,6 +1229,52 @@ class PygletUI(PygletSettingsMixin):
 
     def _loop_trail_group(self, y):
         return None
+
+    def _draw_cell_dot(self, pos: d.Point, color: tuple[int, int, int], kind: str):
+        """A small dot in the middle of a field cell, like the trail's."""
+        x, y = pos
+        center_x = self._field_col_x(x) + self._field_col_width(x) / 2
+        center_y = self._draw_top - (y + 0.5) * self.cell_size_y
+        radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
+        color = self._display_color(color)
+        group = self._loop_trail_group(y)
+        self._draw_object(
+            (kind, center_x, center_y, radius, color, id(group)),
+            lambda: pyglet.shapes.Circle(center_x, center_y, radius, color=color,
+                                         batch=self.batch, group=group),
+        )
+
+    def _draw_stage8_terrain(self, field, torched, show_entities, skip_row,
+                             juggernaut_route, barricade_glyphs):
+        """Stage 8 as the terminal draws it: the Juggernaut's route as red
+        dots, barricades (`B`), the barricade sites the Mason can build on
+        as yellow dots (red on the route) and rubble (`:`)."""
+        def shown(x, y):
+            return (y != skip_row and 0 <= y < len(field) and 0 <= x < len(field[y]))
+
+        route = {
+            (x, y) for x, y in juggernaut_route
+            if shown(x, y)
+            and field[y][x] in (d.CHAR_FLOOR, d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)
+        }
+        marked = {}
+        for (x, y), glyph in barricade_glyphs:
+            if shown(x, y) and (show_entities or torched[y][x]):
+                marked[(x, y)] = glyph
+        for pos in route:
+            if pos not in marked:
+                self._draw_cell_dot(pos, COLOR_MAP[CI_RED], 'juggernaut_route')
+        for pos, glyph in marked.items():
+            if glyph == ".":
+                color = COLOR_MAP[CI_RED] if pos in route else COLOR_MAP[CI_YELLOW]
+                self._draw_cell_dot(pos, color, 'barricade_site')
+            else:
+                self._draw_field_text(pos, glyph, COLOR_MAP[CI_YELLOW])
+        for y, row in enumerate(field):
+            for x in self._field_draw_columns(len(row)):
+                if (row[x] == d.CHAR_BARRICADE and shown(x, y)
+                        and (show_entities or torched[y][x])):
+                    self._draw_field_text((x, y), d.CHAR_BARRICADE, COLOR_MAP[CI_YELLOW])
 
     def draw_combat_effect(self, pos, won: bool) -> None:
         seconds = self.combat_effect_seconds
@@ -1676,6 +1726,10 @@ class PygletUI(PygletSettingsMixin):
         view_floor: Optional[int] = None,
         companion: Optional[dict] = None,
         companion_above: bool = False,
+        juggernaut_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        juggernaut_route: tuple[d.Point, ...] = (),
+        juggernaut_body: Optional[tuple[d.Point, str]] = None,
     ):
         """
         Renders the game stage (`decor`, the decorations no rule reads, and
@@ -1686,6 +1740,9 @@ class PygletUI(PygletSettingsMixin):
           dimmed above or below it, and the shared row follows the player's
           floor.
         - Draws the status bar at the bottom.
+        Stage 8's Juggernaut (`juggernaut_glyphs`), its route and the
+        barricade sites and rubble (`barricade_glyphs`) are drawn as the
+        terminal draws them; `juggernaut_body` is for the sprite GUI.
         """
         floor_args = {key: value for key, value in locals().items()
                       if key not in ('self', 'companion', 'companion_above')}
@@ -1758,6 +1815,9 @@ class PygletUI(PygletSettingsMixin):
         decor: Optional[list[list[str]]] = None,
         d_gates: Optional[dict[d.Point, str]] = None,
         target_floors: Optional[dict[str, int]] = None,
+        juggernaut_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
+        juggernaut_route: tuple[d.Point, ...] = (),
         skip_row: Optional[int] = None,
         label_row: Optional[int] = None,
         sidebar: bool = True,
@@ -1890,6 +1950,9 @@ class PygletUI(PygletSettingsMixin):
                 else:
                     self._draw_loop_trail((x, y))
 
+        self._draw_stage8_terrain(field, torched, show_entities, skip_row,
+                                  juggernaut_route, barricade_glyphs)
+
         for entity in entities:
             if not isinstance(entity, d.Monster) or entity.tribe.char != "k":
                 continue
@@ -1915,7 +1978,10 @@ class PygletUI(PygletSettingsMixin):
         player_attack = d.current_player_attack(player)
         party_tones = ui_display.stage_party_tones(entities, known_types, player_attack, stage_num)
 
+        painted = set() if floor_view else {(px, py)}
+
         def paint(glyph: ui_display.FieldGlyph) -> None:
+            painted.add((glyph.x, glyph.y))
             if glyph.tone in ("member", "member_waiting"):
                 self._draw_member(glyph)
                 return
@@ -1923,7 +1989,7 @@ class PygletUI(PygletSettingsMixin):
                 (glyph.x, glyph.y), glyph.char, self._tone_color(glyph.tone, glyph.dim), bold=glyph.bold
             )
 
-        party_glyphs = (ui_display.stage8_party_members(player) if stage_num == 8
+        party_glyphs = (self._stage8_party_glyphs(player) if stage_num == 8
                         else ui_display.member_glyphs(player))
         drawing_entities = ui_display.entities_for_drawing(entities)
         entity_glyphs = []
@@ -1999,6 +2065,12 @@ class PygletUI(PygletSettingsMixin):
                 self._draw_player_status_popup(
                     (px, py), player.status_popup, player.status_popup_tone
                 )
+
+        # The Juggernaut's cells, under whatever stands on them, as in the
+        # terminal.
+        for (x, y), glyph in juggernaut_glyphs:
+            if y != skip_row and (x, y) not in painted:
+                self._draw_field_text((x, y), glyph, COLOR_MAP[CI_MAGENTA], bold=True)
 
         if not floor_view and not extra_keys and not self._menu_active and self._mouse_move_target is None:
             target = self._path_hover_target()
@@ -2468,6 +2540,9 @@ class PygletUI(PygletSettingsMixin):
                     return (0, 0)
                 if symbol == pgkey.B:
                     return "b"
+                if (symbol == pgkey.V and self._path_stage_draw
+                        and self._path_stage_draw["stage_num"] == 8):
+                    return "v"
                 if symbol == pgkey.M:
                     self.map_mode = True
                     return (0, 0)

@@ -2061,6 +2061,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _loop_trail_group(self, y):
         return self._row_group(y, 'mark')
 
+    def _stage8_party_glyphs(self, player):
+        # One Knight drawn for all, with their count beside it.
+        return ui_display.stage8_party_members(player)
+
+    def _draw_stage8_terrain(self, *args):
+        # Drawn as images and dots instead (see _draw_floor_view).
+        pass
+
     def _draw_field_text(self, pos, text, color, bold=False):
         x, y = pos
         if text == d.CHAR_DUNGEON_CORE and self._dungeon_core_images:
