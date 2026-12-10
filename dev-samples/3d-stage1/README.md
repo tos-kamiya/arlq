@@ -405,6 +405,29 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-juggernaut.py [OUT.jpg] [--scale S]
 ```
 
+### ステージ8の防壁
+
+ステージ8で石工が区画の境界に作る防壁（CLIでは `B`）の試作。`build-barricade.py` で、画像 `src/arlq/assets/barricade/barricade-{ew,ns}-{a,b}.png` と `barricade.json` を作る。まだゲームでは使っていない。カメラ・照明・輪郭線はダンジョンコアと同じ。
+
+```bash
+blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-barricade.py
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/barricade/*.png
+```
+
+- 急ごしらえの石造りの壁で、工事中の建物（masonry construction）のように見せる。拠点と同じ灰色の切り石（石ごとに拠点の2色の間の色）を、半個ずつずらして段に積み、暗い目地を通す。石の大きさ・傾き・向きのずれはわずかにする。
+- 下の4段はマスの幅いっぱいに積み、上の2段は片側から途中まで（`LAID`）しか積まないので、上端が階段状に下がる。いちばん高い段には、まだ据えていない石を斜めに載せる。足元には、積む前の石を3つ置く。
+- 壁の四隅（手前と奥）に木の柱を4本立て、上部を4本の横木でつないで、壁を囲む足場にする。標準の倍率でも見えるよう太めにする（`POLE_R`）。
+- 防壁は通路を横切るマスのうち `x + y` が偶数のマスにだけ作られ、行でも列でも1マスおきに並ぶ。同じ形が続かないよう、左から積んだ a と右から積んだ b を書き出す。ゲームでは、マス (x, y) に `'ab'[(x + y) // 2 % 2]` を使えば、行でも列でも交互になる。
+- 向きは2つ（`ORIENTATIONS`）。`ew` は東西に伸び、横の境界（区画の境目の行）を通る通路を塞ぐ。足元が壁の列柱と揃うよう、マスの中央より南に置く。`ns` は南北に伸び、縦の境界の列を通る通路を塞ぐ。端から見る形になるので、石を2列並べた厚い壁にして、縦の壁の列柱と同じくらいの幅に見せる。長さは `ew` と同じで、石の大きさも揃う。
+- 4枚とも同じ大きさの画像で、`juggernaut.json` と同じ形式（`cells`、`under`、`overhang`）を `barricade.json` に書き出す。原点はマスの中央。自分では光らないので、光の差分画像は作らない。
+- `-- --quick` を付けるとサンプル数を減らす。通常でも12スレッドで十数秒。
+- 出力先は環境変数 `BARRICADE_OUT` で変えられる。
+- `preview-barricade.py` で、ステージ8の床に、東西の壁の開口2か所と南北の壁の開口1か所を防壁で塞いだ様子を、ゲームの描画（`SpriteUI`）で描いた `heroic/preview-barricade.jpg` を作れる。北を向いたジャガーノートとプレイヤーも置く。ゲームはまだ防壁を描かないので、画像は描画の後に重ねる。`--scale` と `JUGGERNAUT_OUT` は `preview-juggernaut.py` と同じ。
+
+```bash
+PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-barricade.py [OUT.jpg] [--scale S]
+```
+
 ### 仲間の光の柱
 
 仲間（`n` `o`、今後の `p` `l` も同じ）は、モンスターと区別するため薄い緑の光の柱に囲まれて表示する。
