@@ -17,7 +17,7 @@ MONSTERS = {'a', 'A', 'b', 'B', 'h', 'c', 'C', 'd', 'D', 'F', 'f', 'g', 'rock', 
 # tone l(ight), m(edium) or d(ark) skin.
 MEMBER_VARIANTS = (('jester', 'n'), ('healer', 'f'), ('healer', 'm'), ('rogue', 'n'),
                    ('knight', 'n'), ('guardian', 'n'), ('explorer', 'n'),
-                   ('seer', 'f'), ('seer', 'm'))
+                   ('seer', 'f'), ('seer', 'm'), ('mason', 'f'), ('mason', 'm'))
 MEMBER_TONES = ('l', 'm', 'd')
 MEMBER_MODELS = tuple(f'{job}-{gender}-{tone}' for job, gender in MEMBER_VARIANTS
                       for tone in MEMBER_TONES)

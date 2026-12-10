@@ -157,7 +157,7 @@ UNKNOWN_DISC_REFERENCE = CI_BLUE
 MEMBER_SPRITES = {'J': ('jester-n',), 'H': ('healer-f', 'healer-m'),
                   'R': ('rogue-n',), 'K': ('knight-n',),
                   'G': ('guardian-n',), 'D': ('explorer-n',),
-                  'S': ('seer-f', 'seer-m')}
+                  'S': ('seer-f', 'seer-m'), 'M': ('mason-f', 'mason-m')}
 CAT_SPRITE = 'yawning-cat'
 SPRITE_FILES[CAT_SPRITE] = 'yawning-cat.png'
 # Dungeon Core shard sprites: 'shard' and 'shard1' to 'shard5'.

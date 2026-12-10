@@ -94,7 +94,8 @@ GRID_COLS, GRID_ROWS = 14, 8
 # Iris, the Stage 5 toy chest, and the Stage 6 ivy; a last row for Stage 7's
 # Iris.v2 and hurlhorn, then Stage 8's Iris.v3.
 MEMBER_LABELS = {'jester': 'JESTER', 'healer': 'HEALER', 'rogue': 'ROGUE', 'knight': 'KNIGHT',
-                 'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER'}
+                 'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER',
+                 'mason': 'MASON'}
 GENDER_LABELS = {'f': ' FEMALE', 'm': ' MALE', 'n': ''}
 ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWORD'),
          ('@K', 'PLAYER + K BLESSING'), ('a', 'AMOEBA'), ('A', 'RARE AMOEBA'), ('b', 'BISON'),
@@ -182,7 +183,7 @@ SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
          'iris': 1.0, 'iris2': 1.0, 'iris3': 1.0}
 # Each party member job is one size for both genders and every skin tone.
 MEMBER_SIZES = {'jester': 1.3, 'healer': 1.4, 'rogue': 1.42, 'knight': 1.79, 'guardian': 1.49,
-                'explorer': 1.49, 'seer': 1.3}
+                'explorer': 1.49, 'seer': 1.3, 'mason': 1.49}
 SIZES.update({f'{job}-{gender}-{tone}': MEMBER_SIZES[job]
               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES})
 # The unknown symbols float this high above the floor and lean back this many
@@ -5433,6 +5434,157 @@ def fairy_seer(x, y, tone, gender='female'):
                head_scale=member_head_scale('seer'))
 
 
+def mason(x, y, tone, gender='male'):
+    """Mason (M), a Stage 8 member: a stonemason who raises barricades for
+    the party, sturdily built, dressed as a working craftsman of old: a
+    loose olive green tunic with short sleeves to the elbow, belted with
+    brown leather over black trousers, dark leather boots, a dark felt cap
+    over short hair and, for the man, a short full beard. A chisel and a leather pouch
+    hang at the belt. One hand holds a hammer with a squared block head,
+    raised out to the side; a magic tool, its dark steel glows the fairies'
+    cyan as the Rogue's knife does, with a rune line down its face, glowing
+    striking faces and a gem in the pommel. The other fist rests on the
+    belt. `tone` picks one of `MEMBER_SKINS`; `gender` 'male' has the
+    beard, 'female' no beard, her hair gathered in a small bun at the nape
+    under the cap, and a little narrower shoulders.
+    """
+    male = gender == 'male'
+    broad = 1.0 if male else 0.95  # her shoulders' spread
+    tunic = material('Mason olive tunic', (0.16, 0.17, 0.075), 0.0, 0.7,
+                     rim=(0.85, 0.9, 0.6), rim_strength=0.55)
+    trousers = material('Mason black trousers', (0.035, 0.035, 0.04), 0.0, 0.7,
+                        rim=(0.55, 0.6, 0.75), rim_strength=0.7)
+    boots = material('Mason dark leather boots', (0.10, 0.06, 0.03), 0.0, 0.55,
+                     rim=(1.0, 0.8, 0.6), rim_strength=0.45)
+    leather = material('Mason brown leather', (0.30, 0.17, 0.07), 0.0, 0.5,
+                       rim=(1.0, 0.8, 0.55), rim_strength=0.7)
+    brass = material('Mason brass buckle', (1.0, 0.78, 0.35), roughness=0.18, metallic=0.8,
+                     emission=(1.0, 0.65, 0.25), strength=0.16,
+                     rim=(1.0, 0.9, 0.6), rim_strength=1.6)
+    felt = material('Mason dark felt cap', (0.055, 0.05, 0.05), 0.0, 0.85,
+                    rim=(0.6, 0.62, 0.7), rim_strength=0.6)
+    hair = material('Mason dark brown hair', (0.13, 0.075, 0.04), 0.1, 0.5,
+                    rim=(0.85, 0.7, 0.55), rim_strength=0.6, coat=0.2)
+    wood = material('Mason ash handle', (0.52, 0.36, 0.18), 0.0, 0.45, coat=0.3,
+                    rim=(1.0, 0.85, 0.6), rim_strength=0.5)
+    iron = material('Mason chisel iron', (0.45, 0.46, 0.50), roughness=0.3, metallic=0.85,
+                    rim=(0.9, 0.95, 1.0), rim_strength=0.6)
+    # The Rogue's knife's cyan: dark steel lit by a cyan rim, and runes.
+    steel = material('Mason hammer cyan steel', (0.30, 0.42, 0.52), roughness=0.2, metallic=0.6,
+                     emission=(0.1, 0.7, 1.0), strength=0.5,
+                     rim=(0.1, 0.75, 1.0), rim_strength=2.0)
+    rune = material('Mason hammer cyan rune', (0.1, 0.75, 1.0), emission=(0.1, 0.7, 1.0),
+                    strength=3.0)
+    skin = material('Mason skin ' + tone, MEMBER_SKINS[tone], 0.2, 0.4,
+                    rim=(1.0, 0.9, 0.8), rim_strength=0.6)
+    eye = material('Mason eyes', (0.03, 0.02, 0.02), roughness=0.2, coat=1.0)
+
+    def arm(side, shoulder, elbow, wrist):
+        # A short tunic sleeve to the elbow, a bare forearm below it.
+        shoulder, elbow, wrist = Vector(shoulder), Vector(elbow), Vector(wrist)
+        sphere('Mason shoulder', tuple(shoulder), (0.09, 0.085, 0.075), tunic, 24)
+        tube('Mason %s sleeve' % side, [shoulder, shoulder.lerp(elbow, 0.5), elbow],
+             [0.072, 0.075, 0.074], tunic, sides=14, smooth=True)
+        tube('Mason %s forearm' % side, [elbow, elbow.lerp(wrist, 0.5), wrist],
+             [0.052, 0.050, 0.040], skin, sides=12, smooth=True)
+
+    def body(x, y):
+        # Black trousers and dark boots under the tunic's hem.
+        tube('Mason trouser seat', [(x, y, 0.34), (x, y, 0.46), (x, y, 0.58)],
+             [(0.17, 0.135), (0.18, 0.14), (0.18, 0.14)], trousers, sides=24, smooth=True)
+        for side in (-1, 1):
+            hip, knee = (x + side * 0.09, y, 0.42), (x + side * 0.115, y - 0.01, 0.24)
+            ankle = (x + side * 0.12, y, 0.10)
+            tube('Mason trouser leg', [hip, knee, ankle], [0.095, 0.085, 0.075], trousers,
+                 sides=12, smooth=True)
+            tube('Mason boot', [(ankle[0], ankle[1] + 0.03, 0.12), (ankle[0], ankle[1] - 0.05, 0.05),
+                                (ankle[0], ankle[1] - 0.12, 0.035)],
+                 [0.08, 0.075, 0.055], boots, sides=12, smooth=True)
+        # The belt, its buckle, a pouch on the left hip and a chisel on the
+        # right, point down.
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.205, minor_radius=0.026,
+                                         location=(x, y, 0.56))
+        belt = finish(bpy.context.object, leather, True, 'Mason belt')
+        belt.scale = (1.0, 0.82, 1.0)
+        block('Mason belt buckle', (x, y - 0.17, 0.56), (0.07, 0.02, 0.06), brass, 0.008)
+        block('Mason pouch', (x + 0.17, y - 0.10, 0.48), (0.10, 0.06, 0.11), leather, 0.02,
+              rotation=(0, 0, math.radians(-30)))
+        tube('Mason chisel', [(x - 0.17, y - 0.12, 0.62), (x - 0.18, y - 0.13, 0.44)],
+             [0.016, 0.016], iron, sides=8, smooth=True)
+        cone('Mason chisel edge', (x - 0.18, y - 0.13, 0.44), (x - 0.182, y - 0.132, 0.40),
+             0.016, 0.004, iron, 8, True)
+        sphere('Mason upper back', (x, y + 0.03, 0.84), (0.17, 0.09, 0.07), tunic, 24)
+        # Right arm (screen left) out to the side, the hammer held up and
+        # outward so its head stands clear beside the shoulder.
+        arm('right', (x - 0.21 * broad, y, 0.83), (x - 0.33, y - 0.02, 0.68), (x - 0.35, y - 0.09, 0.62))
+        sphere('Mason right hand', (x - 0.36, y - 0.11, 0.62), (0.055, 0.055, 0.055), skin, 16)
+        ahead = Vector((-0.40, -0.06, 0.92)).normalized()
+        across = Vector((0.92, 0, 0.40)).normalized()
+        front = ahead.cross(across).normalized()
+        if front.y > 0:
+            front = -front
+        hand = Vector((x - 0.36, y - 0.11, 0.62))
+        butt = hand - ahead * 0.08
+        top = hand + ahead * 0.40
+        tube('Mason hammer handle', [butt, hand, top], [0.024, 0.024, 0.022], wood, sides=10,
+             smooth=True)
+        tube('Mason hammer grip', [hand - ahead * 0.06, hand + ahead * 0.06], [0.028, 0.028],
+             leather, sides=10, smooth=True)
+        sphere('Mason hammer pommel gem', tuple(butt - ahead * 0.012), (0.03, 0.03, 0.03), rune, 16)
+        # The squared head: a block across the handle's top, its long axis
+        # along `across`, its broad face toward the camera.
+        frame = Matrix((across, ahead, front)).transposed().to_euler()
+        block('Mason hammer head', tuple(top), (0.24, 0.11, 0.11), steel, 0.012, rotation=frame)
+        for end in (-1, 1):
+            face = top + across * (0.122 * end)
+            block('Mason hammer striking face', tuple(face), (0.006, 0.085, 0.085), rune, 0.004,
+                  rotation=frame)
+        tube('Mason hammer rune line', [top - across * 0.085 + front * 0.056,
+                                        top + across * 0.085 + front * 0.056],
+             [0.008, 0.008], rune, sides=6)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.026, minor_radius=0.007,
+                                         location=tuple(top + front * 0.057),
+                                         rotation=front.to_track_quat('Z', 'Y').to_euler())
+        finish(bpy.context.object, rune, True, 'Mason hammer rune ring')
+        # Left fist resting on the belt at the hip.
+        arm('left', (x + 0.21 * broad, y, 0.83), (x + 0.32, y + 0.03, 0.68), (x + 0.24, y - 0.08, 0.58))
+        sphere('Mason left fist', (x + 0.22, y - 0.11, 0.58), (0.055, 0.05, 0.05), skin, 16)
+
+    def head(x, y):
+        # Short hair at the sides and nape under a dark felt cap, and a short
+        # full beard round the jaw below the eyes.
+        for side in (-1, 1):
+            tube('Mason hair side', [(x + side * 0.12, y - 0.06, 1.10),
+                                     (x + side * 0.145, y - 0.02, 1.04),
+                                     (x + side * 0.145, y + 0.01, 0.99)],
+                 [0.04, 0.035, 0.025], hair, sides=10, smooth=True)
+        sphere('Mason hair nape', (x, y + 0.09, 1.02), (0.13, 0.075, 0.08), hair, 24)
+        sphere_shell('Mason cap', (x, y + 0.015, 1.075), (0.165, 0.163, 0.15), felt,
+                     lambda c: c.z > 0.22 - 0.25 * c.y, 0.025)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.155, minor_radius=0.018,
+                                         location=(x, y + 0.02, 1.10),
+                                         rotation=(math.radians(-14), 0, 0))
+        finish(bpy.context.object, felt, True, 'Mason cap band')
+        if not male:
+            # Her hair gathered back into a small bun at the nape.
+            sphere('Mason hair bun', (x, y + 0.15, 1.00), (0.075, 0.065, 0.07), hair, 24)
+            return
+        sphere('Mason beard', (x, y - 0.075, 0.955), (0.125, 0.09, 0.075), hair, 24)
+        for side in (-1, 1):
+            tube('Mason beard side', [(x + side * 0.125, y - 0.02, 1.01),
+                                      (x + side * 0.115, y - 0.07, 0.96)],
+                 [0.03, 0.045], hair, sides=10, smooth=True)
+        tube('Mason moustache', [(x - 0.06, y - 0.13, 0.975), (x, y - 0.145, 0.99),
+                                 (x + 0.06, y - 0.13, 0.975)], [0.018, 0.022, 0.018], hair,
+             sides=8, smooth=True)
+
+    elf_figure(x, y, 'Mason', tunic, skin, eye, body, head, skirt=(0.225, 0.21, 0.19),
+               skirt_z=(0.32, 0.45, 0.58), ears=False,
+               body_radii=[(rx * (1.0 if male else 0.93), ry) for rx, ry in
+                           ((0.19, 0.15), (0.235, 0.175), (0.225, 0.165), (0.095, 0.085))],
+               head_scale=member_head_scale('mason'))
+
+
 def label(value, pos, size):
     bpy.ops.object.text_add(location=pos)
     obj = bpy.context.object
@@ -5448,7 +5600,8 @@ def member_builder(job, gender, tone):
     """The builder for one member model; `gender` and `tone` are the letters
     of its name (see heroic_groups.py)."""
     build = {'jester': jester, 'healer': healer, 'rogue': rogue, 'knight': knight,
-             'guardian': guardian, 'explorer': dungeon_explorer, 'seer': fairy_seer}[job]
+             'guardian': guardian, 'explorer': dungeon_explorer, 'seer': fairy_seer,
+             'mason': mason}[job]
     tone = {'l': 'light', 'm': 'medium', 'd': 'dark'}[tone]
     if gender == 'n':
         return lambda x, y: build(x, y, tone)
