@@ -399,7 +399,7 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 - 光の差分画像 `juggernaut-*-light.png` も書き出す（`light_layer.py`）。中の点光源を消し、ひび・目・モヤの発光を0にしてもう一度描く。
 - `-- --quick` を付けると、サンプル数を減らし、光の差分画像を省く（見た目の試行用。12スレッドで約1分半。通常は約7分）。
 - 出力先は環境変数 `JUGGERNAUT_OUT` で変えられる（試作をアセットに上書きせずに見るとき）。
-- `preview-juggernaut.py` で、4方向の画像を、ゲームの描画（`SpriteUI`）で描いた壁で囲った敷石の床（ステージ1〜4・6の見た目）の上に並べた `heroic/preview-juggernaut.jpg` を作れる。大きさの比較にプレイヤーとバイソンも置く。ゲームはまだジャガーノートを描かないので、画像は描画の後に `juggernaut.json` の位置と縮尺で重ねる（壁やキャラクターとの前後関係はゲームと異なる）。引数で出力先を、環境変数 `JUGGERNAUT_OUT` で読む画像の場所を変えられる。`--scale` でUIの倍率を変えて描き（既定は最大の4。ゲームの標準は1）、倍率4の大きさへピクセルのまま拡大するので、小さい倍率で消える細部を確かめられる。ジャガーノートの画像は、ゲームのミップマップに近い線形補間で縮める。
+- `preview-juggernaut.py` で、4方向の画像を、ゲームの描画（`SpriteUI`）で描いた壁で囲ったステージ8の床（ステージ7の段差のある石の床を、ステージ1〜4・6の暖かい暗い灰色で着色したもの。`--stage N` でそのステージの見た目）の上に並べた `heroic/preview-juggernaut.jpg` を作れる。大きさの比較にプレイヤーとバイソンも置く。ゲームはまだジャガーノートを描かないので、画像は描画の後に `juggernaut.json` の位置と縮尺で重ねる（壁やキャラクターとの前後関係はゲームと異なる）。引数で出力先を、環境変数 `JUGGERNAUT_OUT` で読む画像の場所を変えられる。`--scale` でUIの倍率を変えて描き（既定は最大の4。ゲームの標準は1）、倍率4の大きさへピクセルのまま拡大するので、小さい倍率で消える細部を確かめられる。ジャガーノートの画像は、ゲームのミップマップに近い線形補間で縮める。
 
 ```bash
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-juggernaut.py [OUT.jpg] [--scale S]

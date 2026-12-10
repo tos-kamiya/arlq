@@ -1,6 +1,7 @@
 """Headless sample of the Stage 8 Juggernaut in the sprite GUI: its four
-facings (build-juggernaut.py) side by side in a walled room on the
-ordinary flagstone floor (the ruins look of Stages 1-4 and 6), each image
+facings (build-juggernaut.py) side by side in a walled room on Stage 8's
+floor (Stage 7's stepped stone in the ruins' colours of Stages 1-4 and 6;
+with --stage N, stage N's look instead), each image
 centred over its 2x2 cells by juggernaut.json at the game's scale. The
 player and a bison stand beside two of them for scale.
 
@@ -8,7 +9,7 @@ The game does not draw the Juggernaut yet: here its images are laid over
 the rendered field afterwards, so they are not ordered with the walls and
 characters as they will be in the game.
 
-    PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-juggernaut.py [OUT.jpg] [--scale S]
+    PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-juggernaut.py [OUT.jpg] [--scale S] [--stage N]
 
 --scale draws at that UI scale (default 4, the largest; the game starts at
 1) and enlarges the result to the size at scale 4 with nearest-neighbour
@@ -41,6 +42,11 @@ if '--scale' in ARGS:
     at = ARGS.index('--scale')
     SCALE = float(ARGS[at + 1])
     del ARGS[at:at + 2]
+STAGE = 8
+if '--stage' in ARGS:
+    at = ARGS.index('--stage')
+    STAGE = int(ARGS[at + 1])
+    del ARGS[at:at + 2]
 OUT = Path(ARGS[0]) if ARGS else (
     Path(__file__).resolve().parent / 'heroic' / 'preview-juggernaut.jpg')
 # JUGGERNAUT_OUT, as for build-juggernaut.py, shows images written elsewhere.
@@ -61,7 +67,7 @@ seen = [[1] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
 player = d.Player(6, 5, level=8, lp=d.LP_INIT)
 bison = d.Monster(12, 6, d.CHAR_TO_MONSTER_TRIBE['b'], 1)
 ui.draw_stage(turn=0, player=player, entities=[bison], field=field, cur_torched=seen,
-              torched=seen, known_types={'b'}, show_entities=False, stage_num=1,
+              torched=seen, known_types={'b'}, show_entities=False, stage_num=STAGE,
               message='')
 ui.window.switch_to()
 ui.window.clear()

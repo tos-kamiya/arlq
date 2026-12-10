@@ -63,7 +63,7 @@ WALL_TINT = {VISIBLE_WALL: 2.4, WALL: 1.75}
 # Per terrain theme, the wall parts are brightened by this factor when loaded,
 # since a tint can only darken them; explored tints are divided by it, so only
 # visible walls get brighter.
-WALL_IMAGE_GAIN = {'ruins': 1.3, 'hall': 1.3}
+WALL_IMAGE_GAIN = {'ruins': 1.3, 'hall': 1.3, 'ruins-hall': 1.3}
 # Flagstone floor: two near-white stones laid as a checkerboard, tinted a warm
 # dark grey per visible/explored floor, alternate cells slightly darker.
 FLOOR_PARTS = ('a', 'b')
@@ -89,13 +89,17 @@ def _ruins_wall_tints():
 # checkerboard shade, and the wall tint, per visible/explored color. Stage 5's
 # training room lays concrete slabs tinted muted mint, like the flagstones'
 # near-white images; Stage 7 lays light stone between the ruins' walls; other
-# stages use the ruins. A theme without a wall prefix draws each wall as a
+# stages use the ruins. Stage 8 lays Stage 7's stepped stone floor, with a
+# step a quarter as deep (ruins-hall- tiles), in the ruins' warm dark grey: the
+# sunken cell takes the darker checker shade. A theme without a wall prefix draws each wall as a
 # plain marble-colored box (see WALL_BLOCK_*), cheap to draw in the room's many
 # walls: the wall entry then gives (top face, front face) colors per
 # visible/explored color.
 TERRAIN_THEMES = {
     'ruins': ('floor-', 'wall-', FLOOR_TINTS, FLOOR_CHECKER_SHADE, _ruins_wall_tints()),
     'hall': ('hall-', 'wall-', HALL_FLOOR_TINTS, 1.0, _ruins_wall_tints()),
+    'ruins-hall': ('ruins-hall-', 'wall-', FLOOR_TINTS, FLOOR_CHECKER_SHADE,
+                   _ruins_wall_tints()),
     'training': ('training-', None,
                  {VISIBLE_FLOOR: (112, 139, 128), FLOOR: (66, 82, 75)}, 0.91,
                  {VISIBLE_WALL: ((230, 224, 196), (178, 171, 144)),
@@ -104,12 +108,12 @@ TERRAIN_THEMES = {
 for _theme, _gain in WALL_IMAGE_GAIN.items():
     _tints = TERRAIN_THEMES[_theme][4]
     _tints[WALL] = tuple(round(c / _gain) for c in _tints[WALL])
-STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall'}
+STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall', 8: 'ruins-hall'}
 # How a theme lays its two floor parts (FLOOR_PARTS): 'checker' alternates
 # them; 'block' lays part b only in the top-left cell of each 2x2 block (Stage
 # 7 sinks that cell, and a checkerboard of sunken cells looked like the floor
 # fell away toward the lower right).
-FLOOR_PATTERNS = {'hall': 'block'}
+FLOOR_PATTERNS = {'hall': 'block', 'ruins-hall': 'block'}
 # Stage 7's floor grows a little darker on each floor down (view_floor counts
 # from 0 at the top): this much of its brightness per floor, so the sixth
 # floor is at 75%.

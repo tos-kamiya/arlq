@@ -2,6 +2,12 @@
 
 Usage (from the repository root):
     .venv/bin/python dev-samples/make-hall-floor.py src/arlq/assets/floor
+    .venv/bin/python dev-samples/make-hall-floor.py src/arlq/assets/floor \
+        --step-depth 10 --prefix ruins-hall-
+
+--step-depth sets how far tile b is sunk (STEP_DEPTH by default) and
+--prefix the file names (hall- by default). Stage 8's floor uses the second
+line: the same tiles with a step a quarter as deep.
 
 The folder must hold the ruins' floor-a.png and floor-b.png, whose grain the
 tiles take.
@@ -45,8 +51,18 @@ FLOOR_VALUE = 209.0
 # h * cos(VIEW_ELEVATION) up the screen. Units are tile pixels across; a field
 # cell shows the tile at roughly a tenth of its size.
 VIEW_ELEVATION = math.radians(60)
-# How far tile b is sunk below its neighbours.
+# How far tile b is sunk below its neighbours (--step-depth changes it).
 STEP_DEPTH = 40
+ARGS = sys.argv[1:]
+PREFIX = 'hall-'
+if '--step-depth' in ARGS:
+    at = ARGS.index('--step-depth')
+    STEP_DEPTH = float(ARGS[at + 1])
+    del ARGS[at:at + 2]
+if '--prefix' in ARGS:
+    at = ARGS.index('--prefix')
+    PREFIX = ARGS[at + 1]
+    del ARGS[at:at + 2]
 # Light: from high above (LIGHT_ELEVATION over the floor), a little to the
 # upper left (LIGHT_AZIMUTH from north toward west).
 LIGHT_ELEVATION = math.radians(65)
@@ -159,10 +175,10 @@ def tile(sunken, grain):
 
 
 if __name__ == '__main__':
-    out_dir = Path(sys.argv[1])
+    out_dir = Path(ARGS[0])
     print(f'wall {WALL_HEIGHT:.1f} px, north shadow {SHADOW_FROM_NORTH * math.sin(VIEW_ELEVATION):.1f} px,'
           f' west shadow {SHADOW_FROM_WEST:.1f} px')
-    for name, sunken, stone in (('hall-a.png', False, 'floor-a.png'),
-                                ('hall-b.png', True, 'floor-b.png')):
+    for name, sunken, stone in ((PREFIX + 'a.png', False, 'floor-a.png'),
+                                (PREFIX + 'b.png', True, 'floor-b.png')):
         save_png(out_dir / name, WIDTH, HEIGHT, tile(sunken, stone_grain(out_dir / stone)))
         print(name)
