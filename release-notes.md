@@ -1,5 +1,26 @@
 # ARLQ Release Notes
 
+## 6.15.2 - 2026-12-11
+
+- Run Stage 8 in the sprite GUI (`arlq-sprites --stage 8`; the plain GUI
+  still refuses it) with new models for the Juggernaut (`N`), Iris.v3
+  (`I`), the Mason (`M`), wounded Knights (`K`), barricades, rubble and the
+  bridgehead ruins, a shallow stepped floor, and stairs drawn through the
+  shared edge rows as in Stage 7.
+- In the Stage 8 sprite GUI, draw Knights waiting to be met lying wounded,
+  and show the following party compactly (Iris.v3, one Knight with the
+  Knights' count from two, and the Mason). The `K: n/9` count also shows
+  in the sprite GUI's status line.
+- Dress the Mason in a red tunic with a dark indigo skirt so they stand
+  out from Stage 8's floor.
+- Give the Knight and the Guardian a plate collar and fuller pauldrons.
+- Stage 8 Knights: five more now appear one every 50 turns (turns 50-250),
+  nine in total, instead of four every 100 turns.
+- Stage 8 Marksmen (`k` / `k'`) now line up diagonally in groups of at
+  most two, at the start and on respawn.
+- Fix Stage 8 monster parties being colored by each monster's own
+  strength instead of the party's total in the GUIs.
+
 ## 6.15.1 - 2026-12-10
 
 - Fix Stage 8 Hurlhorn (`h'` / `h''`) throws flying over the Juggernaut:
