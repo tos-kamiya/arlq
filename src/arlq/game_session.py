@@ -335,6 +335,10 @@ class GameSession:
             return None
         before_view = self.view(0)
         before_view["field"] = stage8.intro_field(self.floors[0].field)
+        if before_view.get("decor") is not None:
+            before_decor = [row.copy() for row in before_view["decor"]]
+            before_decor[stage8.MACHINE_POS[1]][stage8.MACHINE_POS[0]] = d.DECOR_NONE
+            before_view["decor"] = before_decor
         before_view["juggernaut_route"] = ()
         before_view["barricade_glyphs"] = stage8.intro_barricade_glyphs()
         before_view["message"] = engine.trp("-- The lab device begins to overheat!", 7)

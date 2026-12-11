@@ -1400,6 +1400,18 @@ class PygletUI(PygletSettingsMixin):
         self.draw_stage(**view)
         self._draw_braille_effect("Core Calamity", at)
 
+    def _draw_stage8_intro_cell(self, pos, glyph: str, tone: str, bg_group, fg_group) -> None:
+        x, y = pos
+        self._draw_rect(
+            self._field_col_x(x), y * self.cell_size_y,
+            self._field_col_width(x), self.cell_size_y,
+            self._combat_cell_colors.get((x, y), VISIBLE_FLOOR),
+            group=bg_group,
+        )
+        self._draw_field_text(
+            (x, y), glyph, self._tone_color(tone), bold=True, group=fg_group
+        )
+
     def present_stage8_intro(self, before_view, after_view, machine_pos, breached_points):
         """Play Stage 8's ASCII opening skit: the experimental device overheats,
         the researcher (R) bolts north-west, and four partition walls blow open."""
@@ -2105,15 +2117,7 @@ class PygletUI(PygletSettingsMixin):
             for (x, y), glyph, tone in self._stage8_intro_cells:
                 if y == skip_row:
                     continue
-                self._draw_rect(
-                    self._field_col_x(x), y * self.cell_size_y,
-                    self._field_col_width(x), self.cell_size_y,
-                    self._combat_cell_colors.get((x, y), VISIBLE_FLOOR),
-                    group=bg_group,
-                )
-                self._draw_field_text(
-                    (x, y), glyph, self._tone_color(tone), bold=True, group=fg_group
-                )
+                self._draw_stage8_intro_cell((x, y), glyph, tone, bg_group, fg_group)
 
         if (not floor_view and not extra_keys and not self._menu_active
                 and self._mouse_move_target is None and not self._stage8_intro_cells):

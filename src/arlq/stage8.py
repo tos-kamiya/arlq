@@ -296,7 +296,7 @@ class Stage8State:
                         field[ny][nx] = d.CHAR_BARRICADE
                         if floor.decor is not None:
                             floor.decor[ny][nx] = (
-                                d.DECOR_BARRICADE_PREFIX + d.barricade_look(nx, ny)
+                                f"{d.DECOR_BARRICADE_PREFIX}ew-{'a' if nx % 2 == 0 else 'b'}"
                             )
                         floor.update_outer_wall_decor()
                         message = (5, trp("-- The Mason finished the barricade.", 5))
@@ -420,6 +420,9 @@ def build() -> tuple[list[Floor], d.Player, Stage8State]:
         (0, 0),
         None,
     )
+    mx, my = MACHINE_POS
+    if floor.decor is not None:
+        floor.decor[my][mx] = f"{d.DECOR_RUBBLE_PREFIX}a"
 
     pairs = valid_spawn_pairs()
     a, b = pairs[rand.randrange(len(pairs))]

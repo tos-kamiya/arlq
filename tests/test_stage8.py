@@ -81,12 +81,15 @@ def test_stage8_mason_join_and_barricade_toggle():
     session.step((0, 1))
     assert (session.player.x, session.player.y) == l1
     assert session.floors[0].field[l1[1]][l1[0]] == d.CHAR_BARRICADE
+    assert session.floors[0].decor is not None
+    assert session.floors[0].decor[l1[1]][l1[0]].startswith(f"{d.DECOR_BARRICADE_PREFIX}ew-")
 
     # Step off and back onto L1 to open the barricade.
     session.step((0, -1))
     assert session.floors[0].field[l1[1]][l1[0]] == d.CHAR_BARRICADE
     session.step((0, 1))
     assert session.floors[0].field[l1[1]][l1[0]] == d.CHAR_FLOOR
+    assert session.floors[0].decor[l1[1]][l1[0]] == d.DECOR_NONE
 
 
 def test_stage8_contain_lower_wins_and_escaped_loses():
@@ -181,6 +184,9 @@ def test_stage8_intro_field_and_blessed_skit(monkeypatch, capsys):
     for bx, by in breached:
         assert before_field[by][bx] == d.CHAR_WALL
     assert before_view["juggernaut_route"] == ()
+    mx, my = stage8.MACHINE_POS
+    assert before_view["decor"][my][mx] == d.DECOR_NONE
+    assert after_view["decor"][my][mx].startswith(d.DECOR_RUBBLE_PREFIX)
     assert (stage8.MACHINE_POS, ":") in after_view["barricade_glyphs"]
 
     # Play the opening skit in BlessedUI with sleep mocked out.
@@ -316,14 +322,119 @@ def test_stage8_pyglet_intro_skipped_when_disabled():
     assert ui._stage8_intro_cells == ()
 
 
-def test_stage8_sprite_intro_is_noop():
+def _sprite_ui():
+    ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    ui._stage_assets_ready = True
+    ui._member_variants = {"M": "mason-f"}
+    ui._member_skins = {"M": "l"}
+    ui._dungeon_core_images = {"small": SimpleNamespace(width=100, height=100)}
+    ui._floor_images = None
+    ui._wall_images = None
+    ui._terrain_images = {}
+    ui._theme_images = {}
+    ui._mark_images = {}
+    ui._row_groups = {}
+    ui._floor_group = None
+    ui._wall_tints = {}
+    ui._draw_tile = lambda *args, **kwargs: None
+    ui.field_width, ui.field_height = d.FIELD_WIDTH, d.FIELD_HEIGHT
+    ui._set_scaled_dimensions()
+    ui.window = SimpleNamespace(
+        fullscreen=False, screen=SimpleNamespace(height=2000),
+        set_size=lambda width, height: None, dispatch_events=lambda: None,
+    )
+    ui.map_mode = False
+    ui._menu_active = True
+    ui._closed = False
+    ui._drawing_hud = False
+    ui._clear_drawables = lambda: None
+    ui._pump = lambda: None
+    ui._draw_line = lambda *args, **kwargs: None
+    ui._draw_object = lambda key, factory: SimpleNamespace(color=(0, 0, 0))
+    ui._draw_bounded_object = lambda left, width, key, factory: SimpleNamespace(color=(0, 0, 0))
+    ui._draw_rect = lambda *args, **kwargs: None
+    ui._text_width = lambda *args, **kwargs: 10
+    ui._draw_floor_label_panel = lambda *args: None
+    ui._draw_strength_column = lambda *args: None
+    ui.draw_status_bar = lambda *args: None
+    ui._draw_juggernaut_route = lambda field, skip_row=None: None
+    ui._draw_barricade_sites = lambda torched, show_all, skip_row=None: None
+    ui._set_edge_shade_field = lambda field: None
+
+    frames = []
+    current = {"texts": [], "rects": [], "cores": []}
+
+    def draw_text(pos, text, color, *args, **kwargs):
+        current["texts"].append(((round(pos[0]), round(pos[1])), text))
+
+    def draw_rect(*args, **kwargs):
+        current["rects"].append(args)
+
+    def draw_dungeon_core(pos):
+        current["cores"].append(pos)
+
+    def flip():
+        frames.append({
+            "texts": list(current["texts"]),
+            "rects": list(current["rects"]),
+            "cores": list(current["cores"]),
+        })
+        current["texts"].clear()
+        current["rects"].clear()
+        current["cores"].clear()
+
+    ui._draw_text = draw_text
+    ui._draw_rect = draw_rect
+    ui._draw_dungeon_core = draw_dungeon_core
+    ui._flip = flip
+    return ui, frames
+
+
+def test_stage8_sprite_draw_and_aa_intro_skit(monkeypatch):
     rand.set_seed(42)
     session = GameSession(8, seed_str="42")
     intro = session.stage8_intro()
     assert intro is not None
 
-    ui = SpriteUI.__new__(SpriteUI)
-    called = []
-    ui.draw_stage = lambda **kwargs: called.append(kwargs)
+    ui, frames = _sprite_ui()
+    ui.draw_stage(**session.view())
+    assert len(frames) == 1
+    initial_texts = frames[0]["texts"]
+    expected_n = {pt for pt, _ in session.stage8.glyphs()}
+    assert {pos for pos, text in initial_texts if text == "N"} == expected_n
+    assert frames[0]["cores"] == []
+
+    frames.clear()
+    now = [0.0]
+    monkeypatch.setattr("arlq.pyglet_funcs.time.monotonic", lambda: now[0])
+    monkeypatch.setattr(
+        "arlq.pyglet_funcs.time.sleep",
+        lambda s: now.__setitem__(0, now[0] + max(s, 0.0) + 1e-6),
+    )
+    ui._key_queue = [456]
     ui.present_stage8_intro(*intro)
-    assert called == []
+
+    assert ui._stage8_intro_cells == ()
+    assert ui._key_queue == []
+    phases = stage8.intro_phases(stage8.MACHINE_POS, stage8.BREACHED_OPENINGS)
+    expected_intro_frames = sum(len(phase_frames) for _, phase_frames in phases)
+    assert len(frames) == expected_intro_frames + 1
+
+    all_intro_texts = [item for frame in frames[:-1] for item in frame["texts"]]
+    mx, my = stage8.MACHINE_POS
+    assert ((mx - 1, my), "[") in all_intro_texts
+    assert ((mx, my), "=") in all_intro_texts
+    assert ((mx + 1, my), "]") in all_intro_texts
+    assert ((mx, my), "!") in all_intro_texts
+    r_positions = {pos for pos, text in all_intro_texts if text == "R"}
+    assert set(stage8.researcher_flee_path()).issubset(r_positions)
+    star_positions = {pos for pos, text in all_intro_texts if text == "*"}
+    assert set(stage8.BREACHED_OPENINGS).issubset(star_positions)
+    # '*' in Stage 8's AA skit must never trigger Stage 6's Dungeon Core sprite.
+    assert all(frame["cores"] == [] for frame in frames)
+
+    # Final post-explosion frame keeps the two Mini-Juggernauts and clears 'R'.
+    final_texts = frames[-1]["texts"]
+    assert {pos for pos, text in final_texts if text == "N"} == expected_n
+    assert all(text != "R" for _, text in final_texts)

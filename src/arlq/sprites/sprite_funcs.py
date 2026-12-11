@@ -374,8 +374,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _juggernaut_images = {}
     _juggernaut_light_images = {}
     # The Juggernaut of the floor drawn: ((x, y) of its upper left cell,
-    # facing) or None, and its forecast route.
+    # facing) or None, Stage 8's AA Mini-Juggernaut glyphs, and its forecast route.
     _juggernaut_body = None
+    _juggernaut_glyphs = ()
     _juggernaut_route = ()
     # The cells the Mason can build a barricade on, on the floor drawn.
     _barricade_sites = ()
@@ -686,6 +687,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # Stage 9's Juggernaut and its route are drawn here, after the floor.
         stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
         self._juggernaut_body = stage9_draw.get('juggernaut_body')
+        self._juggernaut_glyphs = stage9_draw.get('juggernaut_glyphs') or ()
         self._juggernaut_route = stage9_draw.get('juggernaut_route') or ()
         self._barricade_sites = tuple(
             point for point, glyph in stage9_draw.get('barricade_glyphs') or ()
@@ -1598,6 +1600,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                        kwargs.get('skip_row'))
             if self._juggernaut_body is not None and self._juggernaut_images:
                 self._draw_juggernaut(*self._juggernaut_body)
+            elif self._juggernaut_glyphs:
+                self._draw_juggernaut_glyphs(kwargs.get('skip_row'))
             return result
         # The other floor of the pair: its own terrain decorations, view and
         # depth, and none of the player's surroundings. Its deferred floor
@@ -2169,9 +2173,32 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._horizontal_scroll_px = scroll
             self._camera_follow_player = follow
 
-    def present_stage8_intro(self, before_view, after_view, machine_pos, breached_points):
-        """Stage 8's dedicated sprite intro is deferred."""
-        return
+    def _draw_aa_overlay_glyph(self, pos, glyph, color, group):
+        """Draw a plain ASCII glyph directly on the field (bypassing sprite lookups
+        such as '*' -> Dungeon Core) while respecting horizontal scroll."""
+        x, y = pos
+        if self.window_width is not None:
+            left = x * self.cell_size_x + self._field_text_x_offset()
+            padding = self.cell_size_x
+            font = self._map_font if glyph.isascii() else None
+            width = self._text_width(glyph, True, font_override=font)
+            if not self._intersects_window(left - padding, width + 2 * padding):
+                return
+        PygletUI._draw_field_text(
+            self, (x, max(0.0, y - FIELD_TEXT_RAISE)), glyph, color, bold=True, group=group,
+        )
+
+    def _draw_stage8_intro_cell(self, pos, glyph, tone, bg_group, fg_group):
+        self._draw_aa_overlay_glyph(pos, glyph, self._tone_color(tone), fg_group)
+
+    def _draw_juggernaut_glyphs(self, skip_row=None):
+        """Stage 8's 1x1 Mini-Juggernauts drawn as ASCII 'N' until dedicated sprites exist."""
+        for (x, y), glyph in self._juggernaut_glyphs:
+            if y == skip_row:
+                continue
+            self._draw_aa_overlay_glyph(
+                (x, y), glyph, self._tone_color('magenta'), self._row_group(y, 'mark'),
+            )
 
     def _draw_core_shard(self, entity, glyph):
         """A shard is its own sprite on the cell of its "*"; its brackets
@@ -2316,8 +2343,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         shown), like Stage 7's trail dots and the terminal's dots."""
         radius = max(1, min(self.cell_size_x, self.cell_size_y) / 8)
         color = self._display_color(COLOR_MAP[CI_YELLOW])
+        hidden = {pos for pos, _ in self._juggernaut_glyphs} if self._juggernaut_body is None else ()
         for x, y in self._barricade_sites:
-            if y == skip_row or not (show_all or (torched and torched[y][x])):
+            if y == skip_row or (x, y) in hidden or not (show_all or (torched and torched[y][x])):
                 continue
             center_x = self._field_col_x(x) + self._field_col_width(x) / 2
             center_y = self._draw_top - (y + 0.5) * self.cell_size_y
