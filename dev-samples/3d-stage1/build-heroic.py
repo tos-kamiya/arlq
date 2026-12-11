@@ -1024,8 +1024,8 @@ def chimera(x, y, cursed=False):
                            light=1.4)
         mane = animal_hide('Rare chimera black mane', (0.03, 0.02, 0.03), (1.0, 0.18, 0.05), 1.6,
                            shaggy=True, light=1.4)
-        snake = material('Rare chimera bone serpent', (0.92, 0.88, 0.78), 0.35, 0.2,
-                         rim=(1.0, 0.95, 0.85), rim_strength=1.2, coat=0.8)
+        snake = material('Rare chimera bone serpent', (0.76, 0.68, 0.54), roughness=0.72)
+        bands = material('Rare chimera serpent bands', (0.10, 0.055, 0.09), roughness=0.75)
         snake_eye = material('Rare chimera snake eyes', (1.0, 0.1, 0.05),
                              emission=(1.0, 0.1, 0.05), strength=8.0)
     else:
@@ -1033,9 +1033,8 @@ def chimera(x, y, cursed=False):
                            light=1.4)
         mane = animal_hide('Chimera crimson mane', (0.62, 0.05, 0.04), (1.0, 0.25, 0.1), 0.6,
                            shaggy=True, light=1.4)
-        snake = material('Chimera serpent tail', (0.04, 0.80, 0.40), 0.4, 0.16,
-                         emission=(0.05, 0.6, 0.3), strength=0.3,
-                         rim=(0.6, 1.0, 0.6), rim_strength=1.8, coat=0.8)
+        snake = material('Chimera serpent tail', (0.025, 0.48, 0.19), roughness=0.72)
+        bands = material('Chimera serpent bands', (0.006, 0.065, 0.045), roughness=0.75)
         snake_eye = material('Chimera snake eyes', (1.0, 0.9, 0.1), emission=(1.0, 0.85, 0.1),
                              strength=6.0)
     steel, hilt = chimera_sword_materials(cursed)
@@ -1074,31 +1073,38 @@ def chimera(x, y, cursed=False):
             foot = (x + side * 0.23, y + dy - 0.05, 0.06)
             tube('Chimera leg', [(x + side * 0.18, y + dy, 0.36), foot], [0.09, 0.07], hide, sides=6)
             sphere('Chimera paw', foot, (0.08, 0.09, 0.045), hide, 12, False)
-    # Thick serpent tail rearing over the back, hooded head facing forward,
-    # in small flat triangular facets like the comodo dragon and the flame
-    # cobra. Subdividing rounds the tubes in, so they are drawn 1.1 times
-    # as thick, and the head gets extra points so its snout keeps its length.
-    # The serpent grows from the top of the rump: from the rear end of the
-    # torso it looked to come out of the lion's bottom, and from the middle
-    # of the back too far forward (this is 60% of the way there). The
-    # hooded head is moved forward and up with it.
+    # Curve out from the top of the rump, then double back over the lion.
     def head(px, py, pz):
         return (x + px, y + py - 0.096, pz + 0.024)
 
-    triangle_facets(tube('Chimera serpent tail', [(x, y + 0.168, 0.448), (x + 0.048, y + 0.404, 0.532),
-                                                  (x - 0.054, y + 0.656, 0.64), (x - 0.268, y + 0.732, 0.832),
-                                                  head(-0.38, 0.66, 0.98), head(-0.32, 0.46, 1.08)],
-                         [0.10, 0.11, 0.12, 0.12, 0.11, 0.11], snake, sides=8,
-                         twist=math.pi / 8))
-    sphere('Chimera snake hood', head(-0.32, 0.46, 1.08), (0.22, 0.06, 0.17), snake, 24)
+    tail = tube('Chimera serpent tail',
+                [head(*p) for p in [
+                    (0, 0.24, 0.42), (0.08, 0.34, 0.58), (0.21, 0.41, 0.65),
+                    (0.29, 0.49, 0.70), (0.31, 0.61, 0.76), (0.25, 0.69, 0.81),
+                    (0.13, 0.73, 0.85), (0.04, 0.73, 0.87), (-0.10, 0.71, 0.90),
+                    (-0.18, 0.68, 0.94), (-0.29, 0.60, 1.03), (-0.32, 0.53, 1.07),
+                    (-0.32, 0.40, 1.10)]],
+                [0.14, 0.115, 0.095, 0.09, 0.10, 0.105, 0.11, 0.105, 0.09,
+                 0.08, 0.072, 0.075, 0.095], snake, sides=8, twist=math.pi / 8)
+    tail.data.materials.append(bands)
+    # The first face caps the root. Each subsequent ring spans eight faces.
+    for i in (2, 4, 6, 8, 10):
+        for face in tail.data.polygons[1 + i * 8:1 + (i + 1) * 8]:
+            face.material_index = 1
+    triangle_facets(tail)
     triangle_facets(tube('Chimera snake head', [head(-0.32, 0.44, 1.10), head(-0.32, 0.42, 1.10),
                                                 head(-0.29, 0.24, 1.10), head(-0.275, 0.13, 1.07),
                                                 head(-0.27, 0.08, 1.06)],
                          [(0.12, 0.06), (0.165, 0.088), (0.132, 0.077), (0.08, 0.05), 0], snake,
                          sides=8, twist=math.pi / 8))
-    tube('Chimera snake tongue', [head(-0.27, 0.12, 1.05), head(-0.26, -0.02, 1.02)],
-         [0.014, 0.01], tongue, sides=4)
+    fork = head(-0.26, -0.02, 1.02)
+    tube('Chimera snake tongue', [head(-0.27, 0.14, 1.05), fork],
+         [0.018, 0.014], tongue, sides=5)
     for side in (-1, 1):
+        tube('Chimera forked tongue', [fork, head(-0.26 + side * 0.05, -0.11, 1.01)],
+             [0.015, 0], tongue, sides=5)
+        sphere('Chimera snake eye socket', head(-0.29 + side * 0.08, 0.26, 1.15),
+               (0.052, 0.063, 0.032), bands, 12)
         sphere('Chimera snake eye', head(-0.29 + side * 0.08, 0.26, 1.16),
                (0.035, 0.035, 0.03), snake_eye, 12)
 
