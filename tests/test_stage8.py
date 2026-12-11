@@ -510,3 +510,15 @@ def test_stage8_researcher_faces_the_way_he_flees():
     assert SpriteUI._researcher_facing((rx, ry)) == "right"
     assert SpriteUI._researcher_facing((rx - 2, ry)) == "left"
     assert SpriteUI._researcher_facing((rx - 2, ry - 1)) == "up"
+
+
+def test_stage8_lower_partition_is_cage_bars_decor():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    floor = session.floors[0]
+    inner = range(stage8.X_OFFSET + 1, stage8.X_OFFSET + stage8.ARENA_WIDTH - 1)
+    assert all(floor.decor[stage8.LOWER_Y][x] == d.DECOR_CAGE_BARS for x in inner)
+    # Still walls but for the openings the explosion breached.
+    assert all(floor.field[stage8.LOWER_Y][x] == d.CHAR_WALL
+               for x in inner if x not in stage8.LOWER_XS)
+    assert all(floor.decor[stage8.UPPER_Y][x] != d.DECOR_CAGE_BARS for x in inner)

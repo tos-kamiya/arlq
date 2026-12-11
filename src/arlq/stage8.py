@@ -435,6 +435,10 @@ def build() -> tuple[list[Floor], d.Player, Stage8State]:
     mx, my = MACHINE_POS
     if floor.decor is not None:
         floor.decor[my][mx] = f"{d.DECOR_RUBBLE_PREFIX}a"
+        # The lower partition, breached openings included (walls before the
+        # explosion), is a cage's bars.
+        for x in range(X_OFFSET + 1, X_OFFSET + ARENA_WIDTH - 1):
+            floor.decor[LOWER_Y][x] = d.DECOR_CAGE_BARS
 
     pairs = valid_spawn_pairs()
     a, b = pairs[rand.randrange(len(pairs))]

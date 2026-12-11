@@ -24,6 +24,12 @@ walls are written, each mounted on the column's side facing the floor
                              colour (light_layer.py with own_colour=True)
   wall-torch-west*.png       the same on the west side
 The GUI draws the torch over the column and adds the light layer.
+
+With `-- --cage` only the cage bars of Stage 8's lower partition are written
+(cage-bars.png): thick steel bars between a sill and a top rail, the rails
+reaching both edges of the canvas so neighbouring cells join into one cage.
+They are drawn in their own colour (not tinted like the marble) and without
+an outline, which would show as a seam between cells.
 The output directory can be changed with WALLS_OUT.
 """
 from pathlib import Path
@@ -58,6 +64,14 @@ CANVAS_W = CANVAS_UP * WIDTH / HEIGHT
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 TRAINING = '--training' in ARGS
 TORCH = '--torch' in ARGS
+CAGE = '--cage' in ARGS
+# The cage: BARS_PER_CELL round bars evenly spaced (so they keep their
+# spacing across cells), up to the top rail at CAGE_TOP.
+BARS_PER_CELL = 2
+BAR_RADIUS = 0.085
+CAGE_TOP = TOP - 0.10
+CAGE_RAIL = 0.11  # height of the sill and top rail
+CAGE_DEPTH = 0.09  # half depth (north-south) of the rails
 # The wall torch: mounted on the shaft at this height and angle from the
 # east toward the viewer, its stick leaning out by TORCH_LEAN, and the
 # flame's point light (energy in W).
@@ -410,6 +424,34 @@ def render_torches():
 
 if TORCH:
     render_torches()
+    sys.exit(0)
+
+
+def render_cage():
+    """Render cage-bars.png (see the docstring)."""
+    steel = material('Steel', (0.40, 0.42, 0.46), 0.0, 0.35, rim_strength=0.45)
+    steel.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.3
+    for obj in list(scene.objects):
+        if obj.type == 'MESH':
+            bpy.data.objects.remove(obj)
+    for name, z in (('Sill', CAGE_RAIL / 2), ('Top rail', CAGE_TOP - CAGE_RAIL / 2)):
+        box(name, (0, 0, z), (CANVAS_W, 2 * CAGE_DEPTH, CAGE_RAIL), steel, 0.01)
+    for k in range(BARS_PER_CELL):
+        x = (k + 0.5) / BARS_PER_CELL * CANVAS_W - CANVAS_W / 2
+        bar = cylinder(f'Bar {k}', 0, CAGE_TOP - CAGE_RAIL / 2, BAR_RADIUS, BAR_RADIUS, steel,
+                       vertices=16)
+        bar.location.x = x
+        # A rivet where the bar meets each rail.
+        for z in (CAGE_RAIL / 2, CAGE_TOP - CAGE_RAIL / 2):
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.035, location=(x, -CAGE_DEPTH, z))
+            bpy.context.object.data.materials.append(steel)
+    scene.render.use_freestyle = False
+    scene.render.filepath = str(OUT / 'cage-bars.png')
+    bpy.ops.render.render(write_still=True)
+
+
+if CAGE:
+    render_cage()
     sys.exit(0)
 
 for name, objects in parts.items():

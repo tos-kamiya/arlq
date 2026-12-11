@@ -585,6 +585,10 @@ class SpriteTerrainMixin:
             shade = 1.0 if tile_color == VISIBLE_WALL else TERRAIN_EXPLORED_SHADE
             self._draw_barricade((x, y), look, self._display_color((round(255 * shade),) * 3))
             return
+        if (field[y][x] == d.CHAR_WALL and self._cage_image is not None
+                and self._decor_at(x, y) == d.DECOR_CAGE_BARS):
+            shade = 1.0 if tile_color == VISIBLE_WALL else TERRAIN_EXPLORED_SHADE
+            return self._draw_cage_bars(x, y, self._display_color((round(255 * shade),) * 3))
         if field[y][x] == d.CHAR_GOLEM_WALL and ROCK_SPRITE in self._sprite_images:
             # A wall raised by a Golem is drawn as its rubble, not a column.
             self._place_sprite(ROCK_SPRITE, self._field_col_x(x) + self.cell_size_x / 2,
@@ -600,6 +604,8 @@ class SpriteTerrainMixin:
                     and field[wy][wx] in (*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE)
                     and discovered_at(wx, wy)
                     and field[wy][wx] != d.CHAR_GOLEM_WALL
+                    and not (self._cage_image is not None
+                             and self._decor_at(wx, wy) == d.DECOR_CAGE_BARS)
                     and not (field[wy][wx] == d.CHAR_BARRICADE and self._barricade_images))
 
         if self._wall_images is not None:
@@ -642,6 +648,28 @@ class SpriteTerrainMixin:
             front = WALL_OVERHANG * self.cell_size_y
             self._draw_wall_rect(left, (y + 1) * self.cell_size_y - front, width, front + 1,
                                  tile_color, WALL_FRONT_SHADE, group)
+
+    def _draw_cage_bars(self, x, y, tint):
+        """Stage 8's cage bars on a wall cell, in place of its column: the
+        image spans the cell and the band it rises into to the north, like
+        the column's, and its rails meet the neighbouring cells' bars."""
+        image = self._cage_image
+        left, width = self._field_col_x(x), self._field_col_width(x) + 1
+        height = (1 + WALL_OVERHANG) * self.cell_size_y
+        bottom = self._draw_top - (y + 1) * self.cell_size_y
+        group = self._row_group(y, 'column')
+        scale_x, scale_y = width / image.width, height / image.height
+        signature = ('cage-bars', x, y, id(image), bottom, scale_x, scale_y, id(group), tint)
+        piece = self._draw_bounded_object(
+            left, width, signature,
+            partial(pyglet.sprite.Sprite, image, x=left, y=bottom,
+                    batch=self.batch, group=group),
+        )
+        if piece is not None and piece.x != left:
+            piece.x = left
+        self._set_drawable_attribute(piece, 'scale_x', scale_x)
+        self._set_drawable_attribute(piece, 'scale_y', scale_y)
+        self._set_drawable_attribute(piece, 'color', tint)
 
     def _draw_wall_torch(self, x, y, decor, tile_color, left, width, height):
         """A torch on a wall column: the bracket tinted like the wall, then its

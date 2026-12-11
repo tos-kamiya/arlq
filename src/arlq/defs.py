@@ -326,6 +326,9 @@ def barricade_look(x: int, y: int) -> str:
 DECOR_BOSS_ROUTE: str = "boss route"
 DECOR_BOSS_ROUTE_FALLEN_ROCKS: str = "boss route and fallen rocks"
 DECOR_OUTER_WALL: str = "outer wall"
+# Stage 8: the lower partition's walls look like the bars of a cage, where the
+# lab kept its experimental creatures (the Mini-Juggernauts). Still walls.
+DECOR_CAGE_BARS: str = "cage bars"
 DECOR_BURIED_WALL: str = "buried wall"
 # A torch on the dungeon's west or east edge wall, on the column's side
 # facing the floor (east on a west edge wall). Placed once when a stage is

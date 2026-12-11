@@ -50,6 +50,13 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 .venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/walls/wall-torch-*.png
 ```
 
+ステージ8の下仕切りは、実験生物（小型ジャガーノート）を閉じ込めていた檻に見せるため、柱ではなく鋼の鉄格子で描く。マスの性質は壁のままで、ステージ8の床を作るときに下仕切りの各マス（爆発で開く2箇所も含む）に飾り `DECOR_CAGE_BARS` を置き、スプライト版GUIだけがそれを見て柱の代わりに `cage-bars.png` を描く（`sprite_terrain.py` の `_draw_cage_bars()`）。画面範囲は柱と同じ（1マスと北への張り出し分）。1マスに太い縦棒2本と、上下の横木を描き、横木は画像の両端まで伸ばして隣のマスの格子とつなぐ。継ぎ目が出ないよう輪郭線は付けず、大理石の柱と違って着色せず、探索済みのときだけ暗くする。格子の隣の柱は、格子の方へ梁をつながない。`-- --cage` で書き出す。
+
+```bash
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-walls.py -- --cage
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/walls/cage-bars.png
+```
+
 
 床は暗い敷石を1マス1枚で敷き、模様が少し違う2種類を市松模様に並べる（(x + y) の偶奇）。`build-floor.py` がマスの比率（幅15・高さ20）の150×200ピクセルで書き出す。カメラは壁や階段と同じ60度の見下ろしの平行投影で、敷石の手前（南）の縁に厚みが見える。斜めのカメラはマスの北の端の先も写すため、下地の目地はマスより広く敷き、画像に透明な部分を残さない。
 奇数のマスは色もわずかに暗くする（`FLOOR_CHECKER_SHADE`）。

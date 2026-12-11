@@ -391,6 +391,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     # Stage 8's 1x1 Mini-Juggernauts: one image per facing on its cell.
     _mini_juggernaut_images = {}
     _mini_juggernaut_light_images = {}
+    # Stage 8's lower partition walls drawn as cage bars (d.DECOR_CAGE_BARS).
+    _cage_image = None
     # Stage 8's experimental device in the intro skit: an image per stage,
     # placed over its three cells by lab-device.json.
     _lab_device_images = {}
@@ -589,6 +591,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             if all(path.is_file() for path in paths):
                 self._wall_torch_images[side] = tuple(
                     mipmapped(pyglet.image.load(str(path))) for path in paths)
+        cage_path = assets / 'walls' / 'cage-bars.png'
+        self._cage_image = (mipmapped(pyglet.image.load(str(cage_path)))
+                            if cage_path.is_file() else None)
         self._terrain_images = {char: mipmapped(pyglet.image.load(str(assets / filename)))
                                 for char, filename in TERRAIN_FILES.items()
                                 if (assets / filename).is_file()}
