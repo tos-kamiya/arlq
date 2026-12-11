@@ -1184,9 +1184,9 @@ class BlessedUI(BlessedSettingsMixin):
         ]
         options.append(tr("[s]ettings"))
         settings_index = len(options) - 1
-        stage_rows = (len(stage_numbers) + 1) // 2
+        stage_rows = (len(stage_numbers) + 2) // 3
         positions = [(0, 0)] + [
-            (i % 2, 1 + i // 2) for i in range(len(stage_numbers))
+            (i % 3, 1 + i // 3) for i in range(len(stage_numbers))
         ] + [(0, stage_rows + 1)]
         current_index = 1
 

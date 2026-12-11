@@ -88,7 +88,7 @@ options reproduce layouts across Python versions.
 
 Screens and controls common to `arlq-cli`, `arlq`, and `arlq-sprites`:
 
-- The stage selector arranges `[1]` through `[6]` in two columns and three rows; select a stage directly with a number key.
+- The stage selector arranges `[1]` through `[9]` in three columns and three rows; select a stage directly with a number key.
 - Control the player character (`@` in `arlq-cli` and `arlq`) using the arrow keys or WASD.
 - Your vision is centered on your location, and explored areas remain visible on the automap.
 - After contacting an enemy, its party composition remains in brackets, such as `[aaw]`, to the left of event messages.

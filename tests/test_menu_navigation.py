@@ -66,7 +66,7 @@ def test_escape_from_settings_returns_to_stage_selection(monkeypatch):
 
 def test_entering_settings_from_stage_list_and_escape_keeps_app_open(monkeypatch):
     """Arrow navigation and Enter reach Settings; Esc returns to the list."""
-    events = [(key.DOWN, 0)] * ((len(defs.PUBLIC_STAGE_NUMBERS) + 1) // 2)
+    events = [(key.DOWN, 0)] * ((len(defs.PUBLIC_STAGE_NUMBERS) + 2) // 3)
     events.extend([(key.RETURN, 0), (key.ESCAPE, 0), (key._1, 0)])
     ui = _menu_ui(monkeypatch, events)
 
@@ -77,22 +77,20 @@ def test_entering_settings_from_stage_list_and_escape_keeps_app_open(monkeypatch
     assert ui._closed is False
 
 
-def test_stage_menu_places_stages_in_two_columns(monkeypatch):
+def test_stage_menu_places_stages_in_three_columns(monkeypatch):
     ui = _menu_ui(monkeypatch, [(key.ESCAPE, 0)])
     drawn = {}
     ui._draw_text = lambda pos, text, *args, **kwargs: drawn.setdefault(text.strip(), pos)
     assert ui.select_stage() == 0
-    for left, right in ((1, 2), (3, 4), (5, 6)):
-        left_pos = drawn['> Stage [1]' if left == 1 else f'Stage [{left}]']
-        right_pos = drawn[f'Stage [{right}]']
-        assert left_pos[1] == right_pos[1]
-        assert left_pos[0] < right_pos[0]
-    assert drawn['> Stage [1]'][1] < drawn['Stage [3]'][1] < drawn['Stage [5]'][1]
-    assert drawn['Stage [5]'][1] < drawn['Stage [7]'][1]
+    for row in ((1, 2, 3), (4, 5, 6), (7, 8, 9)):
+        pos = [drawn['> Stage [1]' if n == 1 else f'Stage [{n}]'] for n in row]
+        assert pos[0][1] == pos[1][1] == pos[2][1]
+        assert pos[0][0] < pos[1][0] < pos[2][0]
+    assert drawn['> Stage [1]'][1] < drawn['Stage [4]'][1] < drawn['Stage [7]'][1]
 
 
 def test_stage_menu_selects_stage_seven(monkeypatch):
-    ui = _menu_ui(monkeypatch, [(key.DOWN, 0)] * 3 + [(key.RETURN, 0)])
+    ui = _menu_ui(monkeypatch, [(key.DOWN, 0)] * 2 + [(key.RETURN, 0)])
     assert ui.select_stage() == 7
 
 
@@ -213,9 +211,9 @@ def test_sprite_settings_marks_inactive_options(monkeypatch, sprite_mode):
 
 
 @pytest.mark.parametrize('arrows,expected', [
-    ([key.RIGHT], 2), ([key.DOWN], 3),
-    ([key.RIGHT, key.DOWN, key.DOWN], 6),
-    ([key.DOWN, key.RIGHT, key.LEFT], 3),
+    ([key.RIGHT], 2), ([key.DOWN], 4),
+    ([key.RIGHT, key.DOWN, key.DOWN], 8),
+    ([key.DOWN, key.RIGHT, key.LEFT], 4),
     ([key.LEFT], 1),
 ])
 def test_stage_grid_arrow_navigation(monkeypatch, arrows, expected):
@@ -232,9 +230,9 @@ def test_stage_grid_gamepad_moves_right(monkeypatch):
 
 
 @pytest.mark.parametrize('arrows,expected', [
-    (['KEY_RIGHT'], 2), (['KEY_DOWN'], 3),
-    (['KEY_RIGHT', 'KEY_DOWN', 'KEY_DOWN'], 6),
-    (['KEY_DOWN', 'KEY_RIGHT', 'KEY_LEFT'], 3),
+    (['KEY_RIGHT'], 2), (['KEY_DOWN'], 4),
+    (['KEY_RIGHT', 'KEY_DOWN', 'KEY_DOWN'], 8),
+    (['KEY_DOWN', 'KEY_RIGHT', 'KEY_LEFT'], 4),
     (['KEY_UP'], 0),
 ])
 def test_terminal_stage_grid_layout_and_navigation(capsys, arrows, expected):
@@ -248,9 +246,9 @@ def test_terminal_stage_grid_layout_and_navigation(capsys, arrows, expected):
     ui._read_key = events.popleft
     assert ui.select_stage() == expected
     output = capsys.readouterr().out
-    for x, y, label in [(4, 6, '> Stage [1]'), (26, 6, '  Stage [2]'),
-                         (4, 7, '  Stage [3]'), (26, 7, '  Stage [4]'),
-                         (4, 8, '  Stage [5]'), (26, 8, '  Stage [6]')]:
+    for x, y, label in [(4, 6, '> Stage [1]'), (26, 6, '  Stage [2]'), (48, 6, '  Stage [3]'),
+                         (4, 7, '  Stage [4]'), (26, 7, '  Stage [5]'), (48, 7, '  Stage [6]'),
+                         (4, 8, '  Stage [7]'), (26, 8, '  Stage [8]'), (48, 8, '  Stage [9]')]:
         assert f'<{x},{y}>{label}' in output
 
 
