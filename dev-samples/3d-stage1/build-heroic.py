@@ -64,8 +64,6 @@ scene.cycles.sample_clamp_indirect = 2.0
 scene.cycles.blur_glossy = 1.0
 scene.cycles.caustics_reflective = False
 scene.cycles.caustics_refractive = False
-scene.render.resolution_x = 1600
-scene.render.resolution_y = 990
 scene.view_settings.view_transform = 'Standard'
 scene.view_settings.look = 'Medium High Contrast'
 if not ONLY:
@@ -6159,6 +6157,15 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
 PLAYER_SWORDS = {'@': None, '@c': 'c', '@C': 'C', '@K': 'blessed'}
 builders.update({char + suffix: (lambda sword, facing: lambda x, y: heroic_player(x, y, sword, facing))(
     sword, facing) for char, sword in PLAYER_SWORDS.items() for facing, suffix, _ in PLAYER_FACINGS})
+
+
+def set_preview_resolution(scene):
+    # Older partial rebuilds saved a fixed height that clips the outer rows.
+    grid_height = GRID_ROWS * CELL_D * math.sin(math.radians(60)) + 1.9
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = round(1600 * grid_height / scene.camera.data.ortho_scale)
+
+
 def render_group_shot():
     """Open the others' scene, bring in the other groups, and render them all."""
     bpy.ops.wm.open_mainfile(filepath=str(blend_path('others')))
@@ -6205,6 +6212,7 @@ def render_group_shot():
         sun.angle = 2 * math.atan(light.data.size / 2 / distance)
         sun.color = light.data.color
         light.data = sun
+    set_preview_resolution(scene)
     scene.render.filepath = str(OUT / 'preview-angle60.png')
     bpy.ops.render.render(write_still=True)
 
@@ -6259,6 +6267,7 @@ for char, name, x, y in ROW:
             obj.hide_render = True
 
 if ONLY:
+    set_preview_resolution(scene)
     scene['sprite_centers'] = {char: list(pos) for char, pos in CENTERS.items()}
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path(GROUP)))
     sys.exit(0)
@@ -6294,14 +6303,12 @@ angle = math.radians(60)
 # Frame the whole grid, with room above the back row for tall characters
 # and the title.
 grid_width = GRID_COLS * CELL_W + 0.6
-grid_height = (GRID_ROWS * CELL_D) * math.sin(angle) + 1.9
 target = Vector((0, -(GRID_ROWS - 1) * CELL_D / 2 + 0.6, 0))
 camera.location = target + Vector((0, -15 * math.cos(angle), 15 * math.sin(angle)))
 camera.rotation_euler = (target - camera.location).to_track_quat('-Z', 'Y').to_euler()
 camera.data.type = 'ORTHO'
 camera.data.ortho_scale = grid_width
-scene.render.resolution_x = 1600
-scene.render.resolution_y = round(1600 * grid_height / grid_width)
 scene.camera = camera
+set_preview_resolution(scene)
 scene['sprite_centers'] = {char: list(pos) for char, pos in CENTERS.items()}
 bpy.ops.wm.save_as_mainfile(filepath=str(blend_path(GROUP)))
