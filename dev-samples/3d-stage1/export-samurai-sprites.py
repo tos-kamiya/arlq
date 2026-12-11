@@ -7,7 +7,8 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'rigged-armor'))
-from sprite_pose import HEROIC_PLAYER_HEIGHT, HEROIC_PLAYER_SIZE, bake, figure_parts, standing_extent
+from sprite_pose import (HEROIC_PLAYER_HEIGHT, HEROIC_PLAYER_SIZE, SAMURAI_FACINGS, bake,
+                         figure_parts, standing_extent)
 
 OUT = ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'characters'
 RATION_OUT = OUT
@@ -71,7 +72,8 @@ for name, state, facing, pose in jobs:
         swords = loaded_sword.objects
     scale = HEROIC_PLAYER_SIZE * HEROIC_PLAYER_HEIGHT / (top - floor)
     place = Matrix.Scale(scale, 4) @ Matrix.Translation((0, 0, -floor))
-    selected = set(bake(scene, rig, armor + swords, pose, facing, floor, place, kneeling_thigh_angle=27))
+    selected = set(bake(scene, rig, armor + swords, pose, facing, floor, place,
+                        kneeling_thigh_angle=27, facings=SAMURAI_FACINGS))
     x = y = 0
     name = 'samurai-' + name
     char = '@'

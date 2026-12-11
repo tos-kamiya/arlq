@@ -19,7 +19,8 @@ from mathutils import Matrix, Vector
 HERE = Path(__file__).resolve().parent
 CHIBI_BLEND = HERE / 'hero-rig-chibi.blend'
 BODY_LEAN, HEAD_TILT = 0.1, 0.3    # radians, back from the camera
-FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180}    # turn in degrees
+FACINGS = {'down': 0, 'left': -80, 'right': 80, 'up': 180}    # turn in degrees
+SAMURAI_FACINGS = {**FACINGS, 'left': -90, 'right': 90}
 POSE_FRAMES = {'rest': 1, 'guard': 40, 'step': 80, 'collapsed': 120}
 WALK_POSES = ('rest', 'walk-right', 'walk-left')
 # The sword in the right hand: the parts whose names start with each prefix.
@@ -115,13 +116,13 @@ def apply_kneeling_pose(scene, rig, parts, floor, thigh_angle=35):
 
 
 def bake(scene, rig, parts, pose, facing, floor, place=Matrix.Identity(4), *,
-         kneeling_thigh_angle=35):
+         kneeling_thigh_angle=35, facings=FACINGS):
     """Baked mesh copies of the posed, turned and leaned figure, each with its
     world shape in its mesh, transformed by `place` (applied last)."""
     collapsed = pose == 'collapsed'
     kneeling = pose == 'kneeling'
     rig.rotation_euler.z = (math.radians(45) if kneeling else
-                            0 if collapsed else math.radians(FACINGS[facing]))
+                            0 if collapsed else math.radians(facings[facing]))
     scene.frame_set(POSE_FRAMES['rest' if pose in WALK_POSES or kneeling else pose])
     if kneeling:
         apply_kneeling_pose(scene, rig, parts, floor, kneeling_thigh_angle)

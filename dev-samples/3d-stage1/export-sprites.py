@@ -42,10 +42,11 @@ walk_models = {
 }
 models += [(char, name, (0, 0)) for char, (name, _, _, _) in walk_models.items()]
 models.append(('@-kneeling', 'player-kneeling', (0, 0)))
-# Resolve left-facing grips from the rig, including the standing sprite.
+# Resolve both side facings from the rig, including the standing sprite.
 player_poses = {'@-kneeling': ('player-kneeling', None, 'down', 'kneeling'), **walk_models, **{
-    char + '<': (name + '-left', sword, 'left', 'rest')
+    char + suffix: (name + '-' + facing, sword, facing, 'rest')
     for char, name, sword in player_swords
+    for facing, suffix in (('left', '<'), ('right', '>'))
 }}
 models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treasure-toy', (0, 0)), ('M', 'mimic', (0, 0)),
            ('D', 'dragon', (0, 0)), ('l', 'loop-watch', (0, 0)), ('n', 'nomicon', (0, 0)), ('o', 'ocular', (0, 0)),

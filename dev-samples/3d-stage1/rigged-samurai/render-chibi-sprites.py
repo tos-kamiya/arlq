@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'rigged-armor'))
 
-from sprite_pose import apply_walk_pose, bake, figure_parts, standing_extent
+from sprite_pose import SAMURAI_FACINGS, apply_walk_pose, bake, figure_parts, standing_extent
 
 
 def load_armor_sword(rig, prefix):
@@ -142,7 +142,7 @@ def render_facings(scene, rig, katana, armor, floor, with_chimera, with_cursed, 
                 katana.rotation_euler.x = math.atan2(forward.z, forward.y)
                 katana.keyframe_insert(data_path='rotation_euler', index=0, frame=1)
             bake(scene, rig, armor + sword, pose, facing, floor,
-                 place=Matrix.Translation((x, y, 0)))
+                 place=Matrix.Translation((x, y, 0)), facings=SAMURAI_FACINGS)
 
     if collapsed:
         bake(scene, rig, armor, 'collapsed', 'down', floor,
