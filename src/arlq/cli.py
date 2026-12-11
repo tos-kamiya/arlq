@@ -148,7 +148,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
     )
     general.add_argument(
         "--stage", action="store", type=int, default=0,
-        help="Stage (1 through 7, 8 for the tutorial prototype, or 9 for the prototype).",
+        help="Stage (1 through 9).",
     )
     general.add_argument(
         "--seed", action="store",
