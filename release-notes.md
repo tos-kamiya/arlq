@@ -1,5 +1,10 @@
 # ARLQ Release Notes
 
+## 7.0.1 - 2026-12-12
+
+- Arrange the stage selection menu in three columns, showing Stages 1-9 as
+  a 3x3 grid in all frontends.
+
 ## 7.0.0 - 2026-12-12
 
 - Make Stages 8 and 9 public: both are now listed in the stage selection
