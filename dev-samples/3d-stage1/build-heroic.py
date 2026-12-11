@@ -1979,6 +1979,68 @@ def erebus(x, y, rare):
 
 
 
+def cloud_volume(name, color, emission_color):
+    # As on the Cobra, a noisy density field fades into empty space before
+    # it meets the mesh boundary. The cloud also scatters the studio light.
+    cloud = bpy.data.materials.new(name)
+    cloud.use_nodes = True
+    cloud.cycles.emission_sampling = 'NONE'
+    nodes, links = cloud.node_tree.nodes, cloud.node_tree.links
+    nodes.clear()
+    coords = nodes.new('ShaderNodeTexCoord')
+    offset = nodes.new('ShaderNodeVectorMath')
+    offset.operation = 'SUBTRACT'
+    offset.inputs[1].default_value = (0.5, 0.5, 0.5)
+    links.new(coords.outputs['Generated'], offset.inputs[0])
+    radius = nodes.new('ShaderNodeVectorMath')
+    radius.operation = 'LENGTH'
+    links.new(offset.outputs['Vector'], radius.inputs[0])
+    position = nodes.new('ShaderNodeNewGeometry')
+    noise = nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 13
+    noise.inputs['Detail'].default_value = 3
+    links.new(position.outputs['Position'], noise.inputs['Vector'])
+    texture = nodes.new('ShaderNodeMath')
+    texture.operation = 'MULTIPLY_ADD'
+    texture.inputs[1].default_value = 0.27
+    texture.inputs[2].default_value = -0.135
+    links.new(noise.outputs['Fac'], texture.inputs[0])
+    edge = nodes.new('ShaderNodeMath')
+    edge.operation = 'ADD'
+    links.new(radius.outputs['Value'], edge.inputs[0])
+    links.new(texture.outputs[0], edge.inputs[1])
+
+    density = nodes.new('ShaderNodeMapRange')
+    density.interpolation_type = 'SMOOTHERSTEP'
+    density.inputs['From Min'].default_value = 0.13
+    density.inputs['From Max'].default_value = 0.43
+    density.inputs['To Min'].default_value = 6
+    density.inputs['To Max'].default_value = 0
+    links.new(edge.outputs[0], density.inputs['Value'])
+    emission = nodes.new('ShaderNodeMath')
+    emission.operation = 'MULTIPLY'
+    emission.inputs[1].default_value = 0.20
+    links.new(density.outputs['Result'], emission.inputs[0])
+    volume = nodes.new('ShaderNodeVolumePrincipled')
+    volume.inputs['Color'].default_value = (*color, 1)
+    volume.inputs['Emission Color'].default_value = (*emission_color, 1)
+    links.new(density.outputs['Result'], volume.inputs['Density'])
+    links.new(emission.outputs[0], volume.inputs['Emission Strength'])
+    output = nodes.new('ShaderNodeOutputMaterial')
+    links.new(volume.outputs[0], output.inputs['Volume'])
+    return cloud
+
+
+def cloud_wisp(name, location, scale, cloud):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.scale = scale
+    obj['preserve_texture_space'] = True
+    finish(obj, cloud, False, name)
+    robot_iris.no_ink(obj.data)
+    return obj
+
+
 def vortex(x, y):
     """Vortex (V): a whirlwind seen like a typhoon from above. Two strands of
     smoke in slightly different greys spiral up and out into a widening
@@ -1997,6 +2059,7 @@ def vortex(x, y):
     glow = material('Vortex lightning', (1.0, 0.75, 0.25), emission=(1.0, 0.62, 0.12),
                     strength=4.0)
     steps = 80
+    mist = cloud_volume('Vortex mist', (0.48, 0.60, 0.78), (0.32, 0.46, 0.68))
     for strand, smoke in zip((0, math.pi), smokes):
         points, radii = [], []
         for i in range(steps + 1):
@@ -2011,6 +2074,12 @@ def vortex(x, y):
         texture.noise_scale = 0.12
         wobble.texture = texture
         wobble.strength = 0.025
+        # Stretch the mist along each spiral, thinning it towards the tips.
+        for i in range(12, steps, 6):
+            tangent = Vector(points[i + 1]) - Vector(points[i - 1])
+            width = 0.10 + 2.4 * radii[i]
+            wisp = cloud_wisp('Vortex wisp', points[i], (width, width, width + 6 * tangent.length), mist)
+            wisp.rotation_euler = tangent.to_track_quat('Z', 'Y').to_euler()
     # Jagged lightning crackling out from the eye of the storm, laid nearly
     # flat so its zigzag shows from above.
     for start_angle, length in ((0.5, 0.30), (2.6, 0.26), (4.4, 0.33)):
@@ -2549,54 +2618,7 @@ def lifebringer_elf(x, y):
     links.new(clear.outputs[0], veil.inputs[1])
     links.new(surface, veil.inputs[2])
     links.new(veil.outputs[0], out.inputs['Surface'])
-    # As on the Cobra, a noisy density field fades into empty space before
-    # it meets the mesh boundary. The cloud also scatters the studio light.
-    cloud = bpy.data.materials.new('Lifebringer cloud volume')
-    cloud.use_nodes = True
-    cloud.cycles.emission_sampling = 'NONE'
-    nodes, links = cloud.node_tree.nodes, cloud.node_tree.links
-    nodes.clear()
-    coords = nodes.new('ShaderNodeTexCoord')
-    offset = nodes.new('ShaderNodeVectorMath')
-    offset.operation = 'SUBTRACT'
-    offset.inputs[1].default_value = (0.5, 0.5, 0.5)
-    links.new(coords.outputs['Generated'], offset.inputs[0])
-    radius = nodes.new('ShaderNodeVectorMath')
-    radius.operation = 'LENGTH'
-    links.new(offset.outputs['Vector'], radius.inputs[0])
-    position = nodes.new('ShaderNodeNewGeometry')
-    noise = nodes.new('ShaderNodeTexNoise')
-    noise.inputs['Scale'].default_value = 13
-    noise.inputs['Detail'].default_value = 3
-    links.new(position.outputs['Position'], noise.inputs['Vector'])
-    texture = nodes.new('ShaderNodeMath')
-    texture.operation = 'MULTIPLY_ADD'
-    texture.inputs[1].default_value = 0.27
-    texture.inputs[2].default_value = -0.135
-    links.new(noise.outputs['Fac'], texture.inputs[0])
-    edge = nodes.new('ShaderNodeMath')
-    edge.operation = 'ADD'
-    links.new(radius.outputs['Value'], edge.inputs[0])
-    links.new(texture.outputs[0], edge.inputs[1])
-
-    density = nodes.new('ShaderNodeMapRange')
-    density.interpolation_type = 'SMOOTHERSTEP'
-    density.inputs['From Min'].default_value = 0.13
-    density.inputs['From Max'].default_value = 0.43
-    density.inputs['To Min'].default_value = 6
-    density.inputs['To Max'].default_value = 0
-    links.new(edge.outputs[0], density.inputs['Value'])
-    emission = nodes.new('ShaderNodeMath')
-    emission.operation = 'MULTIPLY'
-    emission.inputs[1].default_value = 0.20
-    links.new(density.outputs['Result'], emission.inputs[0])
-    volume = nodes.new('ShaderNodeVolumePrincipled')
-    volume.inputs['Color'].default_value = (0.81, 0.87, 0.97, 1)
-    volume.inputs['Emission Color'].default_value = (0.66, 0.76, 0.96, 1)
-    links.new(density.outputs['Result'], volume.inputs['Density'])
-    links.new(emission.outputs[0], volume.inputs['Emission Strength'])
-    output = nodes.new('ShaderNodeOutputMaterial')
-    links.new(volume.outputs[0], output.inputs['Volume'])
+    cloud = cloud_volume('Lifebringer cloud volume', (0.81, 0.87, 0.97), (0.66, 0.76, 0.96))
     gold = material('Lifebringer halo gold', (1.0, 0.75, 0.25), roughness=0.25, metallic=0.6,
                     emission=(1.0, 0.7, 0.2), strength=1.5)
     skin = material('Lifebringer skin', (0.96, 0.84, 0.72), 0.2, 0.4,
@@ -2641,12 +2663,7 @@ def lifebringer_elf(x, y):
                 (0.37, 0.07, 0.13, 0.43, 0.42, 0.24),
                 (-0.55, 0.06, 0.31, 0.28, 0.21, 0.15),
                 (0.54, -0.04, 0.38, 0.28, 0.20, 0.14)):
-            bpy.ops.mesh.primitive_cube_add(size=1, location=(x + cx, y + cy, z))
-            obj = bpy.context.object
-            obj.scale = (width, depth, height)
-            obj['preserve_texture_space'] = True
-            finish(obj, cloud, False, 'Lifebringer cloud')
-            robot_iris.no_ink(obj.data)
+            cloud_wisp('Lifebringer cloud', (x + cx, y + cy, z), (width, depth, height), cloud)
 
         # Wide sleeves meeting before the chest, hands offering the orb.
         for side in (-1, 1):

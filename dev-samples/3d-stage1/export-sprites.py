@@ -151,7 +151,7 @@ for char, name, (x, y) in models:
         lineset.face_mark_negation = 'EXCLUSIVE'
         lineset.face_mark_condition = 'ONE'
     scene.cycles.samples = 256
-    if char == 'L':
+    if char in ('L', 'V'):
         scene.cycles.use_denoising = True
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
