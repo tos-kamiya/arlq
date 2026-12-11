@@ -159,9 +159,12 @@ ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
 WOUNDED_KNIGHTS = [(f'knight-wounded-{tone}', f'KNIGHT WOUNDED {tone.upper()}')
                    for tone in MEMBER_TONES]
 ROW += [(char, name, 500 + 5 * k, 0) for k, (char, name) in enumerate(WOUNDED_KNIGHTS)]
+# The Stage 8 researcher fleeing the device in the intro skit, for sprite
+# export only.
+ROW += [('researcher', 'RESEARCHER', 520, 0)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
             *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS),
-            *(char for char, _ in WOUNDED_KNIGHTS))
+            *(char for char, _ in WOUNDED_KNIGHTS), 'researcher')
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -193,6 +196,7 @@ MEMBER_SIZES = {'jester': 1.3, 'healer': 1.4, 'rogue': 1.42, 'knight': 1.79, 'gu
 SIZES.update({f'{job}-{gender}-{tone}': MEMBER_SIZES[job]
               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES})
 SIZES.update({char: MEMBER_SIZES['knight'] for char, _ in WOUNDED_KNIGHTS})
+SIZES['researcher'] = 1.3  # a short dwarf, as the Jester
 # The unknown symbols float this high above the floor and lean back this many
 # degrees, so they read almost undistorted from the 60-degree camera.
 UNKNOWN_FLOAT = 0.2
@@ -2010,14 +2014,15 @@ def member_head_scale(job):
 
 def elf_figure(x, y, prefix, robe, skin, eye, body, head, skirt=(0.25, 0.19, 0.14), torso=None,
                skirt_z=(0.02, 0.30, 0.58), girth=1.0, ears=True, body_radii=None,
-               head_scale=1.0):
+               head_scale=1.0, stretch=ELF_STRETCH):
     """Shared elf build: about three heads tall, slimmer and taller than the
     player, in a long robe, with pointed ears; `body(x, y)` and `head(x, y)`
     add each elf's own parts, and `torso` can dress the upper body apart
     from the robe. `skirt_z` raises the robe's hem (for a seated elf),
     `girth` widens the upper body, `body_radii` replaces its four (x, y)
     radii from the waist to the neck, `ears=False` leaves out the pointed
-    ears, and `head_scale` scales the head and all on it about the neck.
+    ears, `head_scale` scales the head and all on it about the neck, and
+    `stretch` replaces the body's upward stretch (lower for a squat build).
 
     Heights shrink to half in the 60-degree view, so the body is stretched
     upward and the head tilted back for the face to look at the camera.
@@ -2045,9 +2050,9 @@ def elf_figure(x, y, prefix, robe, skin, eye, body, head, skirt=(0.25, 0.19, 0.1
     bpy.context.view_layer.update()
     neck = Vector((x, y, 0.90))
     for obj in head_start - body_start:
-        obj.matrix_world = (Matrix.Translation((x, y, 0)) @ Matrix.Diagonal((1, 1, ELF_STRETCH, 1))
+        obj.matrix_world = (Matrix.Translation((x, y, 0)) @ Matrix.Diagonal((1, 1, stretch, 1))
                             @ Matrix.Translation((-x, -y, 0)) @ obj.matrix_world)
-    lift = Matrix.Translation((0, 0, neck.z * (ELF_STRETCH - 1)))
+    lift = Matrix.Translation((0, 0, neck.z * (stretch - 1)))
     tilt = (Matrix.Translation(neck) @ Matrix.Rotation(-0.6, 4, 'X')
             @ Matrix.Scale(head_scale, 4) @ Matrix.Translation(-neck))
     for obj in set(bpy.data.objects) - head_start:
@@ -5855,6 +5860,162 @@ def mason(x, y, tone, gender='male'):
                head_scale=member_head_scale('mason'))
 
 
+# The researcher's body is stretched up less than the elves' (ELF_STRETCH),
+# to look a squat dwarf.
+RESEARCHER_STRETCH = 1.05
+
+
+def researcher(x, y):
+    """The Stage 8 researcher (R) who runs the experimental device and
+    flees it in the intro skit: a short, stout dwarf scholar, steampunk, in
+    a white lab coat to the thighs, open over a brown waistcoat with brass buttons,
+    dark trousers and boots, brass goggles pushed up on the forehead, long
+    copper hair down the back and a long beard down the chest, a clipboard
+    held to the chest and a spanner in the other hand."""
+    coat = material('Researcher white coat', (0.78, 0.78, 0.74), 0.0, 0.7,
+                    rim=(0.85, 0.9, 1.0), rim_strength=0.45)
+    vest = material('Researcher brown waistcoat', (0.20, 0.10, 0.045), 0.0, 0.6,
+                    rim=(1.0, 0.8, 0.6), rim_strength=0.5)
+    trousers = material('Researcher dark trousers', (0.05, 0.045, 0.05), 0.0, 0.7,
+                        rim=(0.55, 0.6, 0.75), rim_strength=0.7)
+    boots = material('Researcher boots', (0.10, 0.06, 0.03), 0.0, 0.55,
+                     rim=(1.0, 0.8, 0.6), rim_strength=0.45)
+    leather = material('Researcher leather', (0.30, 0.17, 0.07), 0.0, 0.5,
+                       rim=(1.0, 0.8, 0.55), rim_strength=0.7)
+    brass = material('Researcher brass', (1.0, 0.78, 0.35), roughness=0.18, metallic=0.8,
+                     emission=(1.0, 0.65, 0.25), strength=0.16,
+                     rim=(1.0, 0.9, 0.6), rim_strength=1.6)
+    lens = material('Researcher goggle lens', (0.9, 0.55, 0.15), roughness=0.1,
+                    emission=(1.0, 0.55, 0.1), strength=0.5, coat=1.0)
+    hair = material('Researcher copper hair', (0.42, 0.15, 0.05), 0.1, 0.5,
+                    rim=(0.9, 0.7, 0.55), rim_strength=0.6, coat=0.2)
+    iron = material('Researcher spanner iron', (0.45, 0.46, 0.50), roughness=0.3, metallic=0.85,
+                    rim=(0.9, 0.95, 1.0), rim_strength=0.6)
+    board = material('Researcher clipboard', (0.40, 0.25, 0.12), 0.0, 0.5,
+                     rim=(1.0, 0.85, 0.6), rim_strength=0.5)
+    paper = material('Researcher paper', (0.85, 0.83, 0.74), 0.0, 0.8)
+    skin = material('Researcher dwarf skin', (0.88, 0.62, 0.48), 0.2, 0.4,
+                    rim=(1.0, 0.9, 0.8), rim_strength=0.6)
+    eye = material('Researcher eyes', (0.03, 0.02, 0.02), roughness=0.2, coat=1.0)
+
+    def arm(shoulder, elbow, wrist):
+        shoulder, elbow, wrist = Vector(shoulder), Vector(elbow), Vector(wrist)
+        sphere('Researcher shoulder', tuple(shoulder), (0.085, 0.08, 0.075), coat, 24)
+        tube('Researcher upper sleeve', [shoulder, shoulder.lerp(elbow, 0.5), elbow],
+             [0.072, 0.072, 0.068], coat, sides=14, smooth=True)
+        sphere('Researcher elbow', tuple(elbow), (0.068, 0.068, 0.068), coat, 16)
+        tube('Researcher lower sleeve', [elbow, elbow.lerp(wrist, 0.5), wrist],
+             [0.066, 0.062, 0.058], coat, sides=14, smooth=True)
+
+    def body(x, y):
+        tube('Researcher trouser seat', [(x, y, 0.32), (x, y, 0.45), (x, y, 0.58)],
+             [(0.18, 0.14), (0.19, 0.145), (0.19, 0.145)], trousers, sides=24, smooth=True)
+        for side in (-1, 1):
+            hip, knee = (x + side * 0.09, y, 0.40), (x + side * 0.11, y - 0.01, 0.24)
+            ankle = (x + side * 0.115, y, 0.10)
+            tube('Researcher trouser leg', [hip, knee, ankle], [0.095, 0.085, 0.075], trousers,
+                 sides=12, smooth=True)
+            tube('Researcher boot', [(ankle[0], ankle[1] + 0.03, 0.12),
+                                     (ankle[0], ankle[1] - 0.05, 0.05),
+                                     (ankle[0], ankle[1] - 0.12, 0.035)],
+                 [0.075, 0.07, 0.05], boots, sides=12, smooth=True)
+        # The waistcoat showing down the coat's open front, its buttons and
+        # the cravat at the throat; the coat's lapels either side.
+        block('Researcher waistcoat', (x, y - 0.135, 0.71), (0.13, 0.05, 0.30), vest, 0.02)
+        for z in (0.63, 0.70, 0.77):
+            sphere('Researcher button', (x, y - 0.163, z), (0.014, 0.008, 0.014), brass, 12)
+        for side in (-1, 1):
+            tube('Researcher lapel', [(x + side * 0.05, y - 0.11, 0.88),
+                                      (x + side * 0.095, y - 0.155, 0.74),
+                                      (x + side * 0.10, y - 0.17, 0.58),
+                                      (x + side * 0.11, y - 0.19, 0.40)],
+                 [0.02, 0.026, 0.024, 0.022], coat, sides=10, smooth=True)
+        sphere('Researcher upper back', (x, y + 0.03, 0.84), (0.16, 0.09, 0.07), coat, 24)
+        # The long beard, from under the chin of the tilted-back head down
+        # over the chest, full to near its end, then rounded off.
+        tube('Researcher beard', [(x, y - 0.11, 0.94), (x, y - 0.17, 0.86),
+                                  (x, y - 0.20, 0.78), (x, y - 0.205, 0.70)],
+             [(0.13, 0.06), (0.135, 0.06), (0.13, 0.055), (0.11, 0.045)], hair, sides=20,
+             smooth=True, up=(0, -1, 0))  # (each ring wide across, thin front to back)
+        sphere('Researcher beard top', (x, y - 0.11, 0.94), (0.13, 0.06, 0.06), hair, 24)
+        sphere('Researcher beard tip', (x, y - 0.205, 0.70), (0.11, 0.045, 0.045), hair, 24)
+        # Right arm (screen left) down at the side, a spanner in the hand.
+        arm((x - 0.23, y, 0.83), (x - 0.25, y - 0.01, 0.66), (x - 0.26, y - 0.04, 0.53))
+        sphere('Researcher right hand', (x - 0.265, y - 0.05, 0.50), (0.05, 0.05, 0.05), skin, 16)
+        tube('Researcher spanner', [(x - 0.27, y - 0.06, 0.53), (x - 0.29, y - 0.09, 0.30)],
+             [0.017, 0.017], iron, sides=8, smooth=True)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.04, minor_radius=0.014,
+                                         location=(x - 0.295, y - 0.095, 0.27),
+                                         rotation=(math.radians(80), 0, 0))
+        finish(bpy.context.object, iron, True, 'Researcher spanner jaw')
+        # Left arm bent up, holding a clipboard to the chest.
+        arm((x + 0.23, y, 0.83), (x + 0.27, y - 0.05, 0.66), (x + 0.20, y - 0.18, 0.62))
+        tilt = (math.radians(-30), math.radians(-8), math.radians(12))
+        block('Researcher clipboard', (x + 0.12, y - 0.22, 0.64), (0.17, 0.014, 0.22), board,
+              0.006, rotation=tilt)
+        block('Researcher clipboard paper', (x + 0.12, y - 0.229, 0.635), (0.145, 0.004, 0.18),
+              paper, 0.002, rotation=tilt)
+        block('Researcher clipboard clip', (x + 0.13, y - 0.205, 0.74), (0.07, 0.012, 0.025),
+              brass, 0.004, rotation=tilt)
+        sphere('Researcher left hand', (x + 0.19, y - 0.20, 0.62), (0.05, 0.045, 0.05), skin, 16)
+
+    def head(x, y):
+        # Untidy hair: a cap of hair with tufts sticking out.
+        sphere_shell('Researcher hair', (x, y + 0.01, 1.05), (0.155, 0.155, 0.15), hair,
+                     lambda c: c.z > 0.30 - 0.45 * c.y, 0.03)
+        for dx, dy, dz, size in ((-0.08, 0.06, 1.17, 0.055), (0.07, 0.07, 1.18, 0.055),
+                                 (0.0, 0.10, 1.15, 0.06)):
+            sphere('Researcher hair tuft', (x + dx, y + dy, dz), (size, size, size * 0.8), hair,
+                   16)
+        # Long hair falling down the back and over the shoulders.
+        for dx in (-0.13, -0.065, 0.0, 0.065, 0.13):
+            tube('Researcher hair lock', [(x + dx, y + 0.06, 1.08),
+                                          (x + dx * 1.25, y + 0.15, 0.92),
+                                          (x + dx * 1.35, y + 0.17, 0.72)],
+                 [0.055, 0.05, 0.02], hair, sides=12, smooth=True)
+        # Locks either side of the face, falling past the shoulders, so the
+        # long hair shows from the front.
+        for side in (-1, 1):
+            tube('Researcher side lock', [(x + side * 0.14, y - 0.02, 1.10),
+                                          (x + side * 0.17, y - 0.01, 0.96),
+                                          (x + side * 0.19, y - 0.02, 0.80),
+                                          (x + side * 0.20, y - 0.03, 0.68)],
+                 [0.045, 0.05, 0.045, 0.015], hair, sides=12, smooth=True)
+        # A long full beard from the cheeks down over the chest, a moustache
+        # above it.
+        # The beard round the chin; its long fall down the chest is built
+        # with the body (in body()), as the head is tilted back and would
+        # swing it out forward.
+        sphere('Researcher beard chin', (x, y - 0.09, 0.93), (0.13, 0.08, 0.09), hair, 24)
+        for side in (-1, 1):
+            tube('Researcher beard side', [(x + side * 0.13, y - 0.02, 1.02),
+                                           (x + side * 0.12, y - 0.08, 0.95)],
+                 [0.03, 0.05], hair, sides=10, smooth=True)
+        tube('Researcher moustache', [(x - 0.07, y - 0.12, 0.965), (x, y - 0.145, 0.99),
+                                      (x + 0.07, y - 0.12, 0.965)], [0.02, 0.026, 0.02], hair,
+             sides=8, smooth=True)
+        # Brass goggles pushed up on the forehead, on a leather strap.
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.155, minor_radius=0.013,
+                                         location=(x, y + 0.01, 1.12),
+                                         rotation=(math.radians(-16), 0, 0))
+        finish(bpy.context.object, leather, True, 'Researcher goggle strap')
+        facing = Vector((0, -0.75, 0.66)).normalized()
+        for side in (-1, 1):
+            centre = Vector((x + side * 0.058, y - 0.125, 1.14))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.042, minor_radius=0.014,
+                                             location=tuple(centre),
+                                             rotation=facing.to_track_quat('Z', 'Y').to_euler())
+            finish(bpy.context.object, brass, True, 'Researcher goggle rim')
+            sphere('Researcher goggle lens', tuple(centre - facing * 0.002),
+                   (0.034, 0.034, 0.034), lens, 16).rotation_euler = (
+                       facing.to_track_quat('Z', 'Y').to_euler())
+
+    elf_figure(x, y, 'Researcher', coat, skin, eye, body, head, skirt=(0.265, 0.25, 0.225),
+               skirt_z=(0.38, 0.48, 0.58), ears=False,
+               body_radii=[(0.22, 0.17), (0.265, 0.19), (0.25, 0.18), (0.10, 0.09)],
+               head_scale=MEMBER_HEAD_SIZE / SIZES['researcher'], stretch=RESEARCHER_STRETCH)
+
+
 def label(value, pos, size):
     bpy.ops.object.text_add(location=pos)
     obj = bpy.context.object
@@ -5897,6 +6058,7 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             'cat': yawning_cat, 'iris': lambda x, y: robot_iris.build(x, y),
             'iris2': lambda x, y: robot_iris.build(x, y, v2=True),
             'iris3': lambda x, y: robot_iris.build(x, y, v3=True),
+            'researcher': researcher,
             'ration-hyorogan': hyorogan, 'ration-hardtack': hardtack, 'ration-jerky': jerky,
             **{f'{job}-{gender}-{tone}': member_builder(job, gender, tone)
                for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES},

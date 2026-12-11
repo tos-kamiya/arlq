@@ -5,6 +5,7 @@
 """
 from pathlib import Path
 import math
+import os
 import sys
 import bpy
 from mathutils import Matrix, Vector
@@ -16,7 +17,8 @@ sys.path.insert(0, str(ROOT / 'rigged-armor'))
 from sprite_pose import HEROIC_PLAYER_SIZE, heroic_player
 from robot_iris import EXPRESSIONS as IRIS_EXPRESSIONS, show_expression
 
-OUT = ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'characters'
+# CHARACTERS_OUT writes the sprites elsewhere (to try a model out).
+OUT = Path(os.environ.get('CHARACTERS_OUT', ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'characters'))
 OUT.mkdir(parents=True, exist_ok=True)
 RATION_OUT = ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'rations'
 RATION_OUT.mkdir(parents=True, exist_ok=True)
@@ -62,6 +64,8 @@ models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treas
            # The Stage 9 wounded Knight, lying on its back.
            *[(f'knight-wounded-{tone}', f'knight-wounded-{tone}', (0, 0)) for tone in 'lmd'],
            ('cat', 'yawning-cat', (0, 0)),
+           # The Stage 8 researcher of the intro skit.
+           ('researcher', 'researcher', (0, 0)),
            # Iris in every expression: robot-iris.png (neutral) and
            # robot-iris-<expression>.png, from the one model.
            *[('iris' if expr == 'neutral' else 'iris-' + expr,
