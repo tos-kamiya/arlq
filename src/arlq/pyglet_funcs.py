@@ -2590,9 +2590,6 @@ class PygletUI(PygletSettingsMixin):
                     return (0, 0)
                 if symbol == pgkey.B:
                     return "b"
-                if (symbol == pgkey.V and self._path_stage_draw
-                        and self._path_stage_draw["stage_num"] == 9):
-                    return "v"
                 if symbol == pgkey.M:
                     self.map_mode = True
                     return (0, 0)

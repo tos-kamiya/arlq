@@ -1038,8 +1038,6 @@ class BlessedUI(BlessedSettingsMixin):
         self.shift_direction = False
         while True:
             key = self._read_key()
-            if getattr(self, "_stage_num", 0) == 9 and str(key).lower() == "v":
-                return "v"
             if str(key).lower() == "b":
                 return "b"
             if key.code == self.term.KEY_ESCAPE or str(key).lower() == "q":

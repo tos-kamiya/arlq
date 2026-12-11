@@ -2285,7 +2285,6 @@ def run_game(
     if stage8_intro is not None and present_stage8_intro is not None:
         present_stage8_intro(*stage8_intro)
     view_floor = 0
-    track_juggernaut = False
     while session.phase == "playing":
         if session.player.lp <= 0 and not session.iris_rescue_pending:
             _stop_movement_repeat(ui)
@@ -2300,13 +2299,6 @@ def run_game(
             )
         )
         move = ui.input_direction()
-        if session.juggernaut is not None and move == "v":
-            track_juggernaut = not track_juggernaut
-            view_floor = (
-                stage9.floor_index(session.juggernaut.position)
-                if track_juggernaut else session.floor[0]
-            )
-            continue
         using_return_key = move == "b"
         if using_return_key:
             move = session.return_direction()
@@ -2336,7 +2328,6 @@ def run_game(
         if getattr(ui, "farthest_preview", False):
             ui.farthest_preview = False
         if not using_return_key and getattr(ui, "shift_direction", False):
-            track_juggernaut = False
             if session.shows_floor_pairs():
                 if move[1]:
                     session.shift_floor_pair(move[1])
@@ -2373,11 +2364,7 @@ def run_game(
             if iris_ration_events(result):
                 ui.draw_stage(**session.view(result.floor_after))
                 play_iris_ration(ui, result)
-        view_floor = (
-            stage9.floor_index(session.juggernaut.position)
-            if track_juggernaut and session.juggernaut is not None and not session.player.juggernaut_defeated
-            else result.floor_after
-        )
+        view_floor = result.floor_after
     calamity = session.core_calamity()
     present_calamity = getattr(ui, "present_core_calamity", None)
     if calamity is not None and present_calamity is not None:

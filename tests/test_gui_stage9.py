@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 
-from pyglet.window import key as pgkey
 
 from arlq import defs as d
 from arlq import stage9
@@ -64,16 +63,6 @@ def test_route_sites_rubble_and_barricades_are_drawn():
     assert sorted(dots) == [((1, 0), "juggernaut_route"), ((2, 0), "barricade_site"),
                             ((4, 1), "barricade_site")]
     assert sorted(texts) == [((3, 0), stage9.RUBBLE), ((5, 2), d.CHAR_BARRICADE)]
-
-
-def test_v_switches_the_view_only_in_stage_9():
-    for stage_num, expected in ((9, "v"), (8, (0, 0)), (7, (0, 0))):
-        ui, _, _ = _ui()
-        ui._path_stage_draw = {"stage_num": stage_num}
-        ui._pump = lambda: None
-        ui._closed = False
-        ui._key_queue = [pgkey.V, pgkey.M]
-        assert ui.input_direction() == expected
 
 
 def test_the_party_is_labelled_with_the_knights_count_as_in_the_terminal():
