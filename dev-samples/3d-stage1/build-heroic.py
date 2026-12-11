@@ -4102,9 +4102,9 @@ def pegasus(x, y):
                      emission=(0.75, 0.9, 1.0), strength=0.04,
                      rim=(0.6, 0.95, 1.0), rim_strength=0.8, coat=0.2)
     wisp = fairy_green('Pegasus deep green mane', 0.5, trim=True)
-    feather = material('Pegasus feathers', (0.62, 0.95, 0.72), 0.5, 0.25,
-                       emission=(0.5, 1.0, 0.65), strength=0.1,
-                       rim=(0.8, 1.0, 0.85), rim_strength=1.4)
+    feather = material('Pegasus flight feathers', (0.56, 0.90, 0.76), roughness=0.78,
+                       emission=(0.5, 1.0, 0.65), strength=0.06)
+    covert = material('Pegasus coverts', (0.23, 0.68, 0.46), roughness=0.75)
     eye = material('Pegasus eyes', (0.02, 0.03, 0.06), roughness=0.2, coat=1.0)
     green = fairy_green('Pegasus deep green hooves', 0.5, trim=True)
     # Slender body, neck and head melted into one shape; head toward -Y with
@@ -4159,66 +4159,41 @@ def pegasus(x, y):
     tube('Pegasus tail', [(x, y + 0.42, 0.60), (x + 0.04, y + 0.58, 0.56), (x + 0.02, y + 0.72, 0.44),
                           (x - 0.04, y + 0.82, 0.28)], [0.07, 0.09, 0.07, 0], wisp, sides=10,
          smooth=True)
-    # Feathered wings, large for the body, raised up and swept back, shaped
-    # like a raptor's: a bony leading edge runs out from the shoulder to the
-    # wrist, broad secondaries hang from it toward the back, long primaries
-    # spread like fingers past the wrist, and two rows of short coverts
-    # overlap the roots.
-    def vane_width(f, cap=0.72):
-        if f <= cap:
-            return math.sin(math.pi / 2 * f / cap) ** 0.6
-        return math.sqrt(max(0.0, 1 - ((f - cap) / (1 - cap)) ** 2))
-
+    # Lay the feathers out in the raised wing plane, from shoulder to tip.
     for side in (-1, 1):
-        shoulder = Vector((x + side * 0.14, y + 0.04, 0.76))
-        out, up = Vector((side, 0, 0)), Vector((0, 0.6, 0.8)).normalized()
-        # Toward the camera on both wings, so later layers lie on top.
+        shoulder = Vector((x + side * 0.08, y + 0.02, 0.74))
+        out, up = Vector((side, 0, 0)), Vector((0, 0.8, 0.6))
         normal = out.cross(up) * side
 
-        def add_feather(p, q, angle, length, width, lift):
-            """A vane from (`p` out, `q` up) of the shoulder in the wing's
-            plane, pointing `angle` degrees from `out` toward `up`."""
-            a = math.radians(angle)
-            along = out * math.cos(a) + up * math.sin(a)
-            across = -out * math.sin(a) + up * math.cos(a)
-            root = shoulder + out * p + up * q + normal * lift
-            n, verts = 18, [tuple(root)]
-            for t in range(1, n + 1):
-                f = t / n
-                verts.append(tuple(root + along * (length * f) + across * (width * vane_width(f))))
-            for t in range(n - 1, 0, -1):
-                f = t / n
-                verts.append(tuple(root + along * (length * f)
-                                   - across * (width * 0.5 * vane_width(f))))
-            faces = [(0, i, i + 1) for i in range(1, len(verts) - 1)]
-            vane = mesh_object('Pegasus feather', verts, faces, feather, True)
-            vane.modifiers.new('Feather thickness', 'SOLIDIFY').thickness = 0.012
+        def add_feather(root, tip, width, lift, mat):
+            # A shallow ridge along the shaft, with the vane sweeping back
+            # to a point. Stagger the shafts so adjacent vanes overlap.
+            base = shoulder + out * root[0] + up * root[1] + normal * lift
+            span = out * (tip[0] - root[0]) + up * (tip[1] - root[1])
+            bend = normal.cross(span) * side
+            points = [base + span * t - bend * (0.64 * t * (1 - t))
+                      for t in (0, 0.22, 0.46, 0.70, 0.88, 1)]
+            tube('Pegasus feather', points, [width * w for w in (0.36, 0.88, 1, 0.76, 0.35, 0)],
+                 mat, sides=4, flat=0.13, up=normal)
 
-        # The leading edge: shoulder, elbow, wrist and the end of the hand.
-        arm = [(0.0, 0.0), (0.20, 0.08), (0.38, 0.18), (0.50, 0.26)]
+        # The outer flight feathers fan from the wrist. The inner ones
+        # form a continuous trailing edge back to the body.
+        for i, (root, tip) in enumerate((
+                ((0.01, 0.00), (0.04, 0.36)),
+                ((0.08, 0.02), (0.15, 0.45)),
+                ((0.16, 0.05), (0.27, 0.50)),
+                ((0.23, 0.07), (0.39, 0.54)),
+                ((0.30, 0.09), (0.54, 0.60)),
+                ((0.36, 0.11), (0.75, 0.71)),
+                ((0.41, 0.13), (0.94, 0.65)),
+                ((0.44, 0.14), (1.04, 0.49)),
+                ((0.45, 0.14), (0.93, 0.29)))):
+            add_feather(root, tip, 0.10 if i < 5 else 0.082, i * 0.009, feather)
 
-        def on_arm(t):
-            """The point a fraction `t` along the leading edge."""
-            t *= len(arm) - 1
-            k = min(int(t), len(arm) - 2)
-            (p0, q0), (p1, q1) = arm[k], arm[k + 1]
-            return p0 + (p1 - p0) * (t - k), q0 + (q1 - q0) * (t - k)
+        for i, tip in enumerate(((0.11, 0.23), (0.25, 0.29), (0.40, 0.34),
+                                 (0.56, 0.34), (0.70, 0.26))):
+            add_feather((0.075 * i, 0.02 * i), tip, 0.088, 0.075 + i * 0.012, covert)
 
-        # Primaries from the hand, splayed apart at their narrow tips.
-        for k in range(5):
-            p, q = on_arm(0.68 + 0.08 * k)
-            add_feather(p, q, 96 - 16 * k, 0.52 - 0.04 * k, 0.055, 0.003 * k)
-        # Secondaries along the arm, broad and overlapping, pointing up and
-        # a little back toward the body.
-        for k in range(7):
-            p, q = on_arm(0.04 + 0.105 * k)
-            add_feather(p, q, 106 - 2 * k, 0.32 + 0.02 * k, 0.11, 0.016 + 0.003 * k)
-        # Greater and lesser coverts over their roots.
-        for row, (count, length, width, lift) in enumerate(((7, 0.20, 0.10, 0.04),
-                                                            (6, 0.11, 0.09, 0.06))):
-            for k in range(count):
-                p, q = on_arm(0.04 + 0.80 * k / (count - 1))
-                add_feather(p, q, 106 - 3 * k, length, width, lift + 0.003 * k)
 
 def caltrop_plant(x, y):
     """Caltrop plant: a dandelion-like rosette and stem carrying a tall
