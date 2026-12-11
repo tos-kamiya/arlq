@@ -5860,6 +5860,26 @@ def mason(x, y, tone, gender='male'):
                head_scale=member_head_scale('mason'))
 
 
+def matte_hair(mat, color):
+    """Make `mat` read slightly rough rather than a smooth shell: matte,
+    with a soft sheen, and a fine, even grain mottling its colour a little
+    and bumped into it."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes['Principled BSDF']
+    bsdf.inputs['Roughness'].default_value = 0.85
+    bsdf.inputs['Sheen Weight'].default_value = 0.15
+    textured(mat, 35.0, 1.0, kind='noise')
+    grain = next(node for node in nodes if node.bl_idname == 'ShaderNodeTexNoise')
+    ramp = nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = (*(0.7 * c for c in color), 1)
+    ramp.color_ramp.elements[1].position = 0.65
+    ramp.color_ramp.elements[1].color = (*(min(1.0, 1.2 * c) for c in color), 1)
+    links.new(grain.outputs['Fac'], ramp.inputs['Fac'])
+    links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    return mat
+
+
 # The researcher's body is stretched up less than the elves' (ELF_STRETCH),
 # to look a squat dwarf.
 RESEARCHER_STRETCH = 1.05
@@ -5887,8 +5907,9 @@ def researcher(x, y):
                      rim=(1.0, 0.9, 0.6), rim_strength=1.6)
     lens = material('Researcher goggle lens', (0.9, 0.55, 0.15), roughness=0.1,
                     emission=(1.0, 0.55, 0.1), strength=0.5, coat=1.0)
-    hair = material('Researcher copper hair', (0.42, 0.15, 0.05), 0.1, 0.5,
-                    rim=(0.9, 0.7, 0.55), rim_strength=0.6, coat=0.2)
+    hair = matte_hair(material('Researcher copper hair', (0.42, 0.15, 0.05), 0.0, 0.85,
+                               rim=(0.9, 0.7, 0.55), rim_strength=0.6),
+                      (0.42, 0.15, 0.05))
     iron = material('Researcher spanner iron', (0.45, 0.46, 0.50), roughness=0.3, metallic=0.85,
                     rim=(0.9, 0.95, 1.0), rim_strength=0.6)
     board = material('Researcher clipboard', (0.40, 0.25, 0.12), 0.0, 0.5,
