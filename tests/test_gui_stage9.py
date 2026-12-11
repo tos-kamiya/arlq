@@ -90,3 +90,17 @@ def test_the_party_is_labelled_with_the_knights_count_as_in_the_terminal():
         drawn.clear()
         ui.draw_stage(**session.view())
         assert "".join(drawn) == label
+
+
+def test_a_checkpoint_on_a_shared_edge_stair_is_drawn_in_place_of_the_stair():
+    ui, texts, _ = _ui()
+    session = GameSession(9, seed_str="12345")
+    view = session.view()
+    stair = session.floors[0].down_stairs[0]
+    x, y = stair
+    view["torched"][y][x] = 1
+    view["checkpoint"] = stair
+
+    ui.draw_stage(**view)
+
+    assert [text for pos, text in texts if pos == stair] == ["+"]

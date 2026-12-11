@@ -749,7 +749,7 @@ class GameSession:
                 point_before_step,
             )
         escape_origin = (self.floor[0], (self.player.x, self.player.y))
-        if self.stage_num in (7, 9) and engine.stage56.take_iris_ration(self.player):
+        if self.stage_num in d.IRIS_RATION_STAGES and engine.stage56.take_iris_ration(self.player):
             # Iris hands over a ration immediately in the later stages.
             self.player.lp = d.IRIS_RATION_LP
             stop_repeat = True

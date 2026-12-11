@@ -247,6 +247,15 @@ MEMBER_GLYPHS = {
 }
 # Stages that feature elves and share the multi-floor progress state.
 ELF_STAGES = frozenset({3, 4})
+# Stages where monsters fight as parties (Stage 9's parties are of one
+# species only).
+PARTY_STAGES = frozenset({5, 6, 7, 9})
+# Stages whose stacked floors share their edge rows: a stair there leads to
+# the other floor, and a wall broken or caltrop cleared there opens one.
+SEAM_STAGES = frozenset({7, 9})
+# Stages where Iris carries rations, handing one over when LP runs out, and
+# goes back to the bridgehead when left behind and the player changes floors.
+IRIS_RATION_STAGES = frozenset({7, 9})
 CORRIDOR_V_WIDTH: int = 3
 CORRIDOR_H_WIDTH: int = 2
 CHAR_WALL: str = "#"

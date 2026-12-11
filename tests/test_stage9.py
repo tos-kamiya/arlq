@@ -1160,3 +1160,18 @@ def test_stage9_party_is_colored_by_its_total_strength(stage_num, tone):
         # Monsters fight alone there.
         assert tones is None
 
+
+
+def test_stage9_lone_monster_is_fought_by_the_party_as_on_stages_5_to_7():
+    session = GameSession(9)
+    player = session.player
+    floor = session.floors[0]
+    x, y = player.x + 1, player.y
+    floor.field[y][x] = d.CHAR_FLOOR
+    floor.entities[:] = [d.Monster(x, y, d.CHAR_TO_MONSTER_TRIBE["b"])]
+    session.juggernaut.position = (1, stage9.SOUTH_ROW - 2)
+    player.level = 1
+
+    session.step((1, 0))
+
+    assert session.message[1] == i18n.t("-- Your party lost and respawned together.")

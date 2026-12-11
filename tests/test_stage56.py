@@ -2034,3 +2034,31 @@ def test_iris_rescue_in_the_game_loop(monkeypatch):
     # The ration glow plays over a redrawn collapsed frame.
     assert ui.drawn == [(1, 2), (0, 3), ("ration", (2, 2)), (0, 3),
                         (d.IRIS_RATION_LP, 3), (d.IRIS_RATION_LP - 1, 4)]
+
+
+@pytest.mark.parametrize("stage_num, returns", [(5, False), (6, True), (7, True)])
+def test_a_member_pushed_out_of_a_full_party_returns_except_in_the_stage5_tutorial(
+    stage_num, returns,
+):
+    from arlq.game_session import GameSession
+
+    session = GameSession(stage_num)
+    player = session.player
+    current = session.floors[session.floor[0]]
+    roles = [role for role in d.MEMBER_GLYPHS
+             if role not in (d.MEMBER_JESTER, *d.IRIS_ROLES,
+                             d.MEMBER_KNIGHT, d.MEMBER_MASON)]
+    player.members[:] = [d.PartyMember(player.x, player.y, role)
+                         for role in roles[:d.PARTY_LIMIT]]
+    departing = player.members[1]
+    newcomer = d.PartyMember(player.x + 1, player.y, roles[d.PARTY_LIMIT])
+    current.field[player.y][player.x + 1] = d.CHAR_FLOOR
+    current.entities[:] = [entity for entity in current.entities
+                           if (entity.x, entity.y) != (player.x + 1, player.y)]
+    current.entities.append(newcomer)
+
+    session.step((1, 0))
+
+    assert newcomer in player.members and departing not in player.members
+    on_map = any(departing in floor.entities for floor in session.floors)
+    assert on_map is returns

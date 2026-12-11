@@ -510,17 +510,12 @@ def preview_entity_glyphs(
     return glyphs
 
 
-# Stages where monsters fight as parties, so they are colored by the party's
-# strength (Stage 9's parties are of one species only).
-PARTY_STAGES = (5, 6, 7, 9)
-
-
 def stage_party_tones(
     entities: list[d.Entity], known_types: set[str], player_attack: float, stage_num: int,
 ) -> Optional[dict[d.Monster, str]]:
     """The party tones of a stage's floor, as every frontend colors them;
     None where monsters fight alone."""
-    if stage_num not in PARTY_STAGES:
+    if stage_num not in d.PARTY_STAGES:
         return None
     return monster_party_tones(entities, known_types, player_attack,
                                stage9_parties=stage_num == 9)

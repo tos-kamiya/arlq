@@ -1,3 +1,5 @@
+import pytest
+
 from arlq import defs as d
 from arlq import stage7
 from arlq.game_events import Hurled, ShardCollected
@@ -7,10 +9,10 @@ from arlq.trace import TraceRecorder
 ROW = 5
 
 
-def _corridor_session(length=20, trace=None):
-    """Stage 7 on floor 2 with one open row y=ROW, x=1..length, and nothing
-    else on the floor. The player stands at x=1."""
-    session = GameSession(7, trace=trace)
+def _corridor_session(length=20, trace=None, stage_num=7):
+    """Stage 7 (or `stage_num`) on floor 2 with one open row y=ROW,
+    x=1..length, and nothing else on the floor. The player stands at x=1."""
+    session = GameSession(stage_num, trace=trace)
     session.floor[0] = 1
     session.player.current_floor = 1
     current = session.floors[1]
@@ -59,6 +61,15 @@ def test_losing_to_a_hurlhorn_throws_the_player_on_past_it():
     assert session.player.item == d.ITEM_SWORD_X1_5
     assert session.checkpoint[0] == checkpoint
     assert current.player_respawn_glow is None
+
+
+@pytest.mark.parametrize("stage_num", [4, 6, 9])
+def test_a_hurlhorn_throws_the_player_on_any_stage(stage_num):
+    session, current = _corridor_session(stage_num=stage_num)
+    _hurlhorn(current, 3)
+    session.step((1, 0))
+    session.step((1, 0))
+    assert (session.player.x, session.player.y) == (20, ROW)
 
 
 def test_a_throw_reports_its_flight_for_the_presentation():

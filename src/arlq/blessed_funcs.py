@@ -377,7 +377,7 @@ class BlessedUI(BlessedSettingsMixin):
             for y, row in enumerate(field) for x in range(len(row))
         }
 
-        vertical_stairs = stage_num in (7, 9)
+        vertical_stairs = stage_num in d.SEAM_STAGES
         visible_barricades = []
         for y, row in enumerate(field):
             for x, cell in enumerate(row):
@@ -542,7 +542,7 @@ class BlessedUI(BlessedSettingsMixin):
             not floor_view
             and checkpoint is not None
             and checkpoint != (px, py)
-            and (stage_num in (7, 9) or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
+            and (stage_num in d.SEAM_STAGES or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
         ):
             put(
                 checkpoint[0],
@@ -603,7 +603,7 @@ class BlessedUI(BlessedSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in ui_display.PARTY_STAGES else None,
+                party_entities=entities if stage_num in d.PARTY_STAGES else None,
                 party_tones=party_tones,
             ))
 

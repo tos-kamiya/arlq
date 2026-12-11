@@ -38,7 +38,7 @@ def test_combat_replays_snapshot_positions(stage_num, won):
     play_turn_events(ui, result, player, stage_num)
     positions = [(3, 2), (3, 3)] if won else party_positions
     assert calls == [
-        ("combat", positions if stage_num in (5, 6, 7, 9) else positions[0], won)
+        ("combat", positions if stage_num in d.PARTY_STAGES else positions[0], won)
     ]
     assert (player.x, player.y) == (50, 10)
 

@@ -1903,7 +1903,7 @@ class PygletUI(PygletSettingsMixin):
                 self._draw_tile(x, y, tile_color, field, discovered_at)
 
                 if discovered and cell in d.STAIR_CHARS:
-                    if not (stage_num == 7 and not floor_view
+                    if not (stage_num in d.SEAM_STAGES and not floor_view
                             and not self.stairs_under_checkpoint
                             and checkpoint == (x, y) and checkpoint != (px, py)):
                         self._draw_stairs((x, y), cell)
@@ -1964,7 +1964,7 @@ class PygletUI(PygletSettingsMixin):
             self._draw_visibility_boundary(cur_torched)
 
         if (not floor_view and checkpoint is not None and checkpoint != (px, py)
-                and (stage_num == 7
+                and (stage_num in d.SEAM_STAGES
                      or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)):
             self._draw_field_text(checkpoint, "+", COLOR_MAP[CI_YELLOW], bold=True)
 
@@ -2006,7 +2006,7 @@ class PygletUI(PygletSettingsMixin):
                 entity, known_types, show_entities, player_attack, dim_types,
                 reveal_disguises=reveal_disguises,
                 debug_show_entities=debug_show_entities,
-                party_entities=entities if stage_num in ui_display.PARTY_STAGES else None,
+                party_entities=entities if stage_num in d.PARTY_STAGES else None,
                 party_tones=party_tones,
             ))
 

@@ -1356,12 +1356,13 @@ def _resolve_contact(
             if trace is not None:
                 trace.record_contact({"type": "member", "id": entity.role, "joined": False})
             return _ContactResult(trp("-- Jester cannot join your party.", 5))
-        departed = (player.members[1] if stage_num in (6, 7)
-                    and len(player.members) == d.PARTY_LIMIT else None)
+        party_limit = None if stage_num == 9 else d.PARTY_LIMIT
+        # A member pushed out of a full party goes back near the bridgehead,
+        # to be met again; in the Stage 5 tutorial it is gone.
+        departed = (player.members[1] if stage_num != 5 and party_limit is not None
+                    and len(player.members) == party_limit else None)
         rejoined = entity.role in player.joined_members
-        result = stage56.recruit(
-            current, player, entity, party_limit=None if stage_num == 9 else d.PARTY_LIMIT
-        )
+        result = stage56.recruit(current, player, entity, party_limit=party_limit)
         if stage_num == 9:
             player.members.sort(key=lambda member: member.role == d.MEMBER_MASON)
         if wounded_knight:
@@ -1429,9 +1430,7 @@ def _resolve_contact(
     assert isinstance(entity, d.Monster)
     if not entity.active:
         return _ContactResult(None)
-    if stage_num in (5, 6, 7) or (
-        stage_num == 9 and len(stage56.monster_party(current, entity, stage9_parties=True)) > 1
-    ):
+    if stage_num in d.PARTY_STAGES:
         return _resolve_party_contact(
             entity, current, floors, player, floor, checkpoint, queue, trace, stage_num,
         )
@@ -1716,12 +1715,12 @@ def _process_multi_floor_turn(
         wall_result = _move_player(direction, current, player, trace=trace)
     # A wall broken on a floor seam (by sword, Rogue, or a Pegasus landing on
     # a Golem wall) opens as the shared stair. open_seam ignores other cells.
-    if (stage_num in (7, 9) and wall_result is not None
+    if (stage_num in d.SEAM_STAGES and wall_result is not None
             and wall_result.result in ("sword_break", "golem_wall_break",
                                        "pegasus_phase")):
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     crossing_seam = (
-        stage_num in (7, 9) and wall_result is not None
+        stage_num in d.SEAM_STAGES and wall_result is not None
         and wall_result.result == "blocked"
         and stage7.pushes_across_seam(current, previous, direction)
     )
@@ -1839,7 +1838,7 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, from_floor, collapse_point, floor[0], stage_num=stage_num,
             )
-        if stage_num in (7, 9):
+        if stage_num in d.IRIS_RATION_STAGES:
             stage7.return_waiting_iris(floors, player, floor[0])
 
     if standing_on_collapse or entered_pit:
@@ -1852,7 +1851,7 @@ def _process_multi_floor_turn(
     # the turn then runs at the landing cell.
     hurl_damage = 0.0
     throw = None
-    if (stage_num in (7, 9) and not (standing_on_collapse or collapse_transition)
+    if (not (standing_on_collapse or collapse_transition)
             and not _on_juggernaut(juggernaut, floor[0], (player.x, player.y))):
         extra_blockers = (
             (cell for cell, _ in stage9.glyphs(juggernaut, floor[0]))
@@ -1906,7 +1905,7 @@ def _process_multi_floor_turn(
     hazard_message = _apply_terrain_hazards(
         current, player, previous, trace=trace
     )
-    if stage_num in (7, 9) and on_caltrop:
+    if stage_num in d.SEAM_STAGES and on_caltrop:
         # A cleared caltrop on a floor seam reopens as the shared stair.
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     if hazard_message is not None:
@@ -1967,7 +1966,7 @@ def _process_multi_floor_turn(
                 and not entity.tribe.passive
                 and (entity.tribe.char != "M" or entity.active)):
             enemies = (stage56.monster_party(current, entity, stage9_parties=stage_num == 9)
-                       if stage_num in (5, 6, 7, 9) else [entity])
+                       if stage_num in d.PARTY_STAGES else [entity])
             won = d.current_player_attack(player) >= sum(
                 d.monster_level(monster) for monster in enemies
             )
@@ -2064,7 +2063,7 @@ def _process_multi_floor_turn(
             or (movement_destination == previous and not crossing_seam)
             # Stage 7 seam stairs sit side by side: stepping along them
             # from one to the next keeps the player on this floor.
-            or (stage_num in (7, 9) and player.y == previous[1] and not crossing_seam)
+            or (stage_num in d.SEAM_STAGES and player.y == previous[1] and not crossing_seam)
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
@@ -2073,7 +2072,7 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, floor_before, movement_destination, floor[0], stage_num=stage_num,
             )
-        if stage_num in (7, 9) and floor_before != floor[0]:
+        if stage_num in d.IRIS_RATION_STAGES and floor_before != floor[0]:
             stage7.return_waiting_iris(floors, player, floor[0])
         transition_kind = floor_transition_kind(
             floors, floor_before, floor[0], (player.x, player.y)
