@@ -1,5 +1,15 @@
 # ARLQ Release Notes
 
+## 7.0.2 - 2026-12-12
+
+- Fix `arlq-cli` crashing when `--replay-fast-forward` replays a combat.
+  Fast-forward now skips turn effects in all frontends until live input
+  begins.
+- Describe `--stage` as Stages 1 through 9 in the `--help` text.
+- Refresh the README screenshots: Stage 6 in `arlq-sprites` and
+  `arlq-cli`, the stage selection screen and the settings screen, in
+  English and Japanese.
+
 ## 7.0.1 - 2026-12-12
 
 - Arrange the stage selection menu in three columns, showing Stages 1-9 as
