@@ -66,6 +66,8 @@ models += [('c', 'chimera', (0, 0)), ('T', 'treasure', (0, 0)), ('T-toy', 'treas
            ('cat', 'yawning-cat', (0, 0)),
            # The Stage 8 researcher of the intro skit.
            ('researcher', 'researcher', (0, 0)),
+           *[(f'researcher-{facing}', f'researcher-{facing}', (0, 0))
+             for facing in ('left', 'right', 'up')],
            # Iris in every expression: robot-iris.png (neutral) and
            # robot-iris-<expression>.png, from the one model.
            *[('iris' if expr == 'neutral' else 'iris-' + expr,

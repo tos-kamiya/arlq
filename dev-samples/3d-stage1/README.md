@@ -493,6 +493,22 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 - `-- --quick` を付けるとサンプル数を減らす。出力先は環境変数 `LAB_DEVICE_OUT` で変えられる。
 - 見え方は `preview-terrain.py`（上記）の3行目で確かめる。
 
+### ステージ8の研究者
+
+ステージ8の導入の寸劇で、暴走する実験装置から逃げ出す研究者（CLIでは `R`）。仲間ではないので、肌の色や性別の種類は作らない。`build-heroic.py` の `researcher()` で作り、メンバーのシーンに `researcher` として置き、画像 `researcher.png` に書き出す。ゲームへの組み込みはまだ。
+
+```bash
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --only researcher researcher-left researcher-right researcher-up
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/export-sprites.py -- --only researcher researcher-left researcher-right researcher-up
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/characters/researcher*.png
+```
+
+- 背の低いずんぐりしたドワーフの学者。人間やエルフの案はしっくりこなかったため、ドワーフにした。体の縦の伸ばし（`elf_figure()` の `stretch`）をほかの人物の1.3から1.05に抑え（`RESEARCHER_STRETCH`）、胴と白衣の裾を太くする。大きさは道化師と同じ1.3で、頭はほかのメンバーと同じ大きさ（`MEMBER_HEAD_SIZE`）。
+- 太ももの中ほどまでの白衣を前を開けて着て、中に茶色のベストと真鍮のボタン、黒っぽいズボンと茶色の靴。額に真鍮のゴーグル（ほのかに光る琥珀色のレンズ）を押し上げる。左手（画面右）にクリップボード、右手にスパナ。
+- 髪とひげは赤銅色。長髪は顔の両脇から肩の下まで垂らす（後ろ髪は斜め上からの視点では体に隠れる）。顔をカメラへ向けるため頭全体を後ろへ傾けているので、頭の一部として長いひげを作ると首から前へ突き出す。顎周りのひげだけを頭に付け、胸へ垂れる長いひげは胴の側で作る。ひげの筒は上下に垂れる部分で断面がねじれないよう、断面の向きを固定する（`tube()` の `up`）。
+- 髪とひげは、つるつるに見えないよう、つやを消して細かい凹凸と色のまだらを付ける（`matte_hair()`）。毛筋の模様も試したが、木目のように見えたためやめた。
+- 寸劇で装置から逃げ出すので、正面（下向き）のほかに、左・右・上を向いた姿（キー `researcher-left` / `-right` / `-up`、画像 `researcher-{left,right,up}.png`、`RESEARCHER_FACINGS`）も作る。全体プレビューには正面だけを並べる（ほかは `OFF_GRID`）。体を組み上げたあとで縦の軸まわりに回し、顔をカメラへ向ける頭の傾けはその後に掛ける（`elf_figure()` の `yaw`）。真横（90度）では長髪の房と後ろ髪が手前に来て顔とひげが隠れたため、左右は斜め60度に向ける。上向きは真後ろ（180度）。
+
 ### ステージ8の防壁
 
 ステージ8で石工が区画の境界に作る防壁（CLIでは `B`）の試作。`build-barricade.py` で、画像 `src/arlq/assets/barricade/barricade-{ew,ns}-{a,b}.png` と `barricade.json` を作る。カメラ・照明・輪郭線はダンジョンコアと同じ。

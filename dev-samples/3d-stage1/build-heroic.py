@@ -175,9 +175,13 @@ ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
 WOUNDED_KNIGHTS = [(f'knight-wounded-{tone}', f'KNIGHT WOUNDED {tone.upper()}')
                    for tone in MEMBER_TONES]
 ROW += [(char, name, 500 + 5 * k, 0) for k, (char, name) in enumerate(WOUNDED_KNIGHTS)]
+# The Stage 8 researcher turned left, right and up, for sprite export only.
+RESEARCHER_TURNS = [(f'researcher-{facing}', f'RESEARCHER {facing.upper()}')
+                    for facing in ('left', 'right', 'up')]
+ROW += [(char, name, 520 + 5 * k, 0) for k, (char, name) in enumerate(RESEARCHER_TURNS)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
             *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS),
-            *(char for char, _ in WOUNDED_KNIGHTS))
+            *(char for char, _ in WOUNDED_KNIGHTS), *(char for char, _ in RESEARCHER_TURNS))
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -212,6 +216,7 @@ SIZES.update({f'{job}-{gender}-{tone}': MEMBER_SIZES[job]
               for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES})
 SIZES.update({char: MEMBER_SIZES['knight'] for char, _ in WOUNDED_KNIGHTS})
 SIZES['researcher'] = 1.3  # a short dwarf, as the Jester
+SIZES.update({char: SIZES['researcher'] for char, _ in RESEARCHER_TURNS})
 # The unknown symbols float this high above the floor and lean back this many
 # degrees, so they read almost undistorted from the 60-degree camera.
 UNKNOWN_FLOAT = 0.2
@@ -2030,7 +2035,7 @@ def member_head_scale(job):
 
 def elf_figure(x, y, prefix, robe, skin, eye, body, head, skirt=(0.25, 0.19, 0.14), torso=None,
                skirt_z=(0.02, 0.30, 0.58), girth=1.0, ears=True, body_radii=None,
-               head_scale=1.0, stretch=ELF_STRETCH):
+               head_scale=1.0, stretch=ELF_STRETCH, yaw=0.0):
     """Shared elf build: about three heads tall, slimmer and taller than the
     player, in a long robe, with pointed ears; `body(x, y)` and `head(x, y)`
     add each elf's own parts, and `torso` can dress the upper body apart
@@ -2038,7 +2043,11 @@ def elf_figure(x, y, prefix, robe, skin, eye, body, head, skirt=(0.25, 0.19, 0.1
     `girth` widens the upper body, `body_radii` replaces its four (x, y)
     radii from the waist to the neck, `ears=False` leaves out the pointed
     ears, `head_scale` scales the head and all on it about the neck, and
-    `stretch` replaces the body's upward stretch (lower for a squat build).
+    `stretch` replaces the body's upward stretch (lower for a squat build),
+    and `yaw` turns the whole figure about its vertical axis (radians,
+    counter-clockwise from facing the camera) before the head is tilted
+    back, so a figure turned aside still lifts its head toward the camera
+    rather than leaning it sideways.
 
     Heights shrink to half in the 60-degree view, so the body is stretched
     upward and the head tilted back for the face to look at the camera.
@@ -2065,14 +2074,17 @@ def elf_figure(x, y, prefix, robe, skin, eye, body, head, skirt=(0.25, 0.19, 0.1
     head(x, y)
     bpy.context.view_layer.update()
     neck = Vector((x, y, 0.90))
+    turn = (Matrix.Translation((x, y, 0)) @ Matrix.Rotation(yaw, 4, 'Z')
+            @ Matrix.Translation((-x, -y, 0)))
     for obj in head_start - body_start:
-        obj.matrix_world = (Matrix.Translation((x, y, 0)) @ Matrix.Diagonal((1, 1, stretch, 1))
+        obj.matrix_world = (turn @ Matrix.Translation((x, y, 0))
+                            @ Matrix.Diagonal((1, 1, stretch, 1))
                             @ Matrix.Translation((-x, -y, 0)) @ obj.matrix_world)
     lift = Matrix.Translation((0, 0, neck.z * (stretch - 1)))
     tilt = (Matrix.Translation(neck) @ Matrix.Rotation(-0.6, 4, 'X')
             @ Matrix.Scale(head_scale, 4) @ Matrix.Translation(-neck))
     for obj in set(bpy.data.objects) - head_start:
-        obj.matrix_world = lift @ tilt @ obj.matrix_world
+        obj.matrix_world = lift @ tilt @ turn @ obj.matrix_world
 
 
 def high_elf(x, y):
@@ -5901,13 +5913,19 @@ def matte_hair(mat, color):
 RESEARCHER_STRETCH = 1.05
 
 
-def researcher(x, y):
+# The researcher's facings other than down (toward the camera), as the yaw
+# from facing down, for fleeing the device in the intro skit.
+RESEARCHER_FACINGS = {'left': -math.radians(60), 'right': math.radians(60), 'up': math.pi}
+
+
+def researcher(x, y, facing='down'):
     """The Stage 8 researcher (R) who runs the experimental device and
     flees it in the intro skit: a short, stout dwarf scholar, steampunk, in
     a white lab coat to the thighs, open over a brown waistcoat with brass buttons,
     dark trousers and boots, brass goggles pushed up on the forehead, long
     copper hair down the back and a long beard down the chest, a clipboard
-    held to the chest and a spanner in the other hand."""
+    held to the chest and a spanner in the other hand. `facing` turns him
+    to one of RESEARCHER_FACINGS."""
     coat = material('Researcher white coat', (0.78, 0.78, 0.74), 0.0, 0.7,
                     rim=(0.85, 0.9, 1.0), rim_strength=0.45)
     vest = material('Researcher brown waistcoat', (0.20, 0.10, 0.045), 0.0, 0.6,
@@ -6050,7 +6068,8 @@ def researcher(x, y):
     elf_figure(x, y, 'Researcher', coat, skin, eye, body, head, skirt=(0.265, 0.25, 0.225),
                skirt_z=(0.38, 0.48, 0.58), ears=False,
                body_radii=[(0.22, 0.17), (0.265, 0.19), (0.25, 0.18), (0.10, 0.09)],
-               head_scale=MEMBER_HEAD_SIZE / SIZES['researcher'], stretch=RESEARCHER_STRETCH)
+               head_scale=MEMBER_HEAD_SIZE / SIZES['researcher'], stretch=RESEARCHER_STRETCH,
+               yaw=RESEARCHER_FACINGS.get(facing, 0.0))
 
 
 def label(value, pos, size):
@@ -6097,6 +6116,8 @@ builders = {'@': heroic_player, '@_': lambda x, y: heroic_player(x, y, collapsed
             'iris2': lambda x, y: robot_iris.build(x, y, v2=True),
             'iris3': lambda x, y: robot_iris.build(x, y, v3=True),
             'researcher': researcher,
+            **{f'researcher-{facing}': (lambda facing: lambda x, y: researcher(x, y, facing))(facing)
+               for facing in RESEARCHER_FACINGS},
             'ration-hyorogan': hyorogan, 'ration-hardtack': hardtack, 'ration-jerky': jerky,
             **{f'{job}-{gender}-{tone}': member_builder(job, gender, tone)
                for job, gender in MEMBER_VARIANTS for tone in MEMBER_TONES},
