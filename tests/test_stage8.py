@@ -827,7 +827,7 @@ def test_juggernaut_waits_until_start_turn_then_announces_and_moves_every_five_t
     assert next_event != i18n.t("-- The Juggernaut has started moving!")
 
 
-def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors():
+def test_stage8_knights_start_one_per_floor_and_spawn_four_more_on_random_floors():
     def floor_knights(floor):
         return [
             entity for entity in floor.entities
@@ -839,14 +839,14 @@ def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors
     initial_counts = [len(floor_knights(floor)) for floor in floors]
     assert initial_counts == [1, 1, 1, 1]
     assert sum(initial_counts) == d.STAGE8_INITIAL_KNIGHTS == 4
-    assert d.STAGE8_TOTAL_KNIGHTS == 9
+    assert d.STAGE8_TOTAL_KNIGHTS == 8
 
     bx, by = floors[0].bridgehead or stage8.START_PLAYER
     first_floor_knight = floor_knights(floors[0])[0]
     assert abs(first_floor_knight.x - bx) + abs(first_floor_knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
 
     last_spawn = (d.STAGE8_TOTAL_KNIGHTS - d.STAGE8_INITIAL_KNIGHTS) * d.STAGE8_KNIGHT_SPAWN_INTERVAL
-    assert d.STAGE8_KNIGHT_SPAWN_INTERVAL == 50 and last_spawn == 250
+    assert d.STAGE8_KNIGHT_SPAWN_INTERVAL == 50 and last_spawn == 200
     for turn in range(1, last_spawn + d.STAGE8_KNIGHT_SPAWN_INTERVAL + 1):
         stage8.spawn_knight(floors, player, juggernaut, turn)
         expected = min(
@@ -855,7 +855,7 @@ def test_stage8_knights_start_one_per_floor_and_spawn_five_more_on_random_floors
         )
         assert sum(len(floor_knights(floor)) for floor in floors) == expected
 
-    assert sum(len(floor_knights(floor)) for floor in floors) == 9
+    assert sum(len(floor_knights(floor)) for floor in floors) == 8
     for knight in floor_knights(floors[0]):
         assert abs(knight.x - bx) + abs(knight.y - by) >= d.STAGE8_KNIGHT_BASE_DISTANCE
 
@@ -1051,3 +1051,4 @@ def test_stage8_party_is_colored_by_its_total_strength(stage_num, tone):
     else:
         # Monsters fight alone there.
         assert tones is None
+
