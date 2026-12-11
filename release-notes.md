@@ -1,5 +1,18 @@
 # ARLQ Release Notes
 
+## 7.0.3 - 2026-12-12
+
+- Show a Japanese field headquarters (honjin) and its ruins in place of
+  the stone fort when playing with `arlq-sprites --samurai`.
+- Turn the armored player and samurai further to the side when facing
+  left or right.
+- Update the sprites for Chimera, Rare Chimera, Vortex, Pegasus, Marksman,
+  Spore and Flame Cobra.
+- Improve movement responsiveness in the Pyglet frontends by processing
+  input before pending redraws.
+- Skip replay effects during fast-forward and restore them when live
+  play resumes.
+
 ## 7.0.2 - 2026-12-12
 
 - Fix `arlq-cli` crashing when `--replay-fast-forward` replays a combat.
