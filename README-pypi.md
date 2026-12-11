@@ -19,12 +19,17 @@ For detailed game information, controls, and settings, see the
 
 Explore a procedurally generated dungeon, manage your LP (Life Points), learn
 the identities of monsters, and find the treasure guarded by the dragon. The
-game includes four stages:
+game includes nine stages:
 
 - Stage 1: Find the Dragon's treasure chest.
 - Stage 2: Find the Fire Drake's treasure chest.
 - Stage 3: Defeat the Dread Wyrm and claim its treasure chest with help from the elves.
 - Stage 4: Explore five floors with traps, and defeat the Dread Wyrm to claim its treasure chest.
+- Stage 5: Try enemy parties and party members' abilities in a training ground.
+- Stage 6: Recruit a party and destroy the Dungeon Core within 2,000 turns.
+- Stage 7: Recover the six Dungeon Core shards from a six-floor dungeon.
+- Stage 8: Seal two escaping experimental creatures in with the Mason's barricades.
+- Stage 9: Recruit the wounded Knights and stop the Juggernaut before it reaches the surface.
 
 Features include:
 

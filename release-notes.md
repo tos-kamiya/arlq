@@ -1,5 +1,37 @@
 # ARLQ Release Notes
 
+## 7.0.0 - 2026-12-12
+
+- Make Stages 8 and 9 public: both are now listed in the stage selection
+  menu of all frontends. Stage 7 (added in 6.11) and these two stages make
+  this a major release.
+- Move the Juggernaut stage from Stage 8 to Stage 9 (`--stage 9`). Traces
+  and `--rematch` seeds recorded for the old Stage 8 now open the new
+  Stage 8.
+- Add Stage 8, a one-screen tutorial for the Mason and the Juggernaut, in
+  all frontends. An experimental device overheats and explodes in an
+  opening skit, breaking open the cage of two 1×1 Mini-Juggernauts (`N`);
+  meet the Mason (`M`) and seal them in with barricades (`B`) before
+  either reaches the north edge.
+- In `arlq-sprites`, draw Stage 8's Mini-Juggernauts, experimental device
+  and fleeing researcher with their own sprites, and its lower partition
+  as the cage's steel bars (still a wall).
+- Stage 9: Golem fragments (`G`) no longer turn the Juggernaut away; it
+  breaks them like walls, taking the quickest route through each room.
+  Eight Knights appear in total (four more one every 50 turns, turns
+  50-200). The `arlq` window runs Stage 9, drawn as the terminal draws it.
+- Remove the V key that switched Stage 9's view to the Juggernaut's floor;
+  use Shift+Up/Down (Shift+W/S in `arlq-cli`) to view other floors.
+- On Stage 9, every monster contact is a party fight, so losing to a lone
+  monster also respawns the party together. Hurlhorns throw the player on
+  any stage they appear on.
+- Shorten the Hurlhorn throw effect in `arlq-sprites` to 0.6 times the
+  floor transition time.
+- Shrink the Amoeba (`a`) sprite slightly.
+- Rewrite the Stage 8 and Stage 9 README sections like the other stages,
+  and list all nine stages in the command-line options and the PyPI
+  summary.
+
 ## 6.15.2 - 2026-12-11
 
 - Run Stage 8 in the sprite GUI (`arlq-sprites --stage 8`; the plain GUI
