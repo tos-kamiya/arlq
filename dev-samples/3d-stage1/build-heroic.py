@@ -4804,18 +4804,22 @@ def marksman(x, y):
     # Japanese yumi: gripped well below its middle at hand height, its lower
     # tip just above the floor and its long upper limb towering above its
     # head. (Gripped at its middle, the lower tip sank below the floor.)
-    # Its curve is a yumi's rather than one simple arc: bent deepest a
-    # little above the grip, and flicking back out at both tips.
-    length, grip, deepest = 2.0, 0.27, 0.40
+    # Exaggerate the turns at the tips so they survive the overhead view.
+    length, grip = 2.0, 0.27
     foot = Vector((x - 0.36, y - 0.10, 0.58 - grip * length))
 
-    def smooth(e0, e1, t):
-        t = min(1.0, max(0.0, (t - e0) / (e1 - e0)))
-        return t * t * (3 - 2 * t)
-
     def upright(t):
-        u = 0.5 * t / deepest if t < deepest else 0.5 + 0.5 * (t - deepest) / (1 - deepest)
-        bend = math.sin(math.pi * u) + 0.3 * (smooth(0.86, 1.0, t) + smooth(0.10, 0.0, t))
+        # Two flowing curves meet at the hand. The longer upper sweep
+        # straightens before curling back out at the very top.
+        if t < grip:
+            u = t / grip
+            controls = (0.12, -0.18, 0.80, 0.87)
+        else:
+            u = (t - grip) / (1 - grip)
+            controls = (0.87, 0.985, 1.52, 0.36, -0.06, 0.10)
+        n = len(controls) - 1
+        bend = sum(c * math.comb(n, i) * u ** i * (1 - u) ** (n - i)
+                   for i, c in enumerate(controls))
         return foot + Vector((-0.22 * bend, -0.07 * bend + 0.06 * t, t * length))
 
     # Leaning a little forward like a drawn yumi: turned about the grip so
@@ -4830,7 +4834,7 @@ def marksman(x, y):
         u = 0.5 * t / grip if t < grip else 0.5 + 0.5 * (t - grip) / (1 - grip)
         return 0.02 + 0.027 * math.sin(math.pi * u)
 
-    spans = [grip * i / 6 for i in range(6)] + [grip + (1 - grip) * i / 16 for i in range(17)]
+    spans = [grip * i / 12 for i in range(12)] + [grip + (1 - grip) * i / 28 for i in range(29)]
     limb = [on_bow(t) for t in spans]
     tube('Marksman longbow', limb, [thickness(t) for t in spans], bow, sides=8, smooth=True)
     # A thick string, so it still shows at sprite size.
