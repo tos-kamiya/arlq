@@ -62,7 +62,7 @@ Use `arlq-sprites --samurai` to play with the samurai character sprites.
 | `--version` | Show the version. |
 | `--rematch` | Replay the most recently started stage with the same seed. It cannot be combined with `--seed`. You may also specify `--stage` if it matches the saved stage. |
 | `--seed VALUE` | Select an integer seed or a versioned seed string. |
-| `--stage 1`, `--stage 2`, `--stage 3`, `--stage 4`, `--stage 5`, `--stage 6` | Select a stage directly. Stage 5 is a compact member-ability trial; Stage 6 is a three-floor boss and treasure dungeon with a 2,000-turn limit. |
+| `--stage 1` to `--stage 9` | Select a stage directly (every stage can also be chosen from the stage selection menu). Stage 5 is a compact member-ability trial; Stage 6 is a three-floor boss and treasure dungeon with a 2,000-turn limit; Stage 7 is a six-floor survey mission; Stage 8 is a one-screen Mason and Mini-Juggernaut tutorial; Stage 9 is the Juggernaut stage. |
 | `--lang en`, `--lang ja`, `--lang auto` | Choose the language of in-game messages and the stage-select screen. `auto` (the default) detects it from the locale. Status-bar labels and item names stay in English. |
 | `-T` / `--large-torch` | Difficulty option. Widen the field of view. |
 | `-t` / `--small-torch` | Difficulty option. Narrow the field of view. |
