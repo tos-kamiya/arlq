@@ -191,6 +191,18 @@ SPRITE_FILES[IRIS_V2_SPRITE] = 'robot-iris-v2.png'
 # Stage 9's Iris.v3: three ration cases and a holder of potions.
 IRIS_V3_SPRITE = 'robot-iris-v3'
 SPRITE_FILES[IRIS_V3_SPRITE] = 'robot-iris-v3.png'
+# Stage 8's researcher, who flees the experimental device in the intro skit,
+# facing down (the plain image), left, right or up.
+RESEARCHER_SPRITE = 'researcher'
+RESEARCHER_FACINGS = ('left', 'right', 'up')
+SPRITE_FILES[RESEARCHER_SPRITE] = 'researcher.png'
+SPRITE_FILES.update({f'{RESEARCHER_SPRITE} {facing}': f'researcher-{facing}.png'
+                     for facing in RESEARCHER_FACINGS})
+# The experimental device's image for each stage of the intro skit, by the
+# glyph of its core cell ('*' with a red core is the critical stage too,
+# as the device flickers while the researcher flees).
+LAB_DEVICE_STAGES = ('idle', 'heat', 'critical')
+LAB_DEVICE_STAGE_BY_CORE = {'=': 'idle', '*': 'heat', '!': 'critical'}
 # The player's images facing up, left and right; facing down (the camera) is
 # the plain image. Keys add the facing to the plain image's key, e.g.
 # 'player sword left' for player-sword-left.png.
@@ -246,6 +258,9 @@ SPRITE_NAMES.update({f'{WOUNDED_KNIGHT_SPRITE}-{skin}': d.MEMBER_KNIGHT for skin
 SPRITE_NAMES[IRIS_SPRITE] = d.MEMBER_IRIS
 SPRITE_NAMES[IRIS_V2_SPRITE] = d.MEMBER_IRIS_V2
 SPRITE_NAMES[IRIS_V3_SPRITE] = d.MEMBER_IRIS_V3
+SPRITE_NAMES.update(dict.fromkeys(
+    (RESEARCHER_SPRITE, *(f'{RESEARCHER_SPRITE} {facing}' for facing in RESEARCHER_FACINGS)),
+    'Researcher'))
 # The camera turns to a Dungeon Core running wild only so far that it is in
 # sight, with this many cell widths beside its cell.
 CORE_CALAMITY_EDGE_CELLS = 1.5
@@ -376,6 +391,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     # Stage 8's 1x1 Mini-Juggernauts: one image per facing on its cell.
     _mini_juggernaut_images = {}
     _mini_juggernaut_light_images = {}
+    # Stage 8's experimental device in the intro skit: an image per stage,
+    # placed over its three cells by lab-device.json.
+    _lab_device_images = {}
+    _lab_device_placement = None
     # The Juggernaut of the floor drawn: ((x, y) of its upper left cell,
     # facing) or None, Stage 8's AA Mini-Juggernaut glyphs, and its forecast route.
     _juggernaut_body = None
@@ -625,6 +644,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         (self._mini_juggernaut_placement, self._mini_juggernaut_images,
          self._mini_juggernaut_light_images) = self._load_juggernaut_images(
             juggernaut_dir, 'mini-juggernaut', mipmapped)
+        lab_dir = assets / 'lab-device'
+        lab_paths = {stage: lab_dir / f'lab-device-{stage}.png' for stage in LAB_DEVICE_STAGES}
+        self._lab_device_images = {}
+        if all(path.is_file() for path in lab_paths.values()):
+            self._lab_device_placement = json.loads((lab_dir / 'lab-device.json').read_text())
+            self._lab_device_images = {stage: mipmapped(pyglet.image.load(str(path)))
+                                       for stage, path in lab_paths.items()}
         barricade_dir = assets / 'barricade'
         barricade_paths = {f'{orientation}-{variant}':
                            barricade_dir / f'barricade-{orientation}-{variant}.png'
@@ -2191,7 +2217,77 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         )
 
     def _draw_stage8_intro_cell(self, pos, glyph, tone, bg_group, fg_group):
+        """One cell of Stage 8's intro skit (see stage8.intro_phases): the
+        experimental device's '[' draws its image over the three cells (its
+        core and ']' then draw nothing), and the researcher 'R' is his
+        sprite, facing the device until he flees west and then north. The
+        explosion's '*'s, and anything without its images, stay ASCII."""
+        device = self._intro_device()
+        if device is not None and self._lab_device_images:
+            (left_x, device_y), stage = device
+            if pos == (left_x, device_y):
+                self._draw_lab_device(pos, stage)
+                return
+            if pos in ((left_x + 1, device_y), (left_x + 2, device_y)):
+                return
+        if glyph == 'R' and RESEARCHER_SPRITE in self._sprite_images:
+            facing = self._researcher_facing(pos)
+            key = RESEARCHER_SPRITE if facing == 'down' else f'{RESEARCHER_SPRITE} {facing}'
+            if key not in self._sprite_images:
+                key = RESEARCHER_SPRITE
+            self._draw_sprite(pos, key, self._tone_color('default'), disc_scale=0)
+            return
         self._draw_aa_overlay_glyph(pos, glyph, self._tone_color(tone), fg_group)
+
+    def _intro_device(self):
+        """((x, y) of its '[', stage) of the experimental device in the
+        intro skit's frame being drawn, or None once it has blown up."""
+        cells = {pos: (glyph, tone) for pos, glyph, tone in self._stage8_intro_cells}
+        for (x, y), (glyph, _) in cells.items():
+            if glyph != '[':
+                continue
+            core, core_tone = cells.get((x + 1, y), ('=', 'yellow'))
+            stage = LAB_DEVICE_STAGE_BY_CORE.get(core, 'critical')
+            if core_tone == 'red':
+                stage = 'critical'
+            return (x, y), stage
+        return None
+
+    @staticmethod
+    def _researcher_facing(pos):
+        """The researcher faces the device (east of him) at his post, west
+        as he runs from it, and north once he turns up toward the exit."""
+        from .. import stage8
+
+        start_x, start_y = stage8.RESEARCHER_START
+        if pos[1] < start_y:
+            return 'up'
+        return 'left' if pos[0] < start_x else 'right'
+
+    def _draw_lab_device(self, pos, stage):
+        """Stage 8's experimental device at `stage` over its three cells
+        from `pos` (its left cell), placed by lab-device.json: centred on
+        them, reaching `left` and `right` past their sides, from `under`
+        below them to `overhang` above."""
+        x, y = pos
+        image = self._lab_device_images[stage]
+        placement = self._lab_device_placement
+        cells = placement['cells']
+        reach_left, reach_right = placement.get('left', 0.0), placement.get('right', 0.0)
+        under, overhang = placement['under'], placement['overhang']
+        width = (reach_left + cells + reach_right) * self.cell_size_x
+        left = self._field_col_x(x) + (3 - cells) * self.cell_size_x / 2 - reach_left * self.cell_size_x
+        bottom = self._draw_top - (y + 1 + under) * self.cell_size_y
+        height = (under + 1 + overhang) * self.cell_size_y
+        scale_x, scale_y = width / image.width, height / image.height
+        group = self._row_group(y, 'sprite')
+        signature = ('lab-device', id(image), left, bottom, scale_x, scale_y, id(group))
+        sprite = self._draw_bounded_object(
+            left, width, signature,
+            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        )
+        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
+        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
 
     def _draw_juggernaut_glyphs(self, skip_row=None):
         """Stage 8's 1x1 Mini-Juggernauts drawn as ASCII 'N' until dedicated sprites exist."""

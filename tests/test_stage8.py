@@ -470,3 +470,43 @@ def test_stage8_sprite_draws_mini_juggernaut_images():
     ui.draw_stage(**session.view())
     assert drawn == list(session.stage8.bodies(session.floors[0].field))
     assert all(text != "N" for _, text in frames[0]["texts"])
+
+
+def test_stage8_sprite_draws_intro_device_and_researcher_images():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    before_view, _, machine_pos, breached = session.stage8_intro()
+    ui, frames = _sprite_ui()
+    ui._lab_device_images = {
+        stage: SimpleNamespace(width=10, height=10) for stage in ("idle", "heat", "critical")
+    }
+    ui._sprite_images.update({key: object() for key in (
+        "researcher", "researcher left", "researcher right", "researcher up")})
+    devices, researchers = [], []
+    ui._draw_lab_device = lambda pos, stage: devices.append((pos, stage))
+    ui._draw_sprite = lambda pos, key, color, **kwargs: researchers.append((pos, key))
+    mx, my = machine_pos
+    rx, ry = stage8.RESEARCHER_START
+    phases = stage8.intro_phases(machine_pos, breached)
+    warmup = phases[0][1]
+    flee = phases[1][1]
+    for cells in (*warmup, flee[-1], phases[2][1][0]):
+        ui._stage8_intro_cells = cells
+        ui.draw_stage(**before_view)
+    # The device over its three cells at each warm-up stage, then critical
+    # while the researcher flees, and gone once it blows up.
+    assert devices == [((mx - 1, my), "idle"), ((mx - 1, my), "heat"),
+                       ((mx - 1, my), "critical"), ((mx - 1, my), "critical")]
+    # The researcher faces the device at his post, then runs north at the end.
+    assert researchers[:3] == [((rx, ry), "researcher right")] * 3
+    assert researchers[3] == (stage8.researcher_flee_path()[-1], "researcher up")
+    assert len(researchers) == 4
+    texts = [text for frame in frames for _, text in frame["texts"]]
+    assert not {"[", "]", "=", "!", "R"} & set(texts)
+
+
+def test_stage8_researcher_faces_the_way_he_flees():
+    rx, ry = stage8.RESEARCHER_START
+    assert SpriteUI._researcher_facing((rx, ry)) == "right"
+    assert SpriteUI._researcher_facing((rx - 2, ry)) == "left"
+    assert SpriteUI._researcher_facing((rx - 2, ry - 1)) == "up"

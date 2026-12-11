@@ -476,7 +476,7 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 
 ### ステージ8の実験装置
 
-ステージ8の導入の寸劇で暴走して爆発する実験装置（CLIでは3マスの `[=]`）。`build-lab-device.py` で、画像 `src/arlq/assets/lab-device/lab-device-{idle,heat,critical}.png` と `lab-device.json` を作る。カメラ・照明・輪郭線はダンジョンコアと同じ。ゲームへの組み込みはまだで、スプライト版GUIの寸劇はアスキーで描く。
+ステージ8の導入の寸劇で暴走して爆発する実験装置（CLIでは3マスの `[=]`）。`build-lab-device.py` で、画像 `src/arlq/assets/lab-device/lab-device-{idle,heat,critical}.png` と `lab-device.json` を作る。カメラ・照明・輪郭線はダンジョンコアと同じ。スプライト版GUIは寸劇で、装置の `[` のマスに3マス分のこの画像を置き（中央と `]` のマスは描かない）、中央の文字から段階を選ぶ（`=` は平常、`*` は過熱、`!` か赤い中央は臨界。研究者が逃げる間は臨界のまま。`sprite_funcs.py` の `_draw_stage8_intro_cell()`、`_draw_lab_device()`）。爆発のあとは装置を描かず、爆発の `*` はアスキーのまま。
 
 ```bash
 blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-lab-device.py
@@ -495,7 +495,7 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 
 ### ステージ8の研究者
 
-ステージ8の導入の寸劇で、暴走する実験装置から逃げ出す研究者（CLIでは `R`）。仲間ではないので、肌の色や性別の種類は作らない。`build-heroic.py` の `researcher()` で作り、メンバーのシーンに `researcher` として置き、画像 `researcher.png` に書き出す。ゲームへの組み込みはまだ。
+ステージ8の導入の寸劇で、暴走する実験装置から逃げ出す研究者（CLIでは `R`）。仲間ではないので、肌の色や性別の種類は作らない。`build-heroic.py` の `researcher()` で作り、メンバーのシーンに `researcher` として置き、画像 `researcher.png` に書き出す。スプライト版GUIは寸劇の `R` をこの画像で描き、持ち場では装置の方（右）、逃げ出すと左、北へ曲がると上を向ける（`sprite_funcs.py` の `_researcher_facing()`）。
 
 ```bash
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-heroic.py -- --only researcher researcher-left researcher-right researcher-up
