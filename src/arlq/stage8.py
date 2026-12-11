@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import heapq
 from collections import Counter, deque
 from copy import copy
+from itertools import count
 
 from . import defs as d, stage7, stage56
 from .bridgehead import place_bridgehead
@@ -27,7 +29,10 @@ DIRECTIONS = ((0, -1), (-1, 0), (1, 0), (0, 1))
 DIAGONALS = ((-1, -1), (-1, 1), (1, -1), (1, 1))
 OPENINGS = ((), (10, 54), (20, 54), (10, 54))
 RUBBLE = ":"
-_BREAKABLE_CHARS = (d.CHAR_WALL, d.CHAR_BARRICADE, d.CHAR_BRIDGEHEAD)
+_BREAKABLE_CHARS = (d.CHAR_WALL, d.CHAR_GOLEM_WALL, d.CHAR_BARRICADE, d.CHAR_BRIDGEHEAD)
+# What routes go around. Golem fragments are not: the Juggernaut breaks
+# them where its route meets them, as it does a wall when breaching.
+_ROUTE_BLOCKERS = (d.CHAR_WALL, d.CHAR_BARRICADE, d.CHAR_BRIDGEHEAD)
 
 
 def _shared_wall(openings: tuple[int, ...]) -> list[str]:
@@ -153,30 +158,45 @@ def _shortest_route(
     field: list[list[str]], start: Point, goals: set[Point],
     columns: range, rows: range, *, break_walls: bool = False,
 ) -> list[Point]:
+    """The quickest route to a goal, in turns: a step takes MOVE_INTERVAL,
+    and one that must break cells first takes BREAK_TURNS for each and one
+    more interval (see Juggernaut.advance). Without breaks, this is the
+    breadth-first route, ties going the same way."""
     if not goals:
         return []
-    blockers = (
-        (d.CHAR_GOLEM_WALL,)
-        if break_walls else (*d.WALL_CHARS, d.CHAR_BRIDGEHEAD)
-    )
+    blockers = () if break_walls else _ROUTE_BLOCKERS
     previous: dict[Point, Point] = {start: start}
-    pending = deque([start])
+    turns = {start: 0}
+    order = count()
+    pending = [(0, next(order), start)]
     while pending:
-        point = pending.popleft()
+        cost, _, point = heapq.heappop(pending)
+        if cost > turns[point]:
+            continue
         if point in goals:
             route = []
             while point != start:
                 route.append(point)
                 point = previous[point]
             return route[::-1]
+        body = _juggernaut_cells(point)
         for dx, dy in DIRECTIONS:
             x, y = neighbor = point[0] + dx, point[1] + dy
-            if neighbor in previous or x not in columns or y not in rows:
+            if x not in columns or y not in rows:
                 continue
-            if any(field[cy][cx] in blockers for cx, cy in _juggernaut_cells(neighbor)):
+            cells = _juggernaut_cells(neighbor)
+            if any(field[cy][cx] in blockers for cx, cy in cells):
                 continue
+            breaks = sum(
+                field[cy][cx] in _BREAKABLE_CHARS and (cx, cy) not in body
+                for cx, cy in cells
+            )
+            step = MOVE_INTERVAL + (BREAK_TURNS * breaks + MOVE_INTERVAL if breaks else 0)
+            if neighbor in turns and turns[neighbor] <= cost + step:
+                continue
+            turns[neighbor] = cost + step
             previous[neighbor] = point
-            pending.append(neighbor)
+            heapq.heappush(pending, (cost + step, next(order), neighbor))
     return []
 
 
@@ -327,10 +347,8 @@ class Juggernaut:
         self.started = True
         event = trp("-- The Juggernaut has started moving!", 7) if started_now else ""
         blocked = self._blocked_step(field) if self.route else []
-        if not self.route or (blocked and (
-            not self.breaching_north or any(
-                field[y][x] == d.CHAR_GOLEM_WALL for x, y in blocked
-            )
+        if not self.route or (not self.breaching_north and any(
+            field[y][x] in _ROUTE_BLOCKERS for x, y in blocked
         )):
             self._plan(field)
             if not self.route:

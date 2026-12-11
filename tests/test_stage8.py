@@ -535,6 +535,107 @@ def test_juggernaut_prefers_north_then_side_and_breaches_before_backtracking():
     assert juggernaut.advance(field, juggernaut.next_turn) == ""
 
 
+def test_juggernaut_route_steps_around_a_fragment_when_that_is_quicker():
+    field = [[d.CHAR_FLOOR] * 12 for _ in range(12)]
+    field[7][5] = d.CHAR_GOLEM_WALL
+    columns, rows = range(1, 10), range(0, 11)
+
+    route = stage8._shortest_route(field, (5, 10), {(5, 4)}, columns, rows)
+
+    # Straight up breaks the fragment (a step, a break and an interval);
+    # stepping aside one column and back takes two steps and breaks nothing.
+    assert route[-1] == (5, 4)
+    assert all(
+        field[y][x] == d.CHAR_FLOOR for point in route for x, y in stage8._juggernaut_cells(point)
+    )
+    assert len(route) == 8
+    # Without fragments, routes stay the breadth-first ones.
+    field[7][5] = d.CHAR_FLOOR
+    assert stage8._shortest_route(field, (5, 10), {(5, 4)}, columns, rows) == [
+        (5, y) for y in range(9, 3, -1)
+    ]
+
+
+def test_juggernaut_breaks_fragments_of_a_golem_slain_below_an_opening_and_goes_north():
+    # As in a played Stage 8: a Golem slain just below a four-cell opening
+    # north strews its fragments there. The Juggernaut breaks its way
+    # through them and the opening, and breaks no wall.
+    field = [
+        [d.CHAR_FLOOR] * stage8.FIELD_WIDTH for _ in range(stage8.SOUTH_ROW + 1)
+    ]
+    column, row = stage8.tile_at(stage8.START)
+    north_wall = row * (d.TILE_HEIGHT + 1)
+    left = d.FIELD_X_MARGIN + column * (d.TILE_WIDTH + 1)
+    opening = range(left + 2, left + 6)
+    field[north_wall] = [
+        d.CHAR_FLOOR if x in opening else d.CHAR_WALL for x in range(stage8.FIELD_WIDTH)
+    ]
+    golem_x, golem_y = opening[1], north_wall + 3
+    fragments = {(golem_x + dx, golem_y + dy) for dx, dy in d.ROCK_SPREAD_OFFSETS}
+    for x, y in fragments:
+        field[y][x] = d.CHAR_GOLEM_WALL
+
+    juggernaut = stage8.Juggernaut(field)
+    assert juggernaut.target_room == (column, row - 1)
+    assert not juggernaut.breaching_north
+
+    broken = set()
+    for _ in range(200):
+        if juggernaut.room != (column, row):
+            break
+        juggernaut.advance(field, juggernaut.next_turn)
+        broken.update(juggernaut.breaking)
+    assert juggernaut.room == (column, row - 1)
+    assert broken and broken <= fragments
+    assert all(field[north_wall][x] == d.CHAR_WALL
+               for x in range(stage8.FIELD_WIDTH) if x not in opening)
+
+
+def test_juggernaut_routes_through_golem_fragments_and_breaks_them_on_its_way():
+    field = [
+        [d.CHAR_FLOOR] * stage8.FIELD_WIDTH for _ in range(stage8.SOUTH_ROW + 1)
+    ]
+    column, row = stage8.tile_at(stage8.START)
+    north_wall = row * (d.TILE_HEIGHT + 1)
+    juggernaut = stage8.Juggernaut(field)
+    open_route = list(juggernaut.route)
+
+    # A row of Golem fragments across the open route north does not turn
+    # it aside: it is broken where the route meets it.
+    x, y = open_route[len(open_route) // 2]
+    field[y] = [d.CHAR_GOLEM_WALL] * stage8.FIELD_WIDTH
+    juggernaut = stage8.Juggernaut(field)
+    assert list(juggernaut.route) == open_route
+    assert juggernaut.target_room == (column, row - 1)
+    assert not juggernaut.breaching_north
+
+    message = ""
+    for _ in range(len(juggernaut.route) + 1):
+        message = juggernaut.advance(field, juggernaut.next_turn)
+        if juggernaut.breaking:
+            break
+    assert message == i18n.t("-- The Juggernaut is breaking through a wall.")
+    assert sorted(juggernaut.breaking) == [(x, y), (x + 1, y)]
+
+    juggernaut.advance(field, juggernaut.next_turn)
+    assert field[y][x] == field[y][x + 1] == stage8.RUBBLE
+    position = juggernaut.position
+    juggernaut.advance(field, juggernaut.next_turn)
+    assert juggernaut.position != position
+    assert list(juggernaut.route) == open_route[open_route.index(juggernaut.position) + 1:]
+
+    # A north wall of fragments is broken through like walls.
+    field[north_wall] = [d.CHAR_GOLEM_WALL] * stage8.FIELD_WIDTH
+    juggernaut = stage8.Juggernaut(field)
+    assert juggernaut.target_room == (column, row - 1)
+    for _ in range(len(juggernaut.route) + 1):
+        juggernaut.advance(field, juggernaut.next_turn)
+        if juggernaut.breaking:
+            break
+    assert juggernaut.breaking
+    assert all(y == north_wall for _, y in juggernaut.breaking)
+
+
 def test_barricade_look_follows_the_boundary_and_takes_turns():
     row = d.TILE_HEIGHT + 1
     column = d.FIELD_X_MARGIN + d.TILE_WIDTH + 1
@@ -661,7 +762,7 @@ def test_stage8_player_can_open_barricade_with_mason():
     assert floor.field[7][5] == d.CHAR_FLOOR
 
 
-def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
+def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_caltrops():
     floors, _, juggernaut = stage8.build()
     construction = stage8.Construction()
     floor = floors[0]
@@ -672,9 +773,12 @@ def test_stage8_juggernaut_breach_leaves_rubble_without_erasing_new_hazards():
     juggernaut.advance(stage8.terrain(floors), juggernaut.next_turn)
     construction.finish_breach(floors, breaking)
 
-    assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_GOLEM_WALL]
-    assert floor.decor[7][5:8] == [d.DECOR_RUBBLE_PREFIX + d.rubble_look(5, 7), d.DECOR_NONE, d.DECOR_NONE]
-    assert dict(construction.glyphs(floor, 0, False)) == {(5, 7): stage8.RUBBLE}
+    # A Golem fragment is broken like the wall it replaced.
+    assert floor.field[7][5:8] == [d.CHAR_FLOOR, d.CHAR_CALTROP, d.CHAR_FLOOR]
+    assert floor.decor[7][5:8] == [d.DECOR_RUBBLE_PREFIX + d.rubble_look(5, 7), d.DECOR_NONE,
+                                   d.DECOR_RUBBLE_PREFIX + d.rubble_look(7, 7)]
+    assert dict(construction.glyphs(floor, 0, False)) == {
+        (5, 7): stage8.RUBBLE, (7, 7): stage8.RUBBLE}
 
 
 def test_stage8_breach_through_a_shared_edge_wall_leaves_a_stair_without_rubble():
@@ -935,14 +1039,18 @@ def test_juggernaut_breaks_bridgehead_into_rubble_and_disables_recovery(partial)
     width, height = d.TILE_WIDTH + 1, d.TILE_HEIGHT + 1
     left = d.FIELD_X_MARGIN + column * width
     top = row * height
+    start_x = bx if not partial else (bx + 1 if bx + 2 < left + width else bx - 1)
+    breach = set(stage8._juggernaut_cells((start_x, by)))
     for y in range(top + 1, top + height):
         floor.field[y][left] = d.CHAR_WALL
         floor.field[y][left + width] = d.CHAR_WALL
         for x in range(left + 1, left + width):
             if (x, y) not in bridgehead_cells:
-                floor.field[y][x] = d.CHAR_FLOOR
+                # The bridgehead's row is walled but where the body breaches,
+                # so no breach can go around it.
+                floor.field[y][x] = (d.CHAR_WALL if y == by and (x, y) not in breach
+                                     else d.CHAR_FLOOR)
 
-    start_x = bx if not partial else (bx + 1 if bx + 2 < left + width else bx - 1)
     juggernaut.position = (start_x, by + 1)
     juggernaut.room = (column, row)
     juggernaut.previous_room = None
