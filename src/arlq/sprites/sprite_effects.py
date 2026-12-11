@@ -76,7 +76,8 @@ VORTEX_SECONDS_FACTOR = 4 / 3
 
 
 # A Stage 7 Hurlhorn throws the player over itself. Like the stairs, one
-# still frame shows for the floor transition's time (0 skips it): the
+# still frame shows, for HURL_SECONDS_FACTOR of the floor transition's time
+# (0 skips it): the
 # flight's arc, from the player's cell over the Hurlhorn to the landing
 # cell, with the player at its top, turned 90 degrees clockwise on screen,
 # and a shadow (HURL_SHADOW_ALPHA) on the
@@ -94,6 +95,7 @@ HURL_ARC_ALPHA = 150
 HURL_ARC_WIDTH = 0.12
 HURL_ARC_SEGMENTS = 32
 HURL_SHADOW_ALPHA = 90
+HURL_SECONDS_FACTOR = 0.6
 
 
 # Taking a Stage 7 seam stair has no dark screen: over the first half of
@@ -981,8 +983,8 @@ class SpriteEffectsMixin:
     def draw_hurl(self, origin, landing, player) -> None:
         """A Hurlhorn threw the player from origin over itself to landing:
         hold one frame of the next turn with the player at the top of the
-        flight's arc, like the stairs' moment between floors."""
-        seconds = self.floor_transition_seconds
+        flight's arc, like the stairs' moment between floors, but shorter."""
+        seconds = self.floor_transition_seconds * HURL_SECONDS_FACTOR
         if seconds == 0 or self.map_mode or self._next_view is None:
             return
         key = self._player_sprite(player)
