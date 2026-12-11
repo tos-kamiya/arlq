@@ -217,12 +217,50 @@ def test_mouse_route_uses_scrolled_map_coordinates(sprite_ui, monkeypatch):
     assert ui.input_was_mouse
 
 
+@pytest.mark.parametrize('source', ['key', 'repeat', 'gamepad', 'mouse', 'idle'])
+def test_move_precedes_pending_redraw(source):
+    ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    ui.controller = None
+    ui._mouse_move_target = None
+    ui._closed = False
+    ui._key_queue = []
+    ui._held_direction_keys = set()
+    ui._held_shift_direction_keys = set()
+    ui._held_direction = None
+    ui._gamepad_pressed_buttons = set()
+    ui._gamepad_preview_changed = False
+    ui.gamepad_previous_direction = (0, 0)
+    ui.key_repeat_interval = 0.1
+    ui._resize_redraw_pending = True
+    ui._idle_bobbing = ui._bob_raised = True
+    ui._poll_events = lambda: None
+    calls = []
+    ui._refresh_display = lambda: calls.append('refresh')
+    ui._wait_for_input = lambda: ui._key_queue.append(pyglet.window.key.RIGHT)
+    if source == 'key':
+        ui._key_queue.append(pyglet.window.key.RIGHT)
+    elif source == 'repeat':
+        ui._held_direction = (1, 0)
+        ui._next_repeat_at = 0
+    elif source == 'gamepad':
+        ui.controller = object()
+        ui._controller_direction = lambda controller: (1, 0)
+    elif source == 'mouse':
+        ui._mouse_move_step = lambda: (1, 0)
+
+    assert ui.input_direction() == (1, 0)
+    assert calls == (['refresh'] if source == 'idle' else [])
+    assert not ui._idle_bobbing and not ui._bob_raised
+
+
 def test_mouse_cursor_timeout_restarts_on_motion(sprite_ui, monkeypatch):
     ui = sprite_ui
     visible = []
     ui.window = SimpleNamespace(set_mouse_visible=visible.append)
     ui._stage_input_active = False
-    monkeypatch.setattr(PygletUI, '_pump', lambda self: None)
+    ui._path_hover_dirty = False
+    monkeypatch.setattr(PygletUI, '_poll_events', lambda self: None)
     now = [10.0]
     monkeypatch.setattr(sprite_funcs.time, 'monotonic', lambda: now[0])
     ui._path_mouse_motion(20, 30, 1, 0)
@@ -751,7 +789,7 @@ def test_shift_right_input_is_consumed_as_view_only(view_width, expected_move, m
     ui._next_repeat_at = 0
     ui.key_repeat_interval = None
     ui.controller = None
-    monkeypatch.setattr(ui, '_pump', lambda: None)
+    monkeypatch.setattr(ui, '_poll_events', lambda: None)
 
     move = ui.input_direction()
 

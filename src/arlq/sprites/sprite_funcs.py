@@ -712,6 +712,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._row_groups[order]
 
     def draw_stage(self, *, decor=None, **kwargs):
+        self._resize_redraw_pending = False
         # Stage 9's Juggernaut and its route are drawn here, after the floor.
         stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
         self._juggernaut_body = stage9_draw.get('juggernaut_body')
@@ -1033,8 +1034,16 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._text_batch.draw()
         self.window.flip()
 
-    def _pump(self):
-        super()._pump()
+    def input_direction(self):
+        move = super().input_direction()
+        # The next turn draws the new pose, so end idle hopping without a flip.
+        self._last_bob_activity = self._bob_clock()
+        self._idle_bobbing = False
+        self._bob_raised = False
+        return move
+
+    def _refresh_display(self):
+        super()._refresh_display()
         self._update_idle_bob()
         self._update_treasure_glow()
         self._update_confetti()

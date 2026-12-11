@@ -35,7 +35,8 @@ def _menu_ui(monkeypatch, events):
     ui.auto_repeat_stop_enabled = True
     ui.cell_size_x = 13
     ui._events = deque(events)
-    ui._pump = lambda: None
+    ui._poll_events = lambda: None
+    ui._refresh_display = lambda: None
     ui._next_key_event = lambda: ui._events.popleft() if ui._events else None
     ui._discard_queued_key = lambda _symbol: None
     ui._clear_drawables = lambda: None

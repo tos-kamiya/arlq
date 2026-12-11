@@ -2417,6 +2417,10 @@ class PygletUI(PygletSettingsMixin):
         self.window.flip()
 
     def _pump(self):
+        self._poll_events()
+        self._refresh_display()
+
+    def _poll_events(self):
         self.window.dispatch_events()
         # Pyglet's regular app loop polls open input devices (including
         # controllers) from the platform event loop. This UI has its own loop,
@@ -2458,6 +2462,8 @@ class PygletUI(PygletSettingsMixin):
                 self._gamepad_preview_changed = True
             if was_preview_held and not self._gamepad_preview_held:
                 self.floor_view_reset_requested = True
+
+    def _refresh_display(self):
         if (self._path_hover_dirty and self._stage_input_active
                 and not self._menu_active and self._path_stage_draw is not None):
             self.draw_stage(**self._path_stage_draw)
@@ -2549,7 +2555,8 @@ class PygletUI(PygletSettingsMixin):
         self.input_was_mouse = False
         self.input_mouse_target = None
         while True:
-            self._pump()
+            # Resolve queued moves and repeats before drawing the old turn.
+            self._poll_events()
             if self._closed:
                 return None
 
@@ -2688,6 +2695,7 @@ class PygletUI(PygletSettingsMixin):
             if move is not None:
                 return move
 
+            self._refresh_display()
             self._wait_for_input()
 
     def input_alphabet(self) -> Optional[str]:
