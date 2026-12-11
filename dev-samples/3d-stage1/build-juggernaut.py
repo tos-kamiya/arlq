@@ -36,6 +36,13 @@ src/arlq/assets/juggernaut):
       southern cells and past the north edge of the northern cells.
 
 With --quick, fewer samples and no light layers (for trying the look).
+
+With --mini, Stage 8's Mini-Juggernaut instead: a harmless 1x1 cousin (a
+round black bun with two tall oval orange eyes, a violet line along each
+side from front to back like a car's accent stripe, a violet sheen and a soft violet glow from under
+it; no cracks, no haze). It writes mini-juggernaut-*.png and
+mini-juggernaut.json (MINI_JUGGERNAUT_OUT in the environment, else the same
+folder), its origin at the middle of its cell.
 """
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,8 +59,10 @@ from light_layer import write_light_layer
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 QUICK = '--quick' in ARGS
+MINI = '--mini' in ARGS
+NAME = 'mini-juggernaut' if MINI else 'juggernaut'
 ROOT = Path(__file__).resolve().parent
-OUT = Path(os.environ.get('JUGGERNAUT_OUT',
+OUT = Path(os.environ.get('MINI_JUGGERNAUT_OUT' if MINI else 'JUGGERNAUT_OUT',
                           ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'juggernaut'))
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -61,7 +70,7 @@ CELL_PIXELS = (300, 400)
 UNIT_PIXELS = 300
 CELL_W = CELL_PIXELS[0] / UNIT_PIXELS
 CELL_UP = CELL_PIXELS[1] / UNIT_PIXELS
-FOOTPRINT = 2
+FOOTPRINT = 1 if MINI else 2
 ELEVATION = math.radians(60)
 VIEW = Vector((0, math.cos(ELEVATION), -math.sin(ELEVATION)))
 IMAGE_UP = Vector((0, math.sin(ELEVATION), math.cos(ELEVATION)))
@@ -87,6 +96,29 @@ EYES = ((-12, 0.46, 0.100), (12, 0.46, 0.100),
 HAZE_SCALE, HAZE_DENSITY = 1.45, 8.0
 # Facing: the turn about Z that brings the front (-Y) round to it.
 FACINGS = {'down': 0, 'up': 180, 'left': -90, 'right': 90}
+if MINI:
+    # A rounder, taller bun, smooth but for a faint wobble, in one cell.
+    BODY_R, BODY_H, BOTTOM_H = 0.47, 0.56, 0.08
+    PLAN_SQUARE, PROFILE_SQUARE = 2.3, 2.0
+    RIPPLES = ((2.0, 0.010),)
+    BANDS = (11.0, 0.0)
+    # Two eyes, as (azimuth, height share, radius), stretched by EYE_OVAL
+    # (across, up) into tall ovals.
+    EYES = ((-27, 0.66, 0.11), (27, 0.66, 0.11))
+    EYE_OVAL = (0.66, 1.25)
+    # The violet line along each side, like a car's accent stripe. Along
+    # the side its height is LINE_HEIGHT at the middle, rising LINE_RISE per
+    # unit toward the back (+Y; in front of the middle, behind it); its height also follows how far the side
+    # bulges out (by LINE_STRAIGHTEN[1] per unit of |x| from
+    # LINE_STRAIGHTEN[0]), so seen from above it does not bow down, and
+    # toward the back it opens downward. At the front, from LINE_BEND
+    # degrees past the eyes' azimuth (LINE_FOOT, degrees from the front as
+    # for EYES), it curves gently down to the ground right below the eye.
+    LINE_HALF_WIDTH = 0.030
+    LINE_HEIGHT, LINE_RISE, LINE_STRAIGHTEN = 0.30, (0.10, 0.32), (0.32, 1.1)
+    # Behind, it stops this far (|x|) from the middle, leaving the back open.
+    LINE_BACK_GAP = (0.08, 0.16)
+    LINE_FOOT, LINE_BEND = 27, 22
 SAMPLES = 32 if QUICK else 128
 
 
@@ -117,7 +149,7 @@ def math_node(nodes, links, operation, a, b=None):
 
 def skin_material():
     """Glossy black skin with a violet sheen toward the silhouette and thin
-    violet glowing cracks along Voronoi cell edges."""
+    violet glowing cracks along Voronoi cell edges (none on the Mini)."""
     mat = bpy.data.materials.new('Juggernaut skin')
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -130,6 +162,10 @@ def skin_material():
     bsdf.inputs['Specular IOR Level'].default_value = 0.1
     bsdf.inputs['Coat Roughness'].default_value = 0.25
     bsdf.inputs['Emission Color'].default_value = (0.62, 0.20, 1.0, 1)
+    if MINI:
+        add_mini_line(nodes, links, bsdf)
+        add_rim(nodes, links, bsdf, out, 1.5)
+        return mat
 
     coords = nodes.new('ShaderNodeTexCoord')
     warp = nodes.new('ShaderNodeTexNoise')
@@ -169,38 +205,120 @@ def skin_material():
         nodes, links, 'MULTIPLY', crack.outputs['Result'], low.outputs['Result']),
         some.outputs['Result']), bsdf.inputs['Emission Strength'])
 
+    add_rim(nodes, links, bsdf, out, 2.0)
+    return mat
+
+
+def add_mini_line(nodes, links, bsdf):
+    """The Mini's glowing violet lines, one along each side like a car's
+    accent stripe: climbing along the side toward the back and, at the
+    front, curving gently down to the ground below each eye, with soft
+    edges."""
+    coords = nodes.new('ShaderNodeTexCoord')
+    parts = nodes.new('ShaderNodeSeparateXYZ')
+    links.new(coords.outputs['Object'], parts.inputs[0])
+
+    def op(operation, a, b=None):
+        return math_node(nodes, links, operation, a, b)
+
+    def ramp(value, a, b):
+        node = nodes.new('ShaderNodeMapRange')
+        node.interpolation_type = 'SMOOTHSTEP'
+        node.inputs['From Min'].default_value = a
+        node.inputs['From Max'].default_value = b
+        links.new(value, node.inputs['Value'])
+        return node.outputs['Result']
+
+    def clamp01(value):
+        return op('MINIMUM', op('MAXIMUM', value, 0.0), 1.0)
+
+    x = op('ABSOLUTE', parts.outputs['X'])
+    y, z = parts.outputs['Y'], parts.outputs['Z']
+    # Azimuth from the front (-Y), 0 to 180 degrees on either side.
+    azimuth = op('MULTIPLY', op('ARCTAN2', x, op('MULTIPLY', y, -1.0)), 180 / math.pi)
+    # The line's height along the side at this point. The bulge term only
+    # raises it in front of the middle (so it does not sink toward the
+    # foot), and also lowers it behind, where the line opens downward.
+    bulge_from, bulge_rise = LINE_STRAIGHTEN
+    bulge = op('MULTIPLY', op('SUBTRACT', x, bulge_from), bulge_rise)
+    behind = ramp(y, 0.0, 0.12)
+    bulge = op('ADD', op('MAXIMUM', bulge, 0.0),
+               op('MULTIPLY', op('MINIMUM', bulge, 0.0), behind))
+    rise = op('ADD', op('MULTIPLY', op('MINIMUM', y, 0.0), LINE_RISE[0]),
+              op('MULTIPLY', op('MAXIMUM', y, 0.0), LINE_RISE[1]))
+    side = op('ADD', op('ADD', rise, LINE_HEIGHT), bulge)
+    # The front curve, as the share t of the bend past the foot: the line's
+    # height there is side * sqrt(1 - (1 - t)^2), a quarter ellipse falling
+    # straight to the ground at the foot and leaving it level at the bend's
+    # end.
+    t = clamp01(op('DIVIDE', op('SUBTRACT', azimuth, LINE_FOOT), LINE_BEND))
+    height = op('MULTIPLY', side, op('SQRT', op('SUBTRACT', 1.0, op(
+        'POWER', op('SUBTRACT', 1.0, t), 2.0))))
+    # Where the curve is at this point's height, as an azimuth.
+    t_here = op('SUBTRACT', 1.0, op('SQRT', op('SUBTRACT', 1.0, op(
+        'POWER', clamp01(op('DIVIDE', z, op('MAXIMUM', side, 0.05))), 2.0))))
+    curve_azimuth = op('ADD', LINE_FOOT, op('MULTIPLY', t_here, LINE_BEND))
+    radius = op('MAXIMUM', 0.05, op('SQRT', op('ADD', op('MULTIPLY', x, x),
+                                                    op('MULTIPLY', y, y))))
+    # Distances to the line upright (through the skin's slope: it flattens
+    # toward the top, where the same height range covers more of it) and
+    # across (along the skin round the body); for a straight piece of line
+    # crossing both, the distance off it is their product over their
+    # hypotenuse.
+    steep = op('SQRT', op('MAXIMUM', 0.06, op('SUBTRACT', 1.0, op(
+        'POWER', op('DIVIDE', z, BODY_H), 2.0))))
+    upright = op('DIVIDE', op('ABSOLUTE', op('SUBTRACT', z, height)), steep)
+    across = op('MULTIPLY', op('ABSOLUTE', op('SUBTRACT', azimuth, curve_azimuth)),
+                op('MULTIPLY', radius, math.pi / 180))
+    # Across only counts on the curve itself: below the line's height on
+    # the side, and not past the bend's end.
+    on_curve = op('MULTIPLY', ramp(op('SUBTRACT', z, side), 0.0, -0.01),
+                  ramp(azimuth, LINE_FOOT + LINE_BEND + 4, LINE_FOOT + LINE_BEND))
+    across = op('ADD', across, op('MULTIPLY', op('SUBTRACT', 1.0, on_curve), 10.0))
+    off = op('DIVIDE', op('MULTIPLY', upright, across), op('MAXIMUM', 1e-5, op(
+        'SQRT', op('ADD', op('MULTIPLY', upright, upright), op('MULTIPLY', across, across)))))
+    open_back = op('MAXIMUM', op('SUBTRACT', 1.0, behind), ramp(x, *LINE_BACK_GAP))
+    links.new(op('MULTIPLY', op('MULTIPLY', ramp(off, LINE_HALF_WIDTH, LINE_HALF_WIDTH * 0.55),
+                                open_back), 0.9),
+              bsdf.inputs['Emission Strength'])
+
+
+def add_rim(nodes, links, bsdf, out, strength):
+    """A violet sheen toward the silhouette, added to the skin."""
     weight = nodes.new('ShaderNodeLayerWeight')
     weight.inputs['Blend'].default_value = 0.35
     rim = nodes.new('ShaderNodeEmission')
     rim.inputs['Color'].default_value = (0.50, 0.16, 0.95, 1)
     links.new(math_node(nodes, links, 'MULTIPLY',
-                        math_node(nodes, links, 'POWER', weight.outputs['Facing'], 2.5), 2.0),
+                        math_node(nodes, links, 'POWER', weight.outputs['Facing'], 2.5),
+                        strength),
               rim.inputs['Strength'])
     add = nodes.new('ShaderNodeAddShader')
     links.new(bsdf.outputs[0], add.inputs[0])
     links.new(rim.outputs[0], add.inputs[1])
     links.new(add.outputs[0], out.inputs['Surface'])
-    return mat
 
 
-def eye_material():
-    """A glossy red dome glowing from within: brightest at its middle,
-    darker toward its rim."""
+def eye_material(color=(0.35, 0.0, 0.0), glow=(1.0, 0.0, 0.0), strength=4.0):
+    """A glossy red (or `color`) dome glowing `glow` from within: brightest
+    at its middle, darker toward its rim."""
     mat = bpy.data.materials.new('Juggernaut eye')
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes['Principled BSDF']
-    bsdf.inputs['Base Color'].default_value = (0.35, 0.0, 0.0, 1)
+    bsdf.inputs['Base Color'].default_value = (*color, 1)
     bsdf.inputs['Roughness'].default_value = 0.08
     bsdf.inputs['Coat Weight'].default_value = 1.0
     bsdf.inputs['Coat Roughness'].default_value = 0.03
-    bsdf.inputs['Emission Color'].default_value = (1.0, 0.0, 0.0, 1)
+    bsdf.inputs['Emission Color'].default_value = (*glow, 1)
     weight = nodes.new('ShaderNodeLayerWeight')
     weight.inputs['Blend'].default_value = 0.5
     links.new(math_node(nodes, links, 'MULTIPLY', math_node(
-        nodes, links, 'SUBTRACT', 1.0, weight.outputs['Facing']), 4.0),
+        nodes, links, 'SUBTRACT', 1.0, weight.outputs['Facing']), strength),
               bsdf.inputs['Emission Strength'])
     return mat
+
+
 
 
 def haze_material():
@@ -320,29 +438,57 @@ def body(mat):
     return obj
 
 
+def skin_point(skin, azimuth, rise, tilt=0.15):
+    """Where a ray from the body's middle at `rise` of its height, toward
+    `azimuth` from the front, meets the skin: (point, normal)."""
+    a = math.radians(azimuth)
+    origin = Vector((0, 0, BODY_H * rise))
+    aim = Vector((math.sin(a), -math.cos(a), tilt))
+    hit, point, normal, _ = skin.ray_cast(origin + aim * 3, -aim)
+    if not hit:
+        raise RuntimeError('eye ray missed the body')
+    return point, normal
+
+
+def dome(name, point, normal, radius, flatten, sink, mat, oval=(1.0, 1.0)):
+    """A smooth dome of `radius`, flattened along `normal`, stretched by
+    `oval` (across, up), and pressed `sink` of its radius into the surface
+    at `point`."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=radius)
+    obj = bpy.context.object
+    obj.name = name
+    for v in obj.data.vertices:
+        v.co.x *= oval[0]
+        v.co.y *= oval[1]
+        v.co.z *= flatten
+    # Local z along the normal, local x along the image's x as far as the
+    # surface allows, so local y (an oval's length) stands upright in the
+    # image of the front facing.
+    across = Vector((1, 0, 0)) - normal * normal.x
+    if across.length < 1e-6:
+        across = Vector((0, 1, 0))
+    across.normalize()
+    obj.rotation_euler = Matrix((across, normal.cross(across), normal)).transposed().to_euler()
+    obj.location = point - normal * radius * sink
+    bpy.ops.object.shade_smooth()
+    obj.data.materials.append(mat)
+    return obj
+
+
 def eyes(skin, mat):
     """Glossy domes set into the skin where rays from the body's middle at
     each eye's height meet it, each pressed a little into the surface."""
-    parts = []
-    for azimuth, rise, radius in EYES:
-        a = math.radians(azimuth)
-        target_z = BODY_H * rise
-        origin = Vector((0, 0, target_z))
-        aim = Vector((math.sin(a), -math.cos(a), 0.15))
-        hit, point, normal, _ = skin.ray_cast(origin + aim * 3, -aim)
-        if not hit:
-            raise RuntimeError('eye ray missed the body')
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=radius)
-        eye = bpy.context.object
-        eye.name = 'Juggernaut eye'
-        for v in eye.data.vertices:
-            v.co.z *= 0.75
-        eye.rotation_euler = normal.to_track_quat('Z', 'Y').to_euler()
-        eye.location = point - normal * radius * 0.25
-        bpy.ops.object.shade_smooth()
-        eye.data.materials.append(mat)
-        parts.append(eye)
-    return parts
+    return [dome('Juggernaut eye', *skin_point(skin, azimuth, rise), radius, 0.75, 0.25, mat)
+            for azimuth, rise, radius in EYES]
+
+
+def mini_eyes(skin):
+    """The Mini's two glossy orange eyes, tall ovals glowing softly from
+    within, set high and tilted toward the camera so they show mid-face."""
+    mat = eye_material(color=(0.60, 0.13, 0.0), glow=(1.0, 0.22, 0.0), strength=1.4)
+    return [dome('Juggernaut eye', *skin_point(skin, azimuth, rise, tilt=0.45), radius,
+                 0.55, 0.15, mat, oval=EYE_OVAL)
+            for azimuth, rise, radius in EYES]
 
 
 def haze(mat):
@@ -377,15 +523,19 @@ def build():
 
     skin = body(skin_material())
     bpy.context.view_layer.update()
-    eye_parts = eyes(skin, eye_material())
-    haze_parts = haze(haze_material())
-
-    # Violet light glowing out from under the body, and a faint red glow
-    # before the eyes.
+    if MINI:
+        eye_parts, haze_parts = mini_eyes(skin), []
+        # Only a soft violet glow from under the body.
+        inner_lights = (((0, 0, 0.03), 1.2, (0.6, 0.25, 1.0)),)
+    else:
+        eye_parts = eyes(skin, eye_material())
+        haze_parts = haze(haze_material())
+        # Violet light glowing out from under the body, and a faint red glow
+        # before the eyes.
+        inner_lights = (((0, 0, 0.05), 6.0, (0.6, 0.25, 1.0)),
+                        ((0, -BODY_R - 0.15, BODY_H * 0.55), 0.6, (1.0, 0.1, 0.05)))
     lights = []
-    for location, energy, color in (((0, 0, 0.05), 6.0, (0.6, 0.25, 1.0)),
-                                    ((0, -BODY_R - 0.15, BODY_H * 0.55), 0.6,
-                                     (1.0, 0.1, 0.05))):
+    for location, energy, color in inner_lights:
         bpy.ops.object.light_add(type='POINT', location=location)
         light = bpy.context.object
         light.data.energy, light.data.color = energy, color
@@ -438,7 +588,8 @@ def reach(model, turn):
     points = [turn @ obj.matrix_world @ v.co for obj in model
               if obj.type == 'MESH' and obj.name != 'Juggernaut haze'
               for v in obj.data.vertices]
-    points += [turn @ point for point in haze_reach()]
+    if not MINI:
+        points += [turn @ point for point in haze_reach()]
     ups = [p.y * math.sin(ELEVATION) + p.z * math.cos(ELEVATION) for p in points]
     half = FOOTPRINT / 2 * CELL_UP
     margin = 0.03
@@ -483,11 +634,11 @@ def render(scene, model, lights, facing, under, overhang):
     camera.data.ortho_scale = max(height, CELL_W * CELLS)
     scene.camera = camera
 
-    lit_path = OUT / f'juggernaut-{facing}.png'
+    lit_path = OUT / f'{NAME}-{facing}.png'
     scene.render.filepath = str(lit_path)
     bpy.ops.render.render(write_still=True)
     if not QUICK:
-        render_light_layer(scene, lights, lit_path, OUT / f'juggernaut-{facing}-light.png')
+        render_light_layer(scene, lights, lit_path, OUT / f'{NAME}-{facing}-light.png')
     for obj in model:
         obj.matrix_world = originals[obj]
 
@@ -531,8 +682,8 @@ UNDER = max(r[0] for r in reaches)
 OVERHANG = max(r[1] for r in reaches)
 # The canvas is as wide as the furthest side reach, in steps of 0.1 cell.
 CELLS = FOOTPRINT + math.ceil(2 * max(r[2] for r in reaches) * 10) / 10
-print(f'juggernaut: under {UNDER}, overhang {OVERHANG}, {CELLS} cells wide')
+print(f'{NAME}: under {UNDER}, overhang {OVERHANG}, {CELLS} cells wide')
 for name in FACINGS:
     render(scene, model, lights, name, UNDER, OVERHANG)
-(OUT / 'juggernaut.json').write_text(json.dumps({'cells': CELLS, 'under': UNDER,
+(OUT / f'{NAME}.json').write_text(json.dumps({'cells': CELLS, 'under': UNDER,
                                                  'overhang': OVERHANG}) + '\n')

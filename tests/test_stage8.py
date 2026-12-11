@@ -438,3 +438,35 @@ def test_stage8_sprite_draw_and_aa_intro_skit(monkeypatch):
     final_texts = frames[-1]["texts"]
     assert {pos for pos, text in final_texts if text == "N"} == expected_n
     assert all(text != "R" for _, text in final_texts)
+
+
+def test_stage8_mini_juggernaut_facings():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    state = session.stage8
+    field = session.floors[0].field
+    bodies = state.bodies(field)
+    assert [pos for pos, _ in bodies] == [jug.pos for jug in state.juggernauts]
+    route_steps = []
+    for jug in state.juggernauts:
+        path = state._bfs_to_north(field, jug.pos)
+        route_steps.append((path[0][0] - jug.pos[0], path[0][1] - jug.pos[1]))
+    assert [facing for _, facing in bodies] == [stage8.FACINGS[s] for s in route_steps]
+    assert session.view()["mini_juggernauts"] == bodies
+
+    # Sealed in with no route north, a Mini-Juggernaut faces up.
+    for x in stage8.LOWER_XS:
+        field[stage8.LOWER_Y][x] = d.CHAR_BARRICADE
+    assert all(facing == "up" for _, facing in state.bodies(field))
+
+
+def test_stage8_sprite_draws_mini_juggernaut_images():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    ui, frames = _sprite_ui()
+    ui._mini_juggernaut_images = {"down": SimpleNamespace(width=10, height=10)}
+    drawn = []
+    ui._draw_mini_juggernaut = lambda pos, facing: drawn.append((pos, facing))
+    ui.draw_stage(**session.view())
+    assert drawn == list(session.stage8.bodies(session.floors[0].field))
+    assert all(text != "N" for _, text in frames[0]["texts"])

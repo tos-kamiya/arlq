@@ -172,7 +172,7 @@ CORE_DISC_COLOR = (150, 95, 235)
 JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
 # The Stage 9 draw options the Pyglet frontend does not take.
 STAGE9_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
-                    'barricade_glyphs')
+                    'barricade_glyphs', 'mini_juggernauts')
 # The size of the respawn column where a Stage 9 Knight joined the party,
 # relative to a respawn's.
 KNIGHT_JOIN_COLUMN_SIZE = 0.6
@@ -373,10 +373,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _dungeon_core_light_images = {}
     _juggernaut_images = {}
     _juggernaut_light_images = {}
+    # Stage 8's 1x1 Mini-Juggernauts: one image per facing on its cell.
+    _mini_juggernaut_images = {}
+    _mini_juggernaut_light_images = {}
     # The Juggernaut of the floor drawn: ((x, y) of its upper left cell,
     # facing) or None, Stage 8's AA Mini-Juggernaut glyphs, and its forecast route.
     _juggernaut_body = None
     _juggernaut_glyphs = ()
+    _mini_juggernauts = ()
     _juggernaut_route = ()
     # The cells the Mason can build a barricade on, on the floor drawn.
     _barricade_sites = ()
@@ -615,19 +619,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         juggernaut_dir = assets / 'juggernaut'
         juggernaut_paths = {facing: juggernaut_dir / f'juggernaut-{facing}.png'
                             for facing in JUGGERNAUT_FACINGS}
-        self._juggernaut_images = {}
-        self._juggernaut_light_images = {}
-        if all(path.is_file() for path in juggernaut_paths.values()):
-            self._juggernaut_placement = json.loads(
-                (juggernaut_dir / 'juggernaut.json').read_text())
-            self._juggernaut_images = {facing: mipmapped(pyglet.image.load(str(path)))
-                                       for facing, path in juggernaut_paths.items()}
-            light_paths = {facing: path.with_name(f'{path.stem}-light.png')
-                           for facing, path in juggernaut_paths.items()}
-            if all(path.is_file() for path in light_paths.values()):
-                self._juggernaut_light_images = {
-                    facing: mipmapped(pyglet.image.load(str(path)))
-                    for facing, path in light_paths.items()}
+        (self._juggernaut_placement, self._juggernaut_images,
+         self._juggernaut_light_images) = self._load_juggernaut_images(
+            juggernaut_dir, 'juggernaut', mipmapped)
+        (self._mini_juggernaut_placement, self._mini_juggernaut_images,
+         self._mini_juggernaut_light_images) = self._load_juggernaut_images(
+            juggernaut_dir, 'mini-juggernaut', mipmapped)
         barricade_dir = assets / 'barricade'
         barricade_paths = {f'{orientation}-{variant}':
                            barricade_dir / f'barricade-{orientation}-{variant}.png'
@@ -688,6 +685,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
         self._juggernaut_body = stage9_draw.get('juggernaut_body')
         self._juggernaut_glyphs = stage9_draw.get('juggernaut_glyphs') or ()
+        self._mini_juggernauts = stage9_draw.get('mini_juggernauts') or ()
         self._juggernaut_route = stage9_draw.get('juggernaut_route') or ()
         self._barricade_sites = tuple(
             point for point, glyph in stage9_draw.get('barricade_glyphs') or ()
@@ -1600,6 +1598,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                        kwargs.get('skip_row'))
             if self._juggernaut_body is not None and self._juggernaut_images:
                 self._draw_juggernaut(*self._juggernaut_body)
+            elif self._mini_juggernauts and self._mini_juggernaut_images:
+                for pos, facing in self._mini_juggernauts:
+                    if pos[1] != kwargs.get('skip_row'):
+                        self._draw_mini_juggernaut(pos, facing)
             elif self._juggernaut_glyphs:
                 self._draw_juggernaut_glyphs(kwargs.get('skip_row'))
             return result
@@ -2261,39 +2263,71 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._set_drawable_attribute(glow_sprite, 'scale_y', scale_y)
         self._set_drawable_attribute(glow_sprite, 'color', light_tint)
 
-    def _juggernaut_cells_in_view(self, pos):
+    @staticmethod
+    def _load_juggernaut_images(folder, name, load):
+        """The placement, images and light layers by facing of `name`'s
+        images in `folder` (see build-juggernaut.py), or (None, {}, {}) when
+        any facing is missing; no light layers unless all four are there."""
+        paths = {facing: folder / f'{name}-{facing}.png' for facing in JUGGERNAUT_FACINGS}
+        if not all(path.is_file() for path in paths.values()):
+            return None, {}, {}
+        placement = json.loads((folder / f'{name}.json').read_text())
+        images = {facing: load(pyglet.image.load(str(path))) for facing, path in paths.items()}
+        light_paths = {facing: path.with_name(f'{path.stem}-light.png')
+                       for facing, path in paths.items()}
+        lights = {}
+        if all(path.is_file() for path in light_paths.values()):
+            lights = {facing: load(pyglet.image.load(str(path)))
+                      for facing, path in light_paths.items()}
+        return placement, images, lights
+
+    def _juggernaut_cells_in_view(self, pos, footprint=2):
         x, y = pos
         torched = self._cur_torched
         return torched is not None and any(
             0 <= cy < len(torched) and 0 <= cx < len(torched[cy]) and torched[cy][cx]
-            for cx, cy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)))
+            for cx in range(x, x + footprint) for cy in range(y, y + footprint))
 
-    def _juggernaut_placement_on(self, pos, image):
+    def _juggernaut_placement_on(self, pos, image, placement=None, footprint=2):
         """The Juggernaut image's width, left, bottom and scales with the
-        upper left of its 2x2 cells at `pos`: `cells` cells wide, centred on
-        them, from `under` below them to `overhang` above."""
+        upper left of its `footprint` x `footprint` cells at `pos`: `cells`
+        cells wide, centred on them, from `under` below them to `overhang`
+        above."""
         x, y = pos
-        placement = self._juggernaut_placement
+        placement = placement or self._juggernaut_placement
         cells, under, overhang = placement['cells'], placement['under'], placement['overhang']
         width = cells * self.cell_size_x
-        left = self._field_col_x(x) + (2 - cells) * self.cell_size_x / 2
-        bottom = self._draw_top - (y + 2 + under) * self.cell_size_y
-        height = (under + 2 + overhang) * self.cell_size_y
+        left = self._field_col_x(x) + (footprint - cells) * self.cell_size_x / 2
+        bottom = self._draw_top - (y + footprint + under) * self.cell_size_y
+        height = (under + footprint + overhang) * self.cell_size_y
         return width, left, bottom, width / image.width, height / image.height
 
-    def _draw_juggernaut(self, pos, facing):
-        """Stage 9's Juggernaut on its 2x2 cells, turned to `facing`. Out of
-        view it is dimmed like the explored terrain, and the light of its glow
-        is added back over it, so the glow stays bright."""
+    def _draw_mini_juggernaut(self, pos, facing):
+        """One of Stage 8's Mini-Juggernauts on its cell, turned to `facing`."""
+        self._draw_juggernaut(pos, facing, mini=True)
+
+    def _draw_juggernaut(self, pos, facing, mini=False):
+        """Stage 9's Juggernaut on its 2x2 cells (with `mini`, a Stage 8
+        Mini-Juggernaut on its one cell), turned to `facing`. Out of view it
+        is dimmed like the explored terrain, and the light of its glow is
+        added back over it, so the glow stays bright."""
         x, y = pos
-        image = self._juggernaut_images.get(facing) or self._juggernaut_images['down']
-        light = self._juggernaut_light_images.get(facing)
-        width, left, bottom, scale_x, scale_y = self._juggernaut_placement_on(pos, image)
-        shade = 1.0 if light is None or self._juggernaut_cells_in_view(pos) else TERRAIN_EXPLORED_SHADE
+        if mini:
+            images, lights = self._mini_juggernaut_images, self._mini_juggernaut_light_images
+            placement, footprint, kind = self._mini_juggernaut_placement, 1, 'mini-juggernaut'
+        else:
+            images, lights = self._juggernaut_images, self._juggernaut_light_images
+            placement, footprint, kind = self._juggernaut_placement, 2, 'juggernaut'
+        image = images.get(facing) or images['down']
+        light = lights.get(facing)
+        width, left, bottom, scale_x, scale_y = self._juggernaut_placement_on(
+            pos, image, placement, footprint)
+        shade = (1.0 if light is None or self._juggernaut_cells_in_view(pos, footprint)
+                 else TERRAIN_EXPLORED_SHADE)
         tint = self._display_color((round(255 * shade),) * 3)
         # In the row of its lower cells, among the characters.
-        group = self._row_group(y + 1, 'sprite')
-        signature = ('juggernaut', id(image), left, bottom, scale_x, scale_y, id(group), tint)
+        group = self._row_group(y + footprint - 1, 'sprite')
+        signature = (kind, id(image), left, bottom, scale_x, scale_y, id(group), tint)
         sprite = self._draw_bounded_object(
             left, width, signature,
             lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
@@ -2304,8 +2338,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if shade == 1.0:
             return
         light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
-        light_group = self._row_group(y + 1, 'pillar-front')
-        signature = ('juggernaut-light', id(light), left, bottom, scale_x, scale_y,
+        light_group = self._row_group(y + footprint - 1, 'pillar-front')
+        signature = (f'{kind}-light', id(light), left, bottom, scale_x, scale_y,
                      id(light_group), light_tint)
         glow = self._draw_bounded_object(
             left, width, signature,

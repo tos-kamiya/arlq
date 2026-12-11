@@ -846,9 +846,11 @@ class BlessedUI(BlessedSettingsMixin):
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
         juggernaut_route: tuple[d.Point, ...] = (),
         juggernaut_body: Optional[tuple[d.Point, str]] = None,
+        mini_juggernauts: tuple[tuple[d.Point, str], ...] = (),
     ):
-        # Respawn glows are not drawn in the terminal, nor is the Juggernaut's
-        # facing (`juggernaut_body`): its cells are `juggernaut_glyphs`.
+        # Respawn glows are not drawn in the terminal, nor are the facings of
+        # the Juggernaut (`juggernaut_body`) and Stage 8's Mini-Juggernauts
+        # (`mini_juggernauts`): their cells are `juggernaut_glyphs`.
         self._stage_num = stage_num
         show_entities = show_entities or self.map_mode
         companion_args = None

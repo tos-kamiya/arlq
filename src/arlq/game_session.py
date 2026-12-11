@@ -289,6 +289,7 @@ class GameSession:
         if self.stage8 is not None:
             options["checkpoint"] = None
             options["juggernaut_glyphs"] = self.stage8.glyphs()
+            options["mini_juggernauts"] = self.stage8.bodies(display_floor.field)
             options["juggernaut_route"] = (
                 self.stage8.route(display_floor.field) if self.phase == "playing" else ()
             )

@@ -1769,6 +1769,7 @@ class PygletUI(PygletSettingsMixin):
         barricade_glyphs: tuple[tuple[d.Point, str], ...] = (),
         juggernaut_route: tuple[d.Point, ...] = (),
         juggernaut_body: Optional[tuple[d.Point, str]] = None,
+        mini_juggernauts: tuple[tuple[d.Point, str], ...] = (),
     ):
         """
         Renders the game stage (`decor`, the decorations no rule reads, and
@@ -1781,7 +1782,8 @@ class PygletUI(PygletSettingsMixin):
         - Draws the status bar at the bottom.
         Stage 9's Juggernaut (`juggernaut_glyphs`), its route and the
         barricade sites and rubble (`barricade_glyphs`) are drawn as the
-        terminal draws them; `juggernaut_body` is for the sprite GUI.
+        terminal draws them; `juggernaut_body` and Stage 8's
+        `mini_juggernauts` are for the sprite GUI.
         """
         floor_args = {key: value for key, value in locals().items()
                       if key not in ('self', 'companion', 'companion_above')}

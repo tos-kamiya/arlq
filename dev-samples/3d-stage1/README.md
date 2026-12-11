@@ -457,6 +457,22 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-juggernaut.py [OUT.jpg] [--scale S]
 ```
 
+### ステージ8の小型ジャガーノート
+
+ステージ8のチュートリアルの小型ジャガーノート（CLIでは1マスの `N`、2体）。`build-juggernaut.py` に `-- --mini` を付けて、画像 `src/arlq/assets/juggernaut/mini-juggernaut-{down,up,left,right}.png`（と光の差分画像 `-light.png`）、`mini-juggernaut.json` を作る。スプライト版GUIは、各個体のマスにこの画像を、予測経路の次の1歩の向き（経路がなければ上向き）で重ねる（`sprite_funcs.py` の `_draw_mini_juggernaut()`。向きは `stage8.Stage8State.bodies()`）。画像がなければアスキーの `N` で描く。
+
+```bash
+blender --factory-startup --background --threads 12 --python dev-samples/3d-stage1/build-juggernaut.py -- --mini
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py src/arlq/assets/juggernaut/mini-juggernaut*.png
+```
+
+- 攻撃力のない姿。本体と同じ艶のある黒で、輪郭に近いほど紫のつやが出る（本体より弱い）。ひび・モヤ・赤い蜘蛛の目・前の赤い光はない。底から弱い紫の光が漏れる。首輪などの飾りはない。
+- 1マスに収まる、丸くて背の高いお饅頭の形（`BODY_R`、`BODY_H`、`PLAN_SQUARE`、`PROFILE_SQUARE` を `--mini` で上書き）。表面の波打ちはごく弱い。
+- 目は、内側から弱く光る艶のあるオレンジの縦長の楕円が2つ（`EYES`、`EYE_OVAL`）。白目と黒目はない。楕円の長い軸は、正面向きの画像で縦になるよう向ける。
+- 体の左右に1本ずつ、車のアクセントラインのような紫に光るライン（皮のマテリアルの発光）。側面では後ろへ向かって上がり（`LINE_HEIGHT`、`LINE_RISE`。前半分はゆるく、後ろ半分は強く上がる）、背面では中央の手前で途切れて下へ開く（`LINE_BACK_GAP`）。前では、目と同じ方位（`LINE_FOOT`）へ向かって四分円のようにゆるやかに曲がり（`LINE_BEND`）、目の下で地面に届く。丸い体を見下ろすと水平な線は下へ弧を描いて口のように見えるので、側面の膨らんだところほど線を高くする（`LINE_STRAIGHTEN`）。線の太さは、高さの差と体を回る向きの差の両方から線までの距離を求めて揃え、上の方の面が水平に近いところでも太らないようにする。
+- 足元の原点はマスの中央。`mini-juggernaut.json` の `cells`、`under`、`overhang` は1マスに対して本体と同じ意味。
+- 出力先は環境変数 `MINI_JUGGERNAUT_OUT` で変えられる。`-- --mini --quick` で、サンプル数を減らし光の差分画像を省く（12スレッドで数秒）。
+
 ### ステージ8の防壁
 
 ステージ8で石工が区画の境界に作る防壁（CLIでは `B`）の試作。`build-barricade.py` で、画像 `src/arlq/assets/barricade/barricade-{ew,ns}-{a,b}.png` と `barricade.json` を作る。カメラ・照明・輪郭線はダンジョンコアと同じ。

@@ -53,6 +53,7 @@ MAX_N_DX = 12
 EXCLUDE_BOTH_NEAR_LOWER_DIST = 4
 
 DIRECTIONS: tuple[d.Point, ...] = ((0, -1), (-1, 0), (1, 0), (0, 1))  # N, W, E, S
+FACINGS: dict[d.Point, str] = {(0, 1): "down", (0, -1): "up", (-1, 0): "left", (1, 0): "right"}
 
 
 def in_arena(x: int, y: int) -> bool:
@@ -194,6 +195,17 @@ class Stage8State:
                     seen.add(pt)
                     points.append(pt)
         return tuple(points)
+
+    def bodies(self, field: list[list[str]]) -> tuple[tuple[d.Point, str], ...]:
+        """Each Mini-Juggernaut's cell and the way it faces: toward the next
+        step of its forecast route, up when it has none (for the sprite GUI)."""
+        result = []
+        for jug in self.juggernauts:
+            avoid = self._effective_avoid(field, jug)
+            path = self._bfs_to_north(field, jug.pos, extra_opening=avoid)
+            step = (path[0][0] - jug.pos[0], path[0][1] - jug.pos[1]) if path else (0, -1)
+            result.append((jug.pos, FACINGS.get(step, "up")))
+        return tuple(result)
 
     def is_contained(self, field: list[list[str]]) -> bool:
         return all(not self._bfs_to_north(field, jug.pos) for jug in self.juggernauts)
