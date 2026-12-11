@@ -192,11 +192,11 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 - 3番目に `-- --only rock rogue-light` のようにキャラクター（`export-sprites.py` の `models` の1つ目の名前）を並べると、そのキャラクターだけを書き出す。
 - 4番目に画像のパスを並べると、その画像だけを処理する。
 
-#### 甲冑プレイヤーの横向きだけを再生成する
+#### プレイヤーの横向きだけを再生成する
 
 横移動の方向を保ちながら兜の覗き窓が見えるように、正面を0度として全身を左に−80度、右に80度回す。
 角度は `rigged-armor/sprite_pose.py` の `FACINGS` で設定する。カメラの見下ろし角は60度のまま。
-侍版は `SAMURAI_FACINGS` で左右90度を維持する。
+侍版も `SAMURAI_FACINGS` に同じ角度を使う。
 
 上の手順で作った `rigged-armor/hero-rig-chibi.blend` と `heroic/characters-others-angle60.blend` があれば、
 角度だけの変更ではシーンの再構築は不要。左右の静止画も歩行と同じリグから書き出す。
@@ -211,6 +211,17 @@ blender --factory-startup --background --threads 10 --python-exit-code 1 \
 ```
 
 最後の処理は透明な画素に輪郭の色を広げ、縮小時に黒い縁が出るのを防ぐ。
+
+侍版では、さらに `rigged-samurai/hero-rig-chibi.blend` を用意し、次のコマンドで横向き24枚を更新する。
+`--only` には出力ファイル名から `samurai-` と拡張子を除いた名前を指定する。
+
+```bash
+blender --factory-startup --background --threads 10 --python-exit-code 1 \
+  --python dev-samples/3d-stage1/export-samurai-sprites.py -- --only \
+  player{'',-sword,-cursed-sword,-blessed}-{left,right}{,-walk-left,-walk-right}
+.venv/bin/python dev-samples/3d-stage1/bleed-alpha.py \
+  src/arlq/assets/characters/samurai-player{'',-sword,-cursed-sword,-blessed}-{left,right}{,-walk-left,-walk-right}.png
+```
 
 書き出した画像は `PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-sprite-ui.py` でゲームの描画を画面なしで確認できる。
 

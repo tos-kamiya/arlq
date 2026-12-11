@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 CHIBI_BLEND = HERE / 'hero-rig-chibi.blend'
 BODY_LEAN, HEAD_TILT = 0.1, 0.3    # radians, back from the camera
 FACINGS = {'down': 0, 'left': -80, 'right': 80, 'up': 180}    # turn in degrees
-SAMURAI_FACINGS = {**FACINGS, 'left': -90, 'right': 90}
+SAMURAI_FACINGS = FACINGS.copy()
 POSE_FRAMES = {'rest': 1, 'guard': 40, 'step': 80, 'collapsed': 120}
 WALK_POSES = ('rest', 'walk-right', 'walk-left')
 # The sword in the right hand: the parts whose names start with each prefix.
