@@ -112,13 +112,20 @@ if MINI:
     # bulges out (by LINE_STRAIGHTEN[1] per unit of |x| from
     # LINE_STRAIGHTEN[0]), so seen from above it does not bow down, and
     # toward the back it opens downward. At the front, from LINE_BEND
-    # degrees past the eyes' azimuth (LINE_FOOT, degrees from the front as
-    # for EYES), it curves gently down to the ground right below the eye.
-    LINE_HALF_WIDTH = 0.030
+    # degrees past LINE_FOOT (degrees from the front, as for EYES; out
+    # beside the eyes, so it hardly shows from the front), it curves gently
+    # down to the ground.
+    # Its half width: LINE_HALF_WIDTH[0] at the front (y = -BODY_R),
+    # widening to [1] at y = LINE_TAPER[0] a little behind the middle, then
+    # narrowing again to [2] by y = LINE_TAPER[1] toward the back; and how
+    # brightly it glows.
+    LINE_HALF_WIDTH = (0.030, 0.120, 0.030)
+    LINE_TAPER = (0.24, 0.42)
+    LINE_GLOW = 0.3
     LINE_HEIGHT, LINE_RISE, LINE_STRAIGHTEN = 0.30, (0.10, 0.32), (0.32, 1.1)
     # Behind, it stops this far (|x|) from the middle, leaving the back open.
-    LINE_BACK_GAP = (0.08, 0.16)
-    LINE_FOOT, LINE_BEND = 27, 22
+    LINE_BACK_GAP = (0.16, 0.26)
+    LINE_FOOT, LINE_BEND = 45, 22
 SAMPLES = 32 if QUICK else 128
 
 
@@ -278,8 +285,13 @@ def add_mini_line(nodes, links, bsdf):
     off = op('DIVIDE', op('MULTIPLY', upright, across), op('MAXIMUM', 1e-5, op(
         'SQRT', op('ADD', op('MULTIPLY', upright, upright), op('MULTIPLY', across, across)))))
     open_back = op('MAXIMUM', op('SUBTRACT', 1.0, behind), ramp(x, *LINE_BACK_GAP))
-    links.new(op('MULTIPLY', op('MULTIPLY', ramp(off, LINE_HALF_WIDTH, LINE_HALF_WIDTH * 0.55),
-                                open_back), 0.9),
+    front_w, widest_w, back_w = LINE_HALF_WIDTH
+    widest_y, narrow_y = LINE_TAPER
+    width = op('SUBTRACT', op('ADD', front_w, op(
+        'MULTIPLY', ramp(y, -BODY_R, widest_y), widest_w - front_w)), op(
+        'MULTIPLY', ramp(y, widest_y, narrow_y), widest_w - back_w))
+    links.new(op('MULTIPLY', op('MULTIPLY', ramp(op('DIVIDE', off, width), 1.0, 0.55),
+                                open_back), LINE_GLOW),
               bsdf.inputs['Emission Strength'])
 
 
