@@ -9,8 +9,14 @@ images are centred over their two and three cells here, at the game's
 scale, placed by their JSON (the bridgehead's may reach past its cells'
 sides). A third row has Stage 7's up and down stairs through the outer wall
 row two floors share (the seam stairs, here between short walls), a
-Dungeon Core shard, and Stage 8's experimental device (build-lab-device.py)
-at each stage of the intro skit, centred over its three cells.
+Dungeon Core shard. A fourth row is Stage 8's: its experimental device
+(build-lab-device.py) at each stage of the intro skit, centred over its
+three cells, and the cage bars of its lower partition (build-walls.py
+--cage) between two columns. A fifth row is Stage 9's: the Mason's
+barricades (build-barricade.py), across an east-west passage between two
+columns in both looks and across a north-south one in both looks, and the
+rubble (build-rubble.py) left where the Juggernaut broke a wall or a
+barricade, in both looks.
 
     PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-terrain.py [--stage N]
 
@@ -42,7 +48,12 @@ OUT = Path(__file__).resolve().parent / 'heroic' / (
 # The Dungeon Core's growth stages, each on three cells from its column.
 CORES = [(growth, 14 + 4 * k) for k, growth in enumerate(d.DUNGEON_CORE_GROWTHS)]
 # The experimental device's stages, each on three cells from its column.
-DEVICES = [(stage, 17 + 4 * k) for k, stage in enumerate(('idle', 'heat', 'critical'))]
+DEVICES = [(stage, 2 + 4 * k) for k, stage in enumerate(('idle', 'heat', 'critical'))]
+# Stage 8's cage bars between two columns, and Stage 9's barricades by look
+# and rubble by look.
+CAGE = range(16, 19)
+BARRICADES = {(3, 16): 'ew-a', (4, 16): 'ew-b', (9, 16): 'ns-a', (11, 16): 'ns-b'}
+RUBBLE = {(15, 16): 'a', (17, 16): 'b'}
 ROWS = [
     (4, [('FLOOR A / B', 2, 3), ('WALL (COLUMNS)', 6, 8), ('STAIRS UP', 11, 11),
          ('STAIRS DOWN', 14, 14), ('GOLEM ROCK', 17, 17), ('PIT', 20, 20),
@@ -50,8 +61,11 @@ ROWS = [
     (7, [('BARRIER', 2, 3), ('BARRIER (GUARDIAN)', 6, 7), ('BRIDGEHEAD', 10, 11)]
      + [('CORE ' + growth.upper(), column, column + 2) for growth, column in CORES]),
     (10, [('STAIRS UP (STAGE 7)', 3, 3), ('STAIRS DOWN (STAGE 7)', 9, 9),
-          ('CORE SHARD', 14, 14)]
-     + [('DEVICE ' + stage.upper(), column, column + 2) for stage, column in DEVICES]),
+          ('CORE SHARD', 14, 14)]),
+    (13, [('DEVICE ' + stage.upper(), column, column + 2) for stage, column in DEVICES]
+     + [('CAGE BARS (STAGE 8)', CAGE[0], CAGE[-1])]),
+    (16, [('BARRICADE E-W A / B', 3, 4), ('BARRICADE N-S A / B', 9, 11),
+          ('RUBBLE A / B (STAGE 9)', 15, 17)]),
 ]
 # The game draws seam stairs only in the field's top (up) and bottom (down)
 # rows; here they stand in row 10.
@@ -64,7 +78,7 @@ ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'arlq' / 'assets'
 # column, cell count).
 OVERLAYS = [('bridgehead', 'bridgehead', 7, 10, 2)] + [
     ('dungeon-core', 'dungeon-core-' + growth, 7, column, 3) for growth, column in CORES] + [
-    ('lab-device', 'lab-device-' + stage, 10, column, 3) for stage, column in DEVICES]
+    ('lab-device', 'lab-device-' + stage, 13, column, 3) for stage, column in DEVICES]
 
 ui = SpriteUI(scale=4)
 field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
@@ -82,6 +96,17 @@ for (x, y), seam in SEAM_STAIRS.items():
     field[y][x] = d.CHAR_STAIRS_UP if seam == 'seam-up' else d.CHAR_STAIRS_DOWN
     for wall in (x - 2, x - 1, x + 1, x + 2):
         field[y][wall] = d.CHAR_WALL
+for x in (CAGE[0] - 1, *CAGE, CAGE[-1] + 1):
+    field[13][x] = d.CHAR_WALL
+for x in CAGE:
+    decor[13][x] = d.DECOR_CAGE_BARS
+for x in (2, 5):
+    field[16][x] = d.CHAR_WALL
+for (x, y), look in BARRICADES.items():
+    field[y][x] = d.CHAR_BARRICADE
+    decor[y][x] = d.DECOR_BARRICADE_PREFIX + look
+for (x, y), look in RUBBLE.items():
+    decor[y][x] = d.DECOR_RUBBLE_PREFIX + look
 draw_terrain = ui._draw_terrain
 ui._draw_terrain = lambda pos, char, layer, tint=None: draw_terrain(
     pos, SEAM_STAIRS.get(tuple(pos), char) if char in (d.CHAR_STAIRS_UP, d.CHAR_STAIRS_DOWN)

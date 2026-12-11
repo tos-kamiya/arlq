@@ -106,7 +106,7 @@ blender --factory-startup --background --threads 4 --python dev-samples/3d-stage
 
 結界（`=`）のマスは、普通の敷石の上に魔法の結界が張られた姿で描く（マス全体を赤い岩にすると溶岩風呂のように見えたため）。結界はBlenderの画像ではなく、GUIが起動時に作る半透明の画像（`sprite_funcs.py` の `barrier_image()`、`BARRIER_*`）で、マスの縁から少し内側に、縁が明るく光る橙色の板を床に敷き、その手前と奥の辺から、上へ薄れていく橙色の光の幕が立ち上る。左右の幕は真横から見た細い光の筋になる。幕にはかすかな縦の揺らぎと、いくつかの火花がある。揺らぎと火花の位置が違う2通りを市松模様に置き、奥の幕は北のマスに少しかかる。加算合成で床に重ね、キャラクターより奥に描く。動きはない。視界外の探索済みのマスは `BARRIER_EXPLORED_SHADE` で暗くする。お守りや守護騎士（G）で結界のダメージが減っている間は、プレイヤーを中心にした周り1マス（自分と周りの8マス）だけ、見た目を変え、それより遠いマスは元のまま。Gでダメージが5に減っているときは、板の縦横を半分（面積で4分の1）にしてマスの真ん中に置き、光の幕の高さも半分にした小さな結界（`barrier_image()` の `scale`、`BARRIER_REDUCED_SCALE`）を、元と同じ色と合成で描く。お守りでダメージが0のときは、元の結界と同じ形の薄い灰色の煙（`smoke_image()`、`SMOKE_*`）を描く。別のフロアを見ている間は見た目を変えない。スプライト版では赤い `=` の文字は描かない（元のGUIと端末版は従来どおり）。
 
-地形の見え方は `preview-terrain.py` で確かめられる。ゲームの描画（`SpriteUI`）を画面なしで動かし、ゲームと同じ着色でUIの最大倍率（4倍）で3行に並べ、名前を付けて `heroic/preview-terrain.jpg` に書き出す（ImageMagick の `convert` を使う）。1行目は床タイル2種類・壁の列柱・上り階段・下り階段・ゴーレムの岩・落とし穴・落ちてきた岩、2行目は結界（市松模様の2通り）・Gでダメージが減っているときの小さな結界・ステージ6の橋頭堡（`build-bridgehead.py` の `bridgehead.png`）・ステージ6のダンジョンコア（`build-dungeon-core.py` の `dungeon-core.png`）の4段階、3行目はステージ7とステージ8の外壁の行を通る上り階段と下り階段（`stairs-seam-up.png`、`stairs-seam-down.png`。ゲームではフィールドの上端と下端の行にだけ描くので、ここでは短い壁の間に置き、その2マスだけ画像を差し替える）・ダンジョンコアの破片1種類（`core-shard.png`）・ステージ8の実験装置（`build-lab-device.py` の `lab-device-{idle,heat,critical}.png`）の3段階。小さな結界は、プレイヤーを置かずに、そのマスだけ見た目を切り替えて描く。橋頭堡・ダンジョンコア・実験装置はこのスクリプトの中で、それぞれ2マス・3マス・3マスの中央に同じ縮尺で画像を重ねる（橋頭堡と実験装置は、json の `left` と `right` だけ左右へもはみ出す）。南と北へのはみ出し（`bridgehead.json` と `dungeon-core.json` の `under` と `overhang`）は、それぞれ `build-bridgehead.py` と `build-dungeon-core.py` が書き出す。
+地形の見え方は `preview-terrain.py` で確かめられる。ゲームの描画（`SpriteUI`）を画面なしで動かし、ゲームと同じ着色でUIの最大倍率（4倍）で5行に並べ、名前を付けて `heroic/preview-terrain.jpg` に書き出す（ImageMagick の `convert` を使う）。1行目は床タイル2種類・壁の列柱・上り階段・下り階段・ゴーレムの岩・落とし穴・落ちてきた岩、2行目は結界（市松模様の2通り）・Gでダメージが減っているときの小さな結界・ステージ6の橋頭堡（`build-bridgehead.py` の `bridgehead.png`）・ステージ6のダンジョンコア（`build-dungeon-core.py` の `dungeon-core.png`）の4段階、3行目はステージ7とステージ8の外壁の行を通る上り階段と下り階段（`stairs-seam-up.png`、`stairs-seam-down.png`。ゲームではフィールドの上端と下端の行にだけ描くので、ここでは短い壁の間に置き、その2マスだけ画像を差し替える）・ダンジョンコアの破片1種類（`core-shard.png`）、4行目はステージ8の実験装置（`build-lab-device.py` の `lab-device-{idle,heat,critical}.png`）の3段階・2本の柱の間の下仕切りの鉄格子（`build-walls.py -- --cage` の `cage-bars.png`）、5行目はステージ9の石工のバリケード（`build-barricade.py`。2本の柱の間の東西の通路をふさぐ `ew` の2通りと、南北の通路をふさぐ `ns` の2通り）・ジャガーノートが壊した壁やバリケードの瓦礫（`build-rubble.py` の2通り）。小さな結界は、プレイヤーを置かずに、そのマスだけ見た目を切り替えて描く。橋頭堡・ダンジョンコア・実験装置はこのスクリプトの中で、それぞれ2マス・3マス・3マスの中央に同じ縮尺で画像を重ねる（橋頭堡と実験装置は、json の `left` と `right` だけ左右へもはみ出す）。南と北へのはみ出し（`bridgehead.json` と `dungeon-core.json` の `under` と `overhang`）は、それぞれ `build-bridgehead.py` と `build-dungeon-core.py` が書き出す。
 
 ```bash
 PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-terrain.py
@@ -498,7 +498,7 @@ blender --factory-startup --background --threads 12 --python dev-samples/3d-stag
   - 湯気と煙は、ふわっとした体積の塊（`Steam` コレクション）で、輪郭線を付けない。量は `STEAM_AMOUNT`、`STEAM_SIZE`、`STEAM_DENSITY` で調整する。
 - 原点は真ん中のマスの南の辺の中央。`lab-device.json` の `cells`、`under`、`overhang` は防壁と同じ意味で、湯気が3マスの左右からはみ出す分を `left`、`right` に書く（橋頭堡と同じ）。自分の光の差分画像は作らない。
 - `-- --quick` を付けるとサンプル数を減らす。出力先は環境変数 `LAB_DEVICE_OUT` で変えられる。
-- 見え方は `preview-terrain.py`（上記）の3行目で確かめる。
+- 見え方は `preview-terrain.py`（上記）の4行目で確かめる。
 
 ### ステージ8の研究者
 
