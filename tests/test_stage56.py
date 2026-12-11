@@ -2062,3 +2062,20 @@ def test_a_member_pushed_out_of_a_full_party_returns_except_in_the_stage5_tutori
     assert newcomer in player.members and departing not in player.members
     on_map = any(departing in floor.entities for floor in session.floors)
     assert on_map is returns
+
+
+@pytest.mark.parametrize("stage_num", [5, 9])
+def test_stage5_and_stage9_waiting_members_stay_put_on_a_floor_change(stage_num):
+    from arlq.game_session import GameSession
+
+    session = GameSession(stage_num)
+    floors, player = session.floors, session.player
+
+    def waiting():
+        return [(index, entity.x, entity.y) for index, floor in enumerate(floors)
+                for entity in floor.entities if isinstance(entity, d.PartyMember)]
+
+    before = waiting()
+    assert before
+    engine._scatter_waiting_members(stage_num, floors, player, 0, floors[0].down, 1)
+    assert waiting() == before

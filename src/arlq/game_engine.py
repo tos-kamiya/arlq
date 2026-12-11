@@ -1665,6 +1665,20 @@ def _process_respawn_queue(
             )
 
 
+def _scatter_waiting_members(
+    stage_num: int, floors: list[Floor], player: d.Player, from_floor: int,
+    from_point: d.Point, to_floor: int,
+) -> None:
+    """Members waiting to be met move when the player changes floors, on
+    every stage with them but two: the Stage 5 tutorial places them by hand,
+    and Stage 9's wounded Knights stay where they fell."""
+    if stage_num not in d.PARTY_STAGES or stage_num in (5, 9):
+        return
+    stage6.scatter_members_on_new_route(
+        floors, player, from_floor, from_point, to_floor, stage_num=stage_num,
+    )
+
+
 def _on_juggernaut(
     juggernaut: Optional[stage9.Juggernaut], floor_index: int, point: d.Point,
 ) -> bool:
@@ -1834,10 +1848,7 @@ def _process_multi_floor_turn(
         current = floors[floor[0]]
         collapse_transition = True
         _emit(events, FloorChanged(from_floor, "fall", floor[0], collapse_point))
-        if stage_num in (6, 7):
-            stage6.scatter_members_on_new_route(
-                floors, player, from_floor, collapse_point, floor[0], stage_num=stage_num,
-            )
+        _scatter_waiting_members(stage_num, floors, player, from_floor, collapse_point, floor[0])
         if stage_num in d.IRIS_RATION_STAGES:
             stage7.return_waiting_iris(floors, player, floor[0])
 
@@ -2068,9 +2079,9 @@ def _process_multi_floor_turn(
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
     if transition_message is not None:
-        if stage_num == 6 or (stage_num == 7 and floor_before != floor[0]):
-            stage6.scatter_members_on_new_route(
-                floors, player, floor_before, movement_destination, floor[0], stage_num=stage_num,
+        if floor_before != floor[0]:
+            _scatter_waiting_members(
+                stage_num, floors, player, floor_before, movement_destination, floor[0],
             )
         if stage_num in d.IRIS_RATION_STAGES and floor_before != floor[0]:
             stage7.return_waiting_iris(floors, player, floor[0])
