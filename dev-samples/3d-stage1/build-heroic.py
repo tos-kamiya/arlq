@@ -4578,6 +4578,9 @@ def flame_cobra(x, y):
 
     # Stretch each volume along the coil so neighboring fields overlap
     # gradually instead of forming separate pools of light.
+    coil_fire = fire.copy()
+    coil_fire.name = 'Cobra low flame volume'
+    coil_fire.node_tree.nodes[density.name].inputs['To Min'].default_value = 1.35
     spine = [Vector(point) for point in curve[::2]]
     for i, point in enumerate(spine):
         before = spine[max(0, i - 1)]
@@ -4587,14 +4590,17 @@ def flame_cobra(x, y):
         # The upright neck carries a broader flame that tapers into the head.
         neck_flare = max(0, 1 - abs(point.z - 0.71) / 0.46)
         body_flare = min(1.0, max(0.0, (0.50 - point.z) / 0.30))
-        cross_section *= 1 + 0.43 * neck_flare - 0.19 * body_flare
+        cross_section *= 1 + 0.48 * neck_flare - 0.32 * body_flare
         offset = Vector((0, 0.035 * neck_flare, 0.035 - 0.012 * body_flare))
+        # Lift the halo behind the head, leaving the throat at its lower edge.
+        if point.z >= 0.50:
+            offset.z += 0.24
         bpy.ops.mesh.primitive_cube_add(size=1, location=point + offset)
         obj = bpy.context.object
         obj.scale = (cross_section, cross_section, max(cross_section, 3.6 * span))
         obj.rotation_euler = (after - before).to_track_quat('Z', 'Y').to_euler()
         obj['preserve_texture_space'] = True
-        finish(obj, fire, False, 'Cobra body flame')
+        finish(obj, coil_fire if point.z < 0.50 else fire, False, 'Cobra body flame')
         robot_iris.no_ink(obj.data)
 
     # Narrow wisps emerge from the continuous glow and dissipate overhead.
@@ -4602,10 +4608,13 @@ def flame_cobra(x, y):
     rising_fire.name = 'Cobra rising flame volume'
     rising_fire.node_tree.nodes[density.name].inputs['To Min'].default_value = 1.7
     for bx, by, bz, width, height, drift in (
-            (-0.44, 0.01, 0.42, 0.13, 0.78, -0.12),
-            (0.40, -0.07, 0.49, 0.15, 0.86, 0.14),
-            (0.18, 0.28, 0.59, 0.12, 1.01, -0.15),
-            (-0.06, 0.11, 1.44, 0.16, 1.10, 0.16)):
+            (-0.44, 0.01, 0.24, 0.09, 0.39, -0.12),
+            (0.40, -0.07, 0.27, 0.10, 0.43, 0.14),
+            (0.18, 0.28, 0.32, 0.09, 0.48, -0.15),
+            # Flare behind the head so the eyes and snout stay clear.
+            (-0.22, 0.04, 1.29, 0.30, 1.04, -0.32),
+            (0.20, 0.06, 1.34, 0.29, 1.12, 0.28),
+            (-0.04, 0.09, 1.52, 0.36, 1.34, 0.12)):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x + bx, y + by, bz))
         obj = bpy.context.object
         obj.scale = (width, 0.19, height)
@@ -4614,9 +4623,9 @@ def flame_cobra(x, y):
         finish(obj, rising_fire, False, 'Cobra rising flame')
         robot_iris.no_ink(obj.data)
 
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y - 0.19, 1.17))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y - 0.12, 1.33))
     obj = bpy.context.object
-    obj.scale = (0.48, 0.65, 0.33)
+    obj.scale = (0.72, 0.65, 0.48)
     obj['preserve_texture_space'] = True
     finish(obj, fire, False, 'Cobra head flame')
     robot_iris.no_ink(obj.data)
