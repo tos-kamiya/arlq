@@ -1007,6 +1007,70 @@ class BlessedUI(BlessedSettingsMixin):
         self.draw_stage(**view)
         self._draw_braille_effect("Core Calamity", at)
 
+    def present_stage8_intro(self, before_view, after_view, machine_pos, breached_points):
+        """Play Stage 8's opening skit: the experimental device overheats,
+        the researcher (R) bolts out the north-west exit, and the device
+        explodes, blasting open four partition walls."""
+        if self.combat_effect_seconds == 0:
+            return
+        from . import stage8
+
+        mx, my = machine_pos
+        rx, ry = stage8.RESEARCHER_START
+        self.draw_stage(**before_view)
+
+        def machine_cells(core: str, bracket_color: str, core_color: str) -> list[EffectCell]:
+            return [
+                EffectCell(mx - 1, my, "[", bracket_color, bold=True),
+                EffectCell(mx, my, core, core_color, bold=True),
+                EffectCell(mx + 1, my, "]", bracket_color, bold=True),
+            ]
+
+        def researcher_cell(pos: d.Point) -> EffectCell:
+            return EffectCell(pos[0], pos[1], "R", "white", bold=True)
+
+        warmup = EffectAnimation(
+            [
+                [*machine_cells("=", "cyan", "yellow"), researcher_cell((rx, ry))],
+                [*machine_cells("*", "cyan", "yellow"), researcher_cell((rx, ry))],
+                [*machine_cells("!", "yellow", "red"), researcher_cell((rx, ry))],
+            ],
+            0.20,
+        )
+        self._map.play_effect(warmup, self._stage_snapshot, self._wait_for_terminal_size)
+
+        flee_frames = []
+        for idx, pos in enumerate(stage8.researcher_flee_path()):
+            if idx % 2 == 0:
+                dev = machine_cells("!", "red", "red")
+            else:
+                dev = machine_cells("*", "yellow", "red")
+            flee_frames.append([*dev, researcher_cell(pos)])
+        flee = EffectAnimation(flee_frames, 0.06)
+        self._map.play_effect(flee, self._stage_snapshot, self._wait_for_terminal_size)
+
+        mid_cells = [
+            EffectCell(mx, my, "*", "yellow", bold=True),
+            EffectCell(mx - 1, my, "*", "red", bold=True),
+            EffectCell(mx + 1, my, "*", "red", bold=True),
+            *(
+                EffectCell((mx + bx) // 2, (my + by) // 2, "*", "yellow", bold=True)
+                for bx, by in breached_points
+            ),
+        ]
+        impact_cells = [
+            EffectCell(mx, my, "*", "red", bold=True),
+            *(
+                EffectCell(bx, by, "*", "red", bold=True)
+                for bx, by in breached_points
+            ),
+        ]
+        blast = EffectAnimation([mid_cells, impact_cells], 0.14)
+        self._map.play_effect(blast, self._stage_snapshot, self._wait_for_terminal_size)
+
+        self.draw_stage(**after_view)
+        self._discard_pending_keys()
+
     def draw_rewind_transition(self, message: str) -> None:
         """Show the Loop Fairy transition before the next stage frame."""
         self._wait_for_terminal_size()

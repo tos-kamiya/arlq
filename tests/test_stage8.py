@@ -59,10 +59,11 @@ def test_stage8_mason_join_and_barricade_toggle():
     assert session.view()["checkpoint"] is None
     assert not d.has_member(session.player, d.MEMBER_MASON)
 
-    # Move two steps south from (x, 4) to Mason at (x, 6).
-    session.step((0, 1))
+    # Move two steps west from (M_x + 2, 6) onto Mason at (M_x, 6).
+    assert (session.player.x, session.player.y) == (stage8.START_MASON[0] + 2, stage8.START_MASON[1])
+    session.step((-1, 0))
     assert not d.has_member(session.player, d.MEMBER_MASON)
-    res = session.step((0, 1))
+    res = session.step((-1, 0))
     assert d.has_member(session.player, d.MEMBER_MASON)
     assert res.stop_repeat is True
     assert session.floors[0].entities == []
@@ -92,9 +93,9 @@ def test_stage8_contain_lower_wins_and_escaped_loses():
     session.stage8.juggernauts[0].pos = (stage8.X_OFFSET + 2, stage8.SOUTH_Y - 1)
     session.stage8.juggernauts[1].pos = (stage8.X_OFFSET + 6, stage8.SOUTH_Y - 1)
 
-    # Recruit Mason (2 steps south).
-    session.step((0, 1))
-    session.step((0, 1))
+    # Recruit Mason (2 steps west).
+    session.step((-1, 0))
+    session.step((-1, 0))
     assert d.has_member(session.player, d.MEMBER_MASON)
 
     # Seal L1 then L2.
@@ -150,18 +151,53 @@ def test_stage8_no_combat_and_juggernaut_turn_back():
     assert outcome is not None
 
 
-def test_stage8_renders_in_blessed_cli(capsys):
+def test_stage8_intro_field_and_blessed_skit(monkeypatch, capsys):
     class FixedTerminal(Terminal):
         height = 24
         width = 80
 
     rand.set_seed(42)
     session = GameSession(8, seed_str="42")
+    intro = session.stage8_intro()
+    assert intro is not None
+    before_view, after_view, machine_pos, breached = intro
+    assert machine_pos == stage8.MACHINE_POS
+    assert set(breached) == {
+        (stage8.LOWER_XS[0], stage8.LOWER_Y),
+        (stage8.LOWER_XS[1], stage8.LOWER_Y),
+        (stage8.UPPER_XS[1], stage8.UPPER_Y),
+        (stage8.UPPER_XS[2], stage8.UPPER_Y),
+    }
+    # Before explosion: outer upper openings are open; breached walls are still solid.
+    before_field = before_view["field"]
+    assert before_field[stage8.UPPER_Y][stage8.UPPER_XS[0]] == d.CHAR_FLOOR
+    assert before_field[stage8.UPPER_Y][stage8.UPPER_XS[3]] == d.CHAR_FLOOR
+    for bx, by in breached:
+        assert before_field[by][bx] == d.CHAR_WALL
+    assert before_view["juggernaut_route"] == ()
+    assert (stage8.MACHINE_POS, ":") in after_view["barricade_glyphs"]
+
+    # Play the opening skit in BlessedUI with sleep mocked out.
+    monkeypatch.setattr("arlq.blessed_map.time.sleep", lambda _s: None)
+    monkeypatch.setattr("arlq.blessed_funcs.time.sleep", lambda _s: None)
     ui = BlessedUI(FixedTerminal(kind="xterm-256color", force_styling=True))
-    ui.draw_stage(**session.view())
+    monkeypatch.setattr(ui, "_discard_pending_keys", lambda: None)
+    braille_calls = []
+    monkeypatch.setattr(ui, "_draw_braille_effect", lambda *a: braille_calls.append(a))
+    ui.present_stage8_intro(*intro)
+    assert braille_calls == []
     rendered = capsys.readouterr().out
+    assert "R" in rendered
+    assert "[" in rendered and "]" in rendered
+    assert "*" in rendered
+    assert ":" in rendered
     assert "@" in rendered
     assert "M" in rendered
     assert "N" in rendered
     assert "ST: 8" in rendered
     assert "+" not in rendered
+
+    flee_path = stage8.researcher_flee_path()
+    assert stage8.RESEARCHER_START == (stage8.MACHINE_POS[0] - 4, stage8.MACHINE_POS[1])
+    assert (stage8.UPPER_XS[0], stage8.UPPER_Y) in flee_path
+    assert flee_path[-1] == (stage8.UPPER_XS[0], 0)

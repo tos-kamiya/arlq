@@ -29,10 +29,21 @@ OPENINGS: tuple[d.Point, ...] = (
     (LOWER_XS[1], LOWER_Y),
     *((x, UPPER_Y) for x in UPPER_XS),
 )
+# Outer upper openings are already open before the intro; the center two upper
+# openings and both lower openings are blown open by the exploding device.
+BREACHED_OPENINGS: tuple[d.Point, ...] = (
+    (LOWER_XS[0], LOWER_Y),
+    (LOWER_XS[1], LOWER_Y),
+    (UPPER_XS[1], UPPER_Y),
+    (UPPER_XS[2], UPPER_Y),
+)
 OPENING_INDEX: dict[d.Point, int] = {pt: i for i, pt in enumerate(OPENINGS)}
 
-START_PLAYER: d.Point = (X_OFFSET + 18, 4)
+MACHINE_POS: d.Point = (X_OFFSET + 18, 4)
+# Two empty cells (mx-2, mx-3) to the left of the `[=]` machine (mx-1..mx+1).
+RESEARCHER_START: d.Point = (MACHINE_POS[0] - 4, MACHINE_POS[1])
 START_MASON: d.Point = (X_OFFSET + 18, 6)
+START_PLAYER: d.Point = (X_OFFSET + 20, 6)
 
 MOVE_INTERVAL = 2
 START_TURN = 2
@@ -113,11 +124,14 @@ class Stage8State:
         return tuple((jug.pos, "N") for jug in self.juggernauts)
 
     def barricade_glyphs(self, field: list[list[str]]) -> tuple[tuple[d.Point, str], ...]:
-        return tuple(
+        markers = [
             (pt, ".")
             for pt in OPENINGS
             if field[pt[1]][pt[0]] == d.CHAR_FLOOR
-        )
+        ]
+        if field[MACHINE_POS[1]][MACHINE_POS[0]] == d.CHAR_FLOOR:
+            markers.append((MACHINE_POS, ":"))
+        return tuple(markers)
 
     def _is_blocked(
         self, field: list[list[str]], x: int, y: int, extra_opening: int | None = None,
@@ -303,6 +317,33 @@ class Stage8State:
                     return StepOutcome(blocked_wall=blocked_wall, stop_repeat=True, message=message)
 
         return StepOutcome(blocked_wall=blocked_wall, stop_repeat=stop_repeat, message=message)
+
+
+def intro_field(field: list[list[str]]) -> list[list[str]]:
+    """Pre-explosion facility layout: only the two outer upper openings are open."""
+    before = [row.copy() for row in field]
+    for ox, oy in BREACHED_OPENINGS:
+        before[oy][ox] = d.CHAR_WALL
+    return before
+
+
+def intro_barricade_glyphs() -> tuple[tuple[d.Point, str], ...]:
+    """Openings visible before the explosion (only the two outer upper ones)."""
+    return ((UPPER_XS[0], UPPER_Y), "."), ((UPPER_XS[3], UPPER_Y), ".")
+
+
+def researcher_flee_path() -> tuple[d.Point, ...]:
+    """Frames of the researcher (R) bolting west to U1 and north off the map."""
+    rx, ry = RESEARCHER_START
+    exit_x = UPPER_XS[0]
+    path: list[d.Point] = []
+    x = rx
+    while x > exit_x:
+        x = max(exit_x, x - 2)
+        path.append((x, ry))
+    for y in range(ry - 1, -1, -1):
+        path.append((exit_x, y))
+    return tuple(path)
 
 
 def build() -> tuple[list[Floor], d.Player, Stage8State]:

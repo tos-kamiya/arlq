@@ -2280,6 +2280,10 @@ def run_game(
         debug_show_entities=debug_show_entities,
     )
     session.floor_pair_view = bool(getattr(ui, "supports_floor_pair_view", False))
+    stage8_intro = session.stage8_intro()
+    present_stage8_intro = getattr(ui, "present_stage8_intro", None)
+    if stage8_intro is not None and present_stage8_intro is not None:
+        present_stage8_intro(*stage8_intro)
     view_floor = 0
     track_juggernaut = False
     while session.phase == "playing":

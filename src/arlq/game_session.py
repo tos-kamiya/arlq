@@ -327,6 +327,24 @@ class GameSession:
                 return entity
         return None
 
+    def stage8_intro(self):
+        """Pre-explosion view, post-explosion view, machine cell, and breached
+        openings for Stage 8's opening skit, or None on other stages."""
+        if self.stage8 is None:
+            return None
+        before_view = self.view(0)
+        before_view["field"] = stage8.intro_field(self.floors[0].field)
+        before_view["juggernaut_route"] = ()
+        before_view["barricade_glyphs"] = stage8.intro_barricade_glyphs()
+        before_view["message"] = engine.trp("-- The lab device begins to overheat!", 7)
+        after_view = self.view(0)
+        return (
+            before_view,
+            after_view,
+            stage8.MACHINE_POS,
+            stage8.BREACHED_OPENINGS,
+        )
+
     def core_calamity(self):
         """Where the Dungeon Core ran wild at the Stage 6 time limit, as its
         cell and the view of its floor, or None."""
