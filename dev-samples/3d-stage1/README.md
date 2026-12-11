@@ -425,6 +425,16 @@ sh dev-samples/3d-stage1/robot-iris/preview-with-player.sh
 blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py
 ```
 
+武士モードでは野戦本陣を使う。次のコマンドで本陣と発光レイヤー、廃墟を生成し、西洋風の拠点と並べた `heroic/preview-bridgeheads.jpg` を作る。出城の試作は `-- --dejiro` で `heroic/` に出力できる。
+
+```bash
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py -- --honjin
+blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py -- --honjin --ruins
+PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-terrain.py --bridgeheads
+```
+
+以下はゲームで使っている西洋風の拠点の仕様。
+
 - 小さな砦。灰色の石積みの低い城壁で中庭を四角く囲み、城壁の上に狭間（凹凸）を並べる。ゲームの大きさでごちゃごちゃしないよう、陣地は小さく、横幅を詰めて少し縦長にする。
 - 正面の城壁の中央に、壁より高い門楼と、鉄の帯と閂の付いた板の扉。
 - 奥の西の角に丸い見張り塔。灯りの漏れる細い窓と、頂上の狭間。塔の上の旗竿に、どこかの国の旗に見えないよう単色の青の旗を立てる。

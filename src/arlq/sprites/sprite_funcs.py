@@ -597,13 +597,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._terrain_images = {char: mipmapped(pyglet.image.load(str(assets / filename)))
                                 for char, filename in TERRAIN_FILES.items()
                                 if (assets / filename).is_file()}
-        bridgehead_path = assets / 'bridgehead' / 'bridgehead.png'
+        bridgehead = 'bridgehead-honjin' if self._samurai else 'bridgehead'
+        bridgehead_path = assets / 'bridgehead' / f'{bridgehead}.png'
         if bridgehead_path.is_file():
             (self._bridgehead_spans, self._bridgehead_under,
              self._bridgehead_height), halves = self._bridgehead_halves(bridgehead_path)
             self._bridgehead_images = halves(mipmapped(pyglet.image.load(str(bridgehead_path))))
             # The light its fire and crystal give, kept bright out of view.
-            light_path = bridgehead_path.with_name('bridgehead-light.png')
+            light_path = bridgehead_path.with_name(f'{bridgehead}-light.png')
             self._bridgehead_light_images = (
                 halves(mipmapped(pyglet.image.load(str(light_path))))
                 if light_path.is_file() else {})
@@ -611,7 +612,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._bridgehead_images = {}
             self._bridgehead_light_images = {}
         # Stage 9's ruins of the bridgehead, left where the Juggernaut broke it.
-        ruins_path = assets / 'bridgehead' / 'bridgehead-ruins.png'
+        ruins_path = bridgehead_path.with_name(f'{bridgehead}-ruins.png')
         self._bridgehead_ruins_images = {}
         if ruins_path.is_file():
             self._bridgehead_ruins_placement, halves = self._bridgehead_halves(ruins_path)

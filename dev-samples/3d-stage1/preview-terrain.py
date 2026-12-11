@@ -40,7 +40,9 @@ from arlq.sprites.sprite_funcs import SpriteUI
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--stage', type=int)
-STAGE = parser.parse_args().stage
+parser.add_argument('--bridgeheads', action='store_true', help='Compare the bridgeheads and their ruins')
+args = parser.parse_args()
+STAGE = args.stage
 OUT = Path(__file__).resolve().parent / 'heroic' / (
     'preview-terrain.jpg' if STAGE is None else 'preview-terrain-stage%d.jpg' % STAGE)
 # Field row of each preview row, and (label, first column, last column) of
@@ -80,7 +82,16 @@ OVERLAYS = [('bridgehead', 'bridgehead', 7, 10, 2)] + [
     ('dungeon-core', 'dungeon-core-' + growth, 7, column, 3) for growth, column in CORES] + [
     ('lab-device', 'lab-device-' + stage, 13, column, 3) for stage, column in DEVICES]
 
-ui = SpriteUI(scale=4)
+if args.bridgeheads:
+    OUT = OUT.with_name('preview-bridgeheads.jpg')
+    LEFT, RIGHT = 9, 24
+    ROWS = [(7, [('BRIDGEHEAD', 10, 11), ('RUINS', 14, 15), ('HONJIN', 18, 19), ('HONJIN RUINS', 22, 23)])]
+    OVERLAYS = [('bridgehead', 'bridgehead', 7, 10, 2),
+                ('bridgehead', 'bridgehead-ruins', 7, 14, 2),
+                ('bridgehead', 'bridgehead-honjin', 7, 18, 2),
+                ('bridgehead', 'bridgehead-honjin-ruins', 7, 22, 2)]
+
+ui = SpriteUI(scale=4, samurai=args.bridgeheads)
 field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
 decor = [[d.DECOR_NONE] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
 for x in range(6, 9):
@@ -129,7 +140,9 @@ with tempfile.TemporaryDirectory() as work:
     pyglet.image.get_buffer_manager().get_color_buffer().save(str(full))
     cx, cy = ui.cell_size_x, ui.cell_size_y
     for name, image, row, column, span in OVERLAYS:
-        placing = json.loads((ASSETS / name / (name + '.json')).read_text())
+        folder = ASSETS / name
+        placement = image if name == 'bridgehead' else name
+        placing = json.loads((folder / (placement + '.json')).read_text())
         # The bridgehead and device may reach past their cells' sides (`left`,
         # `right`).
         reach_left, reach_right = placing.get('left', 0), placing.get('right', 0)
@@ -138,7 +151,7 @@ with tempfile.TemporaryDirectory() as work:
         image_bottom = round((row + 1 + placing['under']) * cy)
         image_width = round((reach_left + placing['cells'] + reach_right) * cx)
         image_height = round((placing['under'] + 1 + placing['overhang']) * cy)
-        subprocess.run(['convert', str(full), '(', str(ASSETS / name / (image + '.png')),
+        subprocess.run(['convert', str(full), '(', str(folder / (image + '.png')),
                         '-resize', '%dx%d!' % (image_width, image_height), ')',
                         '-geometry', '+%d+%d' % (image_left, image_bottom - image_height),
                         '-composite', str(full)], check=True)

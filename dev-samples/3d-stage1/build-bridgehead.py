@@ -2,6 +2,8 @@
 
 Run with: blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-bridgehead.py
 
+Use -- --honjin for the samurai camp, with --ruins for its wreckage.
+
 It takes two cells side by side on the floor and is drawn with the stairs'
 60-degree orthographic camera, turned toward screen right (YAW) and fitted
 to the cells' width without its forecourt. The outpost is a low curtain of
@@ -48,12 +50,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from light_layer import write_light_layer
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path(os.environ.get('BRIDGEHEAD_OUT',
-                          ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'bridgehead'))
-OUT.mkdir(parents=True, exist_ok=True)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 RUINS = '--ruins' in ARGS
-NAME = 'bridgehead-ruins' if RUINS else 'bridgehead'
+VARIANT = next((v for v in ('dejiro', 'honjin') if '--' + v in ARGS), None)
+if VARIANT == 'dejiro' and RUINS:
+    raise ValueError('The dejiro preview only includes the intact outpost')
+DEFAULT_OUT = ROOT / 'heroic' if VARIANT == 'dejiro' else ROOT.parents[1] / 'src' / 'arlq' / 'assets' / 'bridgehead'
+OUT = Path(os.environ.get('BRIDGEHEAD_OUT', DEFAULT_OUT))
+OUT.mkdir(parents=True, exist_ok=True)
+NAME = 'bridgehead' + ('-' + VARIANT if VARIANT else '') + ('-ruins' if RUINS else '')
 CELL_PIXELS = (300, 400)
 UNIT_PIXELS = 300
 CELL_W = CELL_PIXELS[0] / UNIT_PIXELS
@@ -468,9 +473,33 @@ def build_ruins():
     flag = mesh('Banner', vertices, faces, banner_cloth)
     flag.modifiers.new('Cloth thickness', 'SOLIDIFY').thickness = 0.01
 
+    broken_crystal(rng, dead_crystal, 0.06, 0.57)
+
+    # Outside, the campfire gone out: its stones, charred logs and ash.
+    FX, FY = GATE_HALF - 0.06, SOUTH - 0.22
+    for k in range(7):
+        if k == 2:
+            continue
+        a = 2 * math.pi * k / 7
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.040,
+                                             location=(FX + 0.105 * math.cos(a),
+                                                       FY + 0.105 * math.sin(a), 0.03))
+        obj = bpy.context.object
+        obj.scale = (1, 1, 0.7)
+        finish(obj, 'Hearth stone', cap)
+    cylinder('Ash', FX, FY, 0, 0.012, 0.075, ash, 16)
+    for a in (0.3, 1.9, 3.6):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.016, depth=0.15,
+                                            location=(FX, FY, 0.025),
+                                            rotation=(math.radians(84), 0, a))
+        finish(bpy.context.object, 'Firewood', charcoal)
+    rubble(0.0, 0.45, 4, 0.30, (0.04, 0.07))
+    return ()
+
+
+def broken_crystal(rng, dead_crystal, FX, FY):
     # The apparatus: its pedestal cracked and leaning, the crystal broken
     # into dark shards, the rings toppled, the rune circle gone.
-    FX, FY = 0.06, 0.57
     cylinder('Pedestal', FX, FY, 0, 0.10, 0.065, stone_tower, 16, 0.006)
     obj = bpy.context.object
     obj.rotation_euler = (0.12, -0.08, 0)
@@ -498,31 +527,191 @@ def build_ruins():
     box('Pedestal cap', FX + 0.08, FX + 0.22, FY - 0.20, FY - 0.08, 0, 0.03, cap, 0.006,
         rotation=(0.2, 0.1, 0.7), placed=True)
 
-    # Outside, the campfire gone out: its stones, charred logs and ash.
-    FX, FY = GATE_HALF - 0.06, SOUTH - 0.22
-    for k in range(7):
-        if k == 2:
-            continue
-        a = 2 * math.pi * k / 7
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.040,
-                                             location=(FX + 0.105 * math.cos(a),
-                                                       FY + 0.105 * math.sin(a), 0.03))
-        obj = bpy.context.object
-        obj.scale = (1, 1, 0.7)
-        finish(obj, 'Hearth stone', cap)
-    cylinder('Ash', FX, FY, 0, 0.012, 0.075, ash, 16)
-    for a in (0.3, 1.9, 3.6):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.016, depth=0.15,
-                                            location=(FX, FY, 0.025),
-                                            rotation=(math.radians(84), 0, a))
-        finish(bpy.context.object, 'Firewood', charcoal)
-    rubble(0.0, 0.45, 4, 0.30, (0.04, 0.07))
+
+def build_honjin_ruins():
+    rng = random.Random(RUIN_SEED)
+    navy = material('Scorched linen', (0.025, 0.045, 0.09))
+    ivory = material('Stained linen', (0.45, 0.38, 0.29))
+    red = material('Torn standard', (0.38, 0.035, 0.012))
+    burnt = material('Burnt wood', (0.055, 0.035, 0.023))
+    dead = material('Dead crystal', (0.07, 0.08, 0.09), roughness=0.3)
+    box('Yard', -0.52, 0.52, 0, 0.90, 0, 0.012, yard)
+    # The awning has buckled between the remaining rear posts.
+    for i in range(7):
+        x = -0.53 + 0.15 * i
+        z = 0.04 + 0.024 * (i - 3)**2
+        box('Collapsed awning', x, x + 0.15, 0.61, 0.96, z, z + 0.023,
+            navy if i % 2 == 0 else ivory, rotation=(0.18, (3-i)*0.28, 0))
+    for side in (-1, 1):
+        x = side * 0.49
+        for y, h in ((0, 0.11), (0.33, 0.08), (0.64, 0.24), (0.91, 0.34)):
+            post = cylinder('Snapped pole', x, y, 0, h, 0.018, burnt)
+            post.rotation_euler.y = side * 0.26
+        for i in range(3):
+            y = 0.31 * i
+            box('Fallen curtain', x-0.11, x+0.11, y, y+0.30, 0.04, 0.06, navy,
+                rotation=(0, -side * (0.22 + i*0.12), 0.12))
+        box('Broken seat', x-0.25*side-0.09, x-0.25*side+0.09, 0.11, 0.23,
+            0.05, 0.07, red, rotation=(0.48, 0, side*0.62))
+    for i in range(16):
+        x, y = rng.uniform(-0.4, 0.4), rng.uniform(-0.05, 0.7)
+        box('Splinter', x-0.09, x+0.09, y-0.016, y+0.016, 0.02, 0.05,
+            burnt if i%2 else wood, rotation=(0, 0.15, rng.uniform(0, math.pi)))
+    box('Toppled standard', -0.43, 0.41, 0.58, 0.61, 0.12, 0.15, timber,
+        rotation=(0, 0.16, -0.29))
+    box('Torn banner', -0.44, -0.08, 0.51, 0.68, 0.14, 0.16, red,
+        rotation=(0.35, 0.18, -0.29))
+    broken_crystal(rng, dead, 0, 0.42)
+    cylinder('Ash', 0.14, -0.23, 0, 0.012, 0.09, burnt, 16)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.09, minor_radius=0.011,
+                                     location=(0.18, -0.24, 0.03), rotation=(0.2, 0, 0))
+    finish(bpy.context.object, 'Brazier', dark_iron)
     return ()
+
+
+def build_samurai_outpost(camp):
+    """Two preview variants sharing the original courtyard and camera."""
+    plaster = material('Ivory plaster', (0.87, 0.82, 0.67))
+    tiles = material('Indigo tiles', (0.055, 0.095, 0.16), roughness=0.45)
+    ridge = material('Glazed ridge', (0.14, 0.21, 0.30))
+    navy = material('Dyed linen', (0.018, 0.055, 0.17))
+    red = material('Vermilion', (0.69, 0.045, 0.018))
+    box('Yard', -0.52, 0.52, 0, 0.90, 0, 0.012, yard)
+
+    def beam(a, b, radius, mat, name='Rail'):
+        a, b = Vector(a), Vector(b)
+        rotation = (b - a).to_track_quat('Z', 'Y')
+        ring = [rotation @ Vector((radius * math.cos(i * math.pi / 4),
+                                   radius * math.sin(i * math.pi / 4), 0)) for i in range(8)]
+        faces = [(i, (i+1)%8, (i+1)%8+8, i+8) for i in range(8)]
+        mesh(name, [p + offset for p in (a, b) for offset in ring],
+             faces + [tuple(reversed(range(8))), tuple(range(8, 16))], mat)
+
+    def roof(x, y, z, w, d, height):
+        before = set(scene.objects)
+        # Hipped roof with flared corners and curved rows of barrel tiles.
+        def point(u, v, t):
+            return (x + w*u*(1-0.65*t), y + d*v*(1-t),
+                    z + height*(0.35*t + 0.65*t*t) + 0.045*(u*v)**4*(1-t))
+        for side in (-1, 1):
+            for end in (False, True):
+                def row(u):
+                    return [point(side, u, t) if end else point(u, side, t)
+                            for t in (0, 0.33, 0.67, 1)]
+                prev = row(-1)
+                for i in range(1, 13):
+                    cur = row(i/6-1)
+                    faces = [(j, j+4, j+5, j+1) for j in range(3)]
+                    if end:
+                        faces[-1] = (2, 6, 3)
+                    mesh('Tile panel', prev + cur, faces, tiles)
+                    beam(prev[0], cur[0], 0.014, ridge)
+                    for j in range(3):
+                        beam(cur[j], cur[j+1], 0.012 if i == 12 else 0.005, ridge)
+                    prev = cur
+        beam(point(-1, 0, 1), point(1, 0, 1), 0.021, ridge)
+        for sign in (-1, 1):
+            a = point(sign, 0, 1)
+            beam(a, (a[0]+sign*0.035, y, a[2]+0.043), 0.015, gold)
+
+        # Keep the projecting eaves level with the rest of the gate.
+        for obj in set(scene.objects) - before:
+            obj['on_mound'] = True
+
+    def crest(x, y, z, size):
+        for dx, dz in ((0, 0.82), (-0.54, -0.32), (0.54, -0.32)):
+            cx, cz = x + dx*size, z + dz*size
+            r = size*0.34
+            box('Diamond crest', cx-r, cx+r, y-0.006, y, cz-r, cz+r, plaster, 0,
+                rotation=(0, math.pi/4, 0))
+
+    def banner(x, y, h, mat):
+        cylinder('Standard', x, y, 0, h+0.045, 0.012, timber)
+        cylinder('Finial', x, y, h+0.045, h+0.08, 0.019, gold)
+        beam((x-0.03, y, h), (x+0.24, y, h), 0.009, timber)
+        box('Nobori', x+0.014, x+0.22, y-0.01, y, h-0.56, h, mat, 0.003)
+        crest(x+0.117, y-0.011, h-0.18, 0.079)
+        for dz in (0.48, 0.52):
+            box('Hem', x+0.014, x+0.22, y-0.014, y, h-dz, h-dz+0.016, plaster, 0)
+
+    if camp:
+        # A striped command awning above the rear of the enclosure.
+        for i in range(7):
+            x = -0.53 + i*0.15
+            box('Awning', x, x+0.15, 0.63, 0.98, 0.52, 0.545, navy if i%2 == 0 else plaster,
+                rotation=(0.24, 0, 0))
+            box('Valance', x, x+0.15, 0.62, 0.64, 0.38, 0.50, navy if i%2 == 0 else plaster)
+        for side in (-1, 1):
+            x = side*0.49
+            for y in (0, 0.32, 0.64, 0.92):
+                cylinder('Curtain pole', x, y, 0, 0.60 if y > 0.6 else 0.40, 0.018, timber)
+            for i in range(3):
+                y = 0.31*i
+                box('Camp curtain', x-0.01, x+0.01, y, y+0.31, 0.04, 0.34, navy)
+                for z in (0.07, 0.30):
+                    box('Border', x-0.015, x+0.015, y, y+0.31, z, z+0.022, plaster)
+            cx = side*0.35
+            box('Front curtain', cx-0.15, cx+0.15, -0.01, 0.01, 0.04, 0.34, navy)
+            crest(cx, -0.012, 0.18, 0.10)
+            cylinder('Gate post', side*0.2, 0, 0, 0.39, 0.018, timber)
+            for y in (0.25, 0.49):
+                for tilt in (-0.65, 0.65):
+                    box('Stool legs', cx-0.08, cx+0.08, y-0.012, y+0.012, 0, 0.14, wood,
+                        rotation=(tilt, 0, 0))
+                box('Stool seat', cx-0.09, cx+0.09, y-0.06, y+0.06, 0.13, 0.15, red)
+        banner(-0.48, 0.56, 1.19, red)
+        banner(0.28, 0.58, 1.12, red)
+    else:
+        # Battered stone plinths, plaster and dark tile coping.
+        for x0, x1, y0, y1, mat in (
+                (-0.56, -0.40, 0, 0.91, stone_y), (0.40, 0.56, 0, 0.91, stone_y),
+                (-0.42, 0.42, 0.76, 0.92, stone_x), (-0.42, -0.21, 0, 0.16, stone_x),
+                (0.21, 0.42, 0, 0.16, stone_x)):
+            verts = [(x, y, z) for z, r in ((0, 0), (0.24, 0.035))
+                     for x, y in ((x0+r,y0+r),(x1-r,y0+r),(x1-r,y1-r),(x0+r,y1-r))]
+            mesh('Stone slope', verts, [(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)], mat)
+            box('Plaster', x0+0.03, x1-0.03, y0+0.03, y1-0.03, 0.23, 0.40, plaster)
+            box('Coping', x0, x1, y0, y1, 0.40, 0.44, tiles)
+        for z, r in ((0, 0.21), (0.66, 0.16)):
+            x, y = -0.42, 0.76
+            box('Turret', x-r, x+r, y-r, y+r, z, z+0.50, plaster)
+            for side in (-1, 1):
+                for dy in (-r, r):
+                    cylinder('Corner post', x+side*r, y+dy, z, z+0.50, 0.017, timber, 8)
+            for dx in (-0.07, 0, 0.07):
+                box('Window', x+dx-0.018, x+dx+0.018, y-r-0.006, y-r, z+0.23, z+0.36, slit_glow, 0)
+                box('Window', x-r-0.006, x-r, y+dx-0.018, y+dx+0.018, z+0.23, z+0.36, timber, 0)
+            roof(x, y, z+0.50, r+0.105, r+0.08, 0.20)
+        for side in (-1, 1):
+            x = side*0.22
+            box('Gate post', x-0.035, x+0.035, -0.08, 0.08, 0, 0.46, red)
+            for i in range(4):
+                x = side*(0.025+i*0.05)
+                box('Gate', x-0.024, x+0.024, -0.02, 0.03, 0, 0.40, wood, 0.002)
+        for z in (0.08, 0.29):
+            box('Gate band', -0.20, 0.20, -0.04, -0.02, z, z+0.025, dark_iron)
+        box('Lintel', -0.30, 0.30, -0.07, 0.07, 0.39, 0.46, red)
+        roof(0, 0, 0.46, 0.34, 0.16, 0.14)
+        banner(0.28, 0.73, 1.05, navy)
+
+    # A tripod brazier outside the entrance.
+    x, y = 0.14, -0.23
+    for i in range(6):
+        a = math.pi*i/3
+        dx, dy = math.cos(a), math.sin(a)
+        if i%2 == 0:
+            beam((x+dx*0.10, y+dy*0.10, 0), (x, y, 0.21), 0.013, timber)
+        beam((x, y, 0.16), (x+dx*0.09, y+dy*0.09, 0.27), 0.01, dark_iron)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.09, minor_radius=0.011, location=(x,y,0.27))
+    finish(bpy.context.object, 'Brazier', dark_iron)
+    crystal = build_crystal(0, 0.42) if camp else build_crystal()
+    return crystal, build_fire(x, y, 0.18)
 
 
 def build_outpost():
     """The outpost whole; returns its point lights."""
-    global crystal_glow, rune_glow
+    if VARIANT:
+        return build_samurai_outpost(VARIANT == 'honjin')
     # The yard inside the walls.
     box('Yard', -HALF_W + T, HALF_W - T, SOUTH + T, NORTH - T, 0, 0.015, yard, 0)
 
@@ -651,6 +840,28 @@ def build_outpost():
                                             location=centre + aim * t, rotation=aimed(aim))
         finish(bpy.context.object, 'Watch glass band', mat, 0.003)
 
+    crystal = build_crystal()
+    # Outside, on the floor in front of the gate, a little to the east of its
+    # middle: the campfire, ringed with stones.
+    FX, FY = GATE_HALF - 0.06, SOUTH - 0.22
+    for k in range(7):
+        a = 2 * math.pi * k / 7
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.040,
+                                             location=(FX + 0.105 * math.cos(a),
+                                                       FY + 0.105 * math.sin(a), 0.03))
+        obj = bpy.context.object
+        obj.scale = (1, 1, 0.7)
+        finish(obj, 'Hearth stone', cap)
+    for a in (0.3, 1.9, 3.6):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.016, depth=0.16,
+                                            location=(FX, FY, 0.05),
+                                            rotation=(math.radians(70), 0, a))
+        finish(bpy.context.object, 'Firewood', timber)
+    return crystal, build_fire(FX, FY)
+
+
+def build_crystal(FX=0.06, FY=0.57):
+    global crystal_glow, rune_glow
     # In the yard, alone: an arcane apparatus in place of the old campfire. A
     # cyan crystal floats over a short stone pedestal inside two tilted brass
     # rings, over a glowing rune circle; the cyan is the player's visor light,
@@ -659,7 +870,6 @@ def build_outpost():
                             emission=(0.05, 0.6, 1.0), strength=1.3)
     rune_glow = material('Rune circle', (0.2, 0.7, 0.9), emission=(0.1, 0.7, 1.0),
                          strength=1.6)
-    FX, FY = 0.06, 0.57
     for radius, minor in ((0.18, 0.010), (0.135, 0.006)):
         bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=minor,
                                          major_segments=40, minor_segments=6,
@@ -691,33 +901,21 @@ def build_outpost():
     crystal_light.data.energy, crystal_light.data.color = 1.2, (0.3, 0.8, 1.0)
     crystal_light.data.shadow_soft_size = 0.05
 
-    # Outside, on the floor in front of the gate, a little to the east of its
-    # middle: the campfire, ringed with stones.
-    FX, FY = GATE_HALF - 0.06, SOUTH - 0.22
-    for k in range(7):
-        a = 2 * math.pi * k / 7
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.040,
-                                             location=(FX + 0.105 * math.cos(a),
-                                                       FY + 0.105 * math.sin(a), 0.03))
-        obj = bpy.context.object
-        obj.scale = (1, 1, 0.7)
-        finish(obj, 'Hearth stone', cap)
-    for a in (0.3, 1.9, 3.6):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.016, depth=0.16,
-                                            location=(FX, FY, 0.05),
-                                            rotation=(math.radians(70), 0, a))
-        finish(bpy.context.object, 'Firewood', timber)
+    return crystal_light
+
+
+def build_fire(FX, FY, fire_z=0):
     bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.062, depth=0.18,
-                                    location=(FX, FY, 0.11))
+                                    location=(FX, FY, fire_z + 0.11))
     finish(bpy.context.object, 'Flame', glow)
     bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.036, depth=0.12,
-                                    location=(FX + 0.03, FY - 0.02, 0.15), rotation=(0, 0.25, 0))
+                                    location=(FX + 0.03, FY - 0.02, fire_z + 0.15), rotation=(0, 0.25, 0))
     finish(bpy.context.object, 'Flame', glow)
-    bpy.ops.object.light_add(type='POINT', location=(FX, FY, 0.25))
+    bpy.ops.object.light_add(type='POINT', location=(FX, FY, fire_z + 0.25))
     fire_light = bpy.context.object
     fire_light.data.energy, fire_light.data.color = 1.2, (1.0, 0.55, 0.2)
     fire_light.data.shadow_soft_size = 0.05
-    return (crystal_light, fire_light)
+    return fire_light
 
 # Everything stands on a low earth mound, a little wider than the walls,
 # ending just before the gatehouse (MOUND_SOUTH); what lies further south,
@@ -737,6 +935,8 @@ turn = (Matrix.Translation(pivot) @ Matrix.Rotation(YAW, 4, 'Z')
 def on_mound(obj):
     """Whether the middle of obj (a mesh's bounds, a light's place) is over
     the mound."""
+    if obj.get('on_mound'):
+        return True
     if obj.type == 'MESH':
         corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
         y = sum(c.y for c in corners) / len(corners)
@@ -777,7 +977,7 @@ if RUINS:
     fitted = fit_points()
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj)
-    point_lights = build_ruins()
+    point_lights = build_honjin_ruins() if VARIANT == 'honjin' else build_ruins()
     settle(point_lights)
 else:
     point_lights = build_outpost()
@@ -852,7 +1052,7 @@ scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
 scene.render.filepath = str(OUT / f'{NAME}.png')
 bpy.ops.render.render(write_still=True)
-if RUINS:
+if RUINS or VARIANT == 'dejiro':
     sys.exit(0)
 
 # Render again with the point lights out and the glowing surfaces black, for
@@ -863,9 +1063,9 @@ for mat in (glow, slit_glow, crystal_glow, rune_glow):
     bsdf = mat.node_tree.nodes['Principled BSDF']
     bsdf.inputs['Emission Strength'].default_value = 0.0
     bsdf.inputs['Base Color'].default_value = (0, 0, 0, 1)
-unlit_path = OUT / 'bridgehead-unlit.png'
+unlit_path = OUT / f'{NAME}-unlit.png'
 scene.render.filepath = str(unlit_path)
 bpy.ops.render.render(write_still=True)
 
-write_light_layer(OUT / 'bridgehead.png', unlit_path, OUT / 'bridgehead-light.png')
+write_light_layer(OUT / f'{NAME}.png', unlit_path, OUT / f'{NAME}-light.png')
 unlit_path.unlink()
