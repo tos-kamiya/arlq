@@ -504,17 +504,52 @@ The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–
 | **k** Marksman | In Stage 7, two Marksmen can be placed diagonally adjacent to each other. |
 | **V'** Vortex | Has the same effects as `V`, and also repositions the player's party members. |
 
+### Stage 8: Lab Containment
+
+Stage 8 is a tutorial that introduces the Mason and the Juggernaut. The stage is an underground research facility where two experimental creatures (`N`) are kept in a cage. As the stage begins, an experimental device runs out of control and explodes, breaking the cage open in two places. Before the creatures escape, meet the Mason (`M`) nearby and seal the openings with barricades (`B`). The stage is lost if a creature reaches the north (the top of the screen) or your LP runs out.
+
+#### Party members
+
+| Display & Profession | Ability |
+| --- | --- |
+| **M** Mason | While in your party, stepping onto an opening (`.`) builds a barricade (`B`), and stepping onto it again removes it. Barricades block movement like walls. |
+
+#### Monsters
+
+| Display & Name | Description |
+| --- | --- |
+| **N** Mini-Juggernaut | Harmless, and cannot be fought. Moves along its forecast route (red dots). |
+
+### Stage 9: The Juggernaut
+
+Stage 9 is a four-floor dungeon. The vanguard sent against the Juggernaut (`N`) has fallen, and its wounded Knights (`K`) lie in the dungeon. Heal and recruit them, and stop the Juggernaut before it breaks out to the surface.
+
+The Juggernaut is a 2×2 block of `N` cells with an attack power of 500. It starts moving a while after the stage begins. If it breaks through the north edge of 1F to the surface, the game is over. Defeat the Juggernaut to clear the stage. No treasure appears.
+The Juggernaut breaks columns and the bridgehead. A destroyed bridgehead no longer restores LP or refills rations.
+Red dots on each floor show the Juggernaut's forecast route, but the display stops at any room you have never seen.
+
+> The Juggernaut plans its route one room at a time. It goes north when it can, otherwise to an open room on either side (not the one it just left), and otherwise breaks through the wall to the north. Within a room it takes the quickest route, counting the time spent breaking walls and Golem fragments.
+
+The party is shown with its Knights (`K`) grouped together, for example `@IK3M`.
+Iris.v3 (`I`) and the Mason (`M`) are in your party from the start.
+
+Every other cell along the room boundaries can hold a barricade. With the Mason in your party, stepping onto such a cell builds a barricade (`B`), and stepping onto it again removes it.
+
+#### Party members
+
+| Display & Profession | Ability |
+| --- | --- |
+| **I** Iris.v3 | In your party from the start. Treats wounded Knights with her potion so they join at once. Carries three rations; each time your LP runs out, one restores it to 30. |
+| **K** Knight | Adds 40 to your attack power. Eight appear in total. |
+| **M** Mason | In your party from the start. Builds and removes barricades. |
+
+#### Monsters
+
+| Display & Name | Description |
+| --- | --- |
+| **N** Juggernaut | 2×2 in size. Cannot pass through one-cell-wide passages. Can overlap monsters. |
+
 </details>
-
-### Stage 8 prototype (Mason and Mini-Juggernaut tutorial)
-
-`arlq --stage 8`, `arlq-sprites --stage 8`, and `arlq-cli --stage 8` open a single-screen tutorial introducing Stage 9's Mason (`M`) and Juggernaut (`N`) mechanics (in `arlq-sprites`, the opening skit draws the experimental device and the researcher as images, while the explosion is still ASCII art, and the lower partition is drawn as the steel bars of the cage the creatures were kept in; it is still a wall). The whole 37×13 facility is visible from the start, with walls on the west, east, and south and an open north exit. At the start of the stage, an experimental device overheats, a researcher (`R`) flees north-west, and the device explodes—blasting open the center two openings of the upper partition and both openings of the lower partition (leaving rubble `:` behind; the outer two upper openings are already open). Two 1×1 Mini-Juggernauts (`N`) start below the lower partition, advancing north every 2 turns and turning back if they bump into each other. There is no combat. Meet the Mason (`M`) nearby to build or remove barricades (`B`) by stepping onto the openings (`.`): seal off every path north for both Mini-Juggernauts to clear the stage before either reaches the open top row or your LP runs out.
-
-### Stage 9 prototype
-
-Run `arlq-cli --stage 9` to try the Juggernaut in the regular game loop. `arlq --stage 9` and `arlq-sprites --stage 9` also run it. The `arlq` window draws it as the terminal does, with the Juggernaut's cells as `N`, its route as red dots, and the barricade sites as yellow dots. the sprite GUI draws the Juggernaut, facing its next step, its projected route, the barricades, and, with the Mason in the party, a yellow dot on each explored barricade site, like the terminal's `.`, and the rubble of broken walls and barricades and the ruins of the bridgehead, which the terminal marks with `:`. Knights waiting to be met lie wounded on the floor. The Juggernaut (a 2×2 block of `N` cells) starts on 4F, begins moving on turn 250, and advances every 5 turns, even when you are on another floor. Each floor has three extra corridors that create loops. Each pair of adjacent floors starts with two connecting passages. Clearing a caltrop or breaking a Golem fragment on a floor boundary opens a passage between both floors. One room on 2F and two rooms each on 3F and 4F are filled with walls. The north edge of 1F starts sealed. Breaking through it to the surface triggers game over.
-
-Use V to switch between tracking the Juggernaut and viewing your own floor. On each floor, red dots show the Juggernaut’s projected route up to the first room that has never entered the player’s field of view. M shows the map. Use `arlq-cli --stage 9 --seed 12345` to reproduce a map. Stage 9 records a trace like the other stages. Add `--output stage9.json` to save an extra copy and use `arlq-cli --trace stage9.json` to replay it. The Juggernaut’s attack power is fixed at 500; monsters overlapping its 2×2 footprint do not add to it and are not fought on contact with the Juggernaut. Iris.v3 (`I`) and the Mason (`M`) start in the party. Four Knights (`K`) start in the dungeon, one on each floor. Up to four more appear on random floors, one every 50 turns (eight in total). Knights placed on 1F are randomly placed at least 12 tiles from base by Manhattan distance. The vanguard failed to defeat the Juggernaut. On contact with a wounded Knight, Iris.v3 treats them with her reusable healing potion and they join immediately. Iris.v3 has three rations, each restoring the player to 30 LP when LP runs out. Entering the bridgehead on 1F restores LP to at least 60 and refills the rations if Iris.v3 is in the party. `ATK` shows the player’s attack power including all recruited Knights. The party follows your trail and is shown compactly, for example `@IK3M`; the sprite GUI draws Iris.v3, one Knight with the number of Knights in the party beside it (from two), and the Mason. The status line shows the recruited Knights, for example `K: 3/8`. Within each floor, every other tile along room boundaries can hold a barricade. A four-tile opening has sites in a `._._` or `_._.` pattern. With the Mason in the party, stepping onto an eligible tile builds a barricade (`B`) and stepping onto it again removes it. A tile cleared by breaking a wall or stepping on a caltrop remains open that turn. Barricades block movement like walls. Caltrops (`x`) and Golem fragments (`G`) can replace them. The Juggernaut can break barricades, Golem fragments and the bridgehead, leaving rubble (`:`). Once the bridgehead turns to rubble, it no longer restores LP or refills rations. The Juggernaut plans one room at a time. It takes an open route north if available, then considers open routes to either side without returning to the room it just left. If neither option is available, it tries to break through to the north. Golem fragments do not close a route: the Juggernaut breaks them, taking as long as a wall. Within each room it takes the quickest route, counting the time it spends breaking walls and fragments. Each floor starts with one Nomicon (`n`), one Ocular (`o`), and two Pegasi (`p`). Regular monsters from Stage 4 populate all four floors, including two solitary Chimeras (`c`) and four rank-1 Ivies (`i`) per floor. Each floor starts with one buffalo (`B`). Initial bison (`b`) counts from 1F to 4F are 4, 3, 3, and 3, and Komodo dragon (`d`) counts are 4, 4, 4, and 3. All bison and Komodo dragons start at rank 1 and are placed separately for LP recovery. Normal amoebas (`a`) also start alone on 1F. Four lone Hurlhorns appear on each floor: rank 2 (`h'`) / rank 3 (`h''`) counts are 4/0 on 1F, 2/2 on 2F, 0/4 on 3F, and 0/4 on 4F. They favor positions with long throws to the left or right and can throw a player who is too weak to defeat them. One `e` and one `m` are placed on two different floors chosen from 2F through 4F. Each floor has one rare amoeba (`A`), and two more are placed on floors chosen at random. During initial placement and respawns, other monsters have a 50% chance to try spawning beside another monster of the same species, including different ranks, in groups of up to three. Vertical groups fight as a party. Marksmen (`k` and `k'`) pair up diagonally, at most two together, and fight individually. If a monster does not spawn beside another, it tries to spawn alone. Two rank-1 `w` monsters appear on 3F. The starting counts of regular and empowered marksmen (`k` / `k'`) are 1/0 on 1F, 2/1 on 2F, 1/2 on 3F, and 0/3 on 4F. Eligible defeated monsters respawn under the usual rules. Movement spends LP, and defeating monsters can recover it. Matching or exceeding the Juggernaut’s attack power on contact defeats it and immediately clears the stage. A victory plays the boss defeat effect and drops no treasure. On defeat, the party respawns together at its checkpoint with the usual LP penalty and item loss. If the Juggernaut covers the checkpoint or defeats the party twice in a row, the party respawns on another open tile when available.
 
 ## Troubleshooting
 
