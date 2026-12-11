@@ -2802,6 +2802,16 @@ def _turn(move=None, events=()):
     return TurnResult(move is not None, None, False, 0, 0, list(events), move)
 
 
+def test_fast_forward_updates_facing_without_playing_effects(sprite_ui, monkeypatch):
+    from arlq.trace import ReplayUI
+
+    monkeypatch.setattr(sprite_ui, 'begin_replay', lambda: None)
+    monkeypatch.setattr(sprite_ui._presenter, 'play', lambda *_: pytest.fail("played effects"))
+    replay = ReplayUI([{"input": "L"}], 1, sprite_ui, final_state_only=True)
+    replay.present_turn(_turn((-1, 0)), {'turn': 1})
+    assert sprite_ui._player_facing == 'left'
+
+
 @pytest.mark.parametrize('move, facing', [
     ((0, -1), 'up'), ((0, 1), 'down'), ((-1, 0), 'left'), ((1, 0), 'right'),
 ])

@@ -1090,7 +1090,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             return col, row
         return None
 
-    def present_turn(self, result, view):
+    def update_turn_state(self, result, view):
         self._update_player_facing(result)
         self._knight_joins = tuple(
             (event.floor, event.at) for event in result.events
@@ -1098,6 +1098,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             and isinstance(event, MemberJoined) and event.role == d.MEMBER_KNIGHT)
         if any(isinstance(event, (FloorChanged, Rewound)) for event in result.events):
             self._standing_turn = view.get('turn')
+
+    def present_turn(self, result, view):
+        self.update_turn_state(result, view)
         # A floor transition draws the next view under its fade-in.
         self._next_view = view
         self._presenting_turn = True

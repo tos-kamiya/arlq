@@ -967,24 +967,26 @@ def test_replay_discards_input_until_continuation_even_when_fast_forwarding():
     assert calls == ["begin", "poll", "poll", "end", "live", "live"]
 
 
-def test_fast_forward_hides_turn_effects_until_live_input():
+@pytest.mark.parametrize("hook", [
+    "draw_combat_effect", "draw_rewind_transition", "present_turn",
+    "present_stage8_intro", "present_core_calamity",
+])
+def test_fast_forward_hides_turn_effects_until_live_input(hook):
     """Fast-forward must not draw effects over frames it never drew (the
     terminal UI crashed here before its first stage frame)."""
     class UI:
-        def draw_combat_effect(self, pos, won):
-            raise AssertionError("effect drawn during fast-forward")
-
         def input_direction(self):
             return (1, 0)
 
+    setattr(UI, hook, lambda *args: pytest.fail("unexpected effect"))
     ui = ReplayUI([{"input": "U"}], 1, UI(), continue_play=True, final_state_only=True)
-    assert getattr(ui, "draw_combat_effect", None) is None
+    assert getattr(ui, hook, None) is None
     ui.input_direction()
     ui.input_direction()
-    assert getattr(ui, "draw_combat_effect", None) is not None
+    assert getattr(ui, hook, None) is not None
 
     normal = ReplayUI([{"input": "U"}], 1, UI())
-    assert getattr(normal, "draw_combat_effect", None) is not None
+    assert getattr(normal, hook, None) is not None
 
 
 @pytest.mark.parametrize("fast_forward", [False, True])

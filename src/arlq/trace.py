@@ -228,11 +228,12 @@ def checkpoint_turn_index(turns: list[dict[str, Any]], index: int) -> int:
     return event_turns[event_index]
 
 
-# Per-turn effects that presentation.py looks up with getattr().
-_TURN_EFFECTS = frozenset({
+# Optional presentation hooks used by the game loop and presentation.py.
+_REPLAY_EFFECTS = frozenset({
     "draw_combat_effect", "draw_vortex_effect", "draw_shard_pickup", "draw_hurl",
     "draw_return_spell", "draw_floor_transition", "draw_boss_afterglow",
-    "draw_core_burst", "draw_iris_ration",
+    "draw_core_burst", "draw_iris_ration", "draw_rewind_transition",
+    "present_stage8_intro", "present_core_calamity",
 })
 
 
@@ -286,11 +287,12 @@ class ReplayUI:
 
     def __getattr__(self, name: str) -> Any:
         draw_ui = self.__dict__.get("_draw_ui")
-        # Fast-forward skips the frames these effects are drawn over, so the
-        # game sees them as missing, as for a frontend without them.
-        if (name in _TURN_EFFECTS and self.__dict__.get("_final_state_only")
-                and not self.__dict__.get("_using_live_input")):
-            raise AttributeError(name)
+        if self.__dict__.get("_final_state_only") and not self.__dict__.get("_using_live_input"):
+            if name == "present_turn":
+                # Preserve sprite state without playing animations.
+                return getattr(draw_ui, "update_turn_state")
+            if name in _REPLAY_EFFECTS:
+                raise AttributeError(name)
         if draw_ui is not None and hasattr(draw_ui, name):
             return getattr(draw_ui, name)
         raise AttributeError(name)
@@ -319,13 +321,6 @@ class ReplayUI:
                 self._last_state_drawn = True
             if self._draw_interval > 0:
                 time.sleep(self._draw_interval)
-
-    def draw_rewind_transition(self, message: str) -> None:
-        if self._final_state_only or self._draw_ui is None:
-            return
-        draw_transition = getattr(self._draw_ui, "draw_rewind_transition", None)
-        if draw_transition is not None:
-            draw_transition(message)
 
     def _draw_last_state(self) -> None:
         if (
