@@ -14,12 +14,11 @@ ARLQ（Another Rogue-Like Quest）は、人間とAIsが共同で作成した実�
   </a>
 </p>
 
-![](screenshot-arlq-sprites.png)
+![](docs/images/screenshot-stage6-sprites-ja.png)
 
-<a href="docs/images/screenshot2.png"><img src="docs/images/screenshot2.png" width="160" alt="スクリーンショット2" /></a>
-<a href="docs/images/screenshot3.png"><img src="docs/images/screenshot3.png" width="160" alt="スクリーンショット3" /></a>
-<a href="docs/images/screenshot4.png"><img src="docs/images/screenshot4.png" width="160" alt="スクリーンショット4" /></a>
-<a href="docs/images/screenshot5.png"><img src="docs/images/screenshot5.png" width="160" alt="スクリーンショット5" /></a>
+<a href="docs/images/screenshot-stage6-cli-ja.png"><img src="docs/images/screenshot-stage6-cli-ja.png" width="160" alt="arlq-cliのステージ6" /></a>
+<a href="docs/images/screenshot-stage-select-ja.png"><img src="docs/images/screenshot-stage-select-ja.png" width="160" alt="ステージ選択" /></a>
+<a href="docs/images/screenshot-settings-ja.png"><img src="docs/images/screenshot-settings-ja.png" width="160" alt="設定" /></a>
 
 ## インストールと起動
 

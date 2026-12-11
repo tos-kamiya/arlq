@@ -16,12 +16,11 @@ the Python implementation with Pyglet and Blessed terminal frontends.
   </a>
 </p>
 
-![](screenshot-arlq-sprites.png)
+![](docs/images/screenshot-stage6-sprites-en.png)
 
-<a href="docs/images/screenshot2.png"><img src="docs/images/screenshot2.png" width="160" alt="Screenshot 2" /></a>
-<a href="docs/images/screenshot3.png"><img src="docs/images/screenshot3.png" width="160" alt="Screenshot 3" /></a>
-<a href="docs/images/screenshot4.png"><img src="docs/images/screenshot4.png" width="160" alt="Screenshot 4" /></a>
-<a href="docs/images/screenshot5.png"><img src="docs/images/screenshot5.png" width="160" alt="Screenshot 5" /></a>
+<a href="docs/images/screenshot-stage6-cli-en.png"><img src="docs/images/screenshot-stage6-cli-en.png" width="160" alt="Stage 6 in arlq-cli" /></a>
+<a href="docs/images/screenshot-stage-select-en.png"><img src="docs/images/screenshot-stage-select-en.png" width="160" alt="Stage selection" /></a>
+<a href="docs/images/screenshot-settings-en.png"><img src="docs/images/screenshot-settings-en.png" width="160" alt="Settings" /></a>
 
 ## Installation Instructions
 
