@@ -967,6 +967,26 @@ def test_replay_discards_input_until_continuation_even_when_fast_forwarding():
     assert calls == ["begin", "poll", "poll", "end", "live", "live"]
 
 
+def test_fast_forward_hides_turn_effects_until_live_input():
+    """Fast-forward must not draw effects over frames it never drew (the
+    terminal UI crashed here before its first stage frame)."""
+    class UI:
+        def draw_combat_effect(self, pos, won):
+            raise AssertionError("effect drawn during fast-forward")
+
+        def input_direction(self):
+            return (1, 0)
+
+    ui = ReplayUI([{"input": "U"}], 1, UI(), continue_play=True, final_state_only=True)
+    assert getattr(ui, "draw_combat_effect", None) is None
+    ui.input_direction()
+    ui.input_direction()
+    assert getattr(ui, "draw_combat_effect", None) is not None
+
+    normal = ReplayUI([{"input": "U"}], 1, UI())
+    assert getattr(normal, "draw_combat_effect", None) is not None
+
+
 @pytest.mark.parametrize("fast_forward", [False, True])
 def test_replay_poll_can_cancel_before_recorded_input(fast_forward):
     class UI:

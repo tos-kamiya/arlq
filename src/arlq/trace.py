@@ -228,6 +228,14 @@ def checkpoint_turn_index(turns: list[dict[str, Any]], index: int) -> int:
     return event_turns[event_index]
 
 
+# Per-turn effects that presentation.py looks up with getattr().
+_TURN_EFFECTS = frozenset({
+    "draw_combat_effect", "draw_vortex_effect", "draw_shard_pickup", "draw_hurl",
+    "draw_return_spell", "draw_floor_transition", "draw_boss_afterglow",
+    "draw_core_burst", "draw_iris_ration",
+})
+
+
 class ReplayUI:
     """A UI stand-in that feeds recorded inputs to run_game()/game_engine.run_game()
     in place of a human player, in place of any UI object.
@@ -278,6 +286,11 @@ class ReplayUI:
 
     def __getattr__(self, name: str) -> Any:
         draw_ui = self.__dict__.get("_draw_ui")
+        # Fast-forward skips the frames these effects are drawn over, so the
+        # game sees them as missing, as for a frontend without them.
+        if (name in _TURN_EFFECTS and self.__dict__.get("_final_state_only")
+                and not self.__dict__.get("_using_live_input")):
+            raise AttributeError(name)
         if draw_ui is not None and hasattr(draw_ui, name):
             return getattr(draw_ui, name)
         raise AttributeError(name)
