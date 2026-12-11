@@ -4633,20 +4633,41 @@ def flame_cobra(x, y):
 
 
 def spore(x, y):
-    """Stage 4 spore monster (m): a stout mushroom with a dusky violet cap
-    dotted with softly glowing spots, glowing spores drifting around it, and
+    """Stage 4 spore monster (m): a stout mushroom with a mottled violet cap
+    dotted with yellow-green spots, glowing spores drifting around it, and
     eyes on its stem glaring up at the player.
 
     Violet keeps it apart from the red caltrop plant and the green used for
     fairies.
     """
-    cap = material('Spore dusky violet cap', (0.30, 0.12, 0.40), 0.3, 0.35,
-                   rim=(0.85, 0.6, 1.0), rim_strength=1.2, coat=0.5)
+    cap = material('Spore mottled cap', (0.30, 0.04, 0.40), roughness=0.52,
+                   rim=(0.65, 0.12, 0.84), rim_strength=0.45)
+    nodes, links = cap.node_tree.nodes, cap.node_tree.links
+    bsdf = nodes['Principled BSDF']
+    noise = nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 5.0
+    noise.inputs['Detail'].default_value = 3.0
+    noise.inputs['Distortion'].default_value = 0.35
+    ramp = nodes.new('ShaderNodeValToRGB')
+    colors = ramp.color_ramp.elements
+    colors[0].position, colors[0].color = 0.36, (0.035, 0.004, 0.08, 1)
+    colors[1].position, colors[1].color = 0.68, (0.98, 0.11, 0.32, 1)
+    colors.new(0.49).color = (0.19, 0.012, 0.38, 1)
+    colors.new(0.56).color = (0.55, 0.015, 0.28, 1)
+    links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
+    links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 0.18
+    bump.inputs['Distance'].default_value = 0.025
+    links.new(noise.outputs['Fac'], bump.inputs['Height'])
+    links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    spot = material('Spore sulphur spots', (0.64, 0.92, 0.055), roughness=0.68,
+                    emission=(0.52, 0.95, 0.025), strength=0.28)
     gills = material('Spore mauve gills', (0.45, 0.30, 0.42), 0.2, 0.55)
     stem = material('Spore pale stem', (0.78, 0.72, 0.82), 0.35, 0.4,
                     rim=(0.9, 0.85, 1.0), rim_strength=0.6)
-    glow = material('Spore pale glow', (0.95, 0.85, 1.0), emission=(0.9, 0.8, 1.0),
-                    strength=3.0)
+    glow = material('Spore drifting glow', (0.52, 0.82, 0.04), emission=(0.45, 1.0, 0.025),
+                    strength=0.9)
     sclera = material('Spore glaring eyes', (1.0, 0.92, 0.55), emission=(1.0, 0.85, 0.4),
                       strength=0.8)
     pupil = material('Spore matte pupils', (0.0, 0.0, 0.0), roughness=0.9)
@@ -4701,7 +4722,7 @@ def spore(x, y):
         r, z = r0 + (r1 - r0) * (t - i), z0 + (z1 - z0) * (t - i)
         a = math.radians(a)
         sphere('Spore cap spot', (x + r * math.cos(a), y + r * math.sin(a), base.z + z - 0.01),
-               (size, size, size * 0.6), glow, 16)
+               (size, size, size * 0.6), spot, 16)
     # Tip the cap back so its front rim lifts and the gills face the camera,
     # with a slight lean to one side.
     tip = (Matrix.Translation(base) @ Matrix.Rotation(math.radians(-22), 4, 'X')
