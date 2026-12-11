@@ -58,6 +58,7 @@ class GameSession:
         self.stage_num = stage_num
         self.initial_seed = rand.get_seed()
         self.single_floor_stage = stage_num in (1, 2)
+        self.stage8: stage8.Stage8State | None = None
         self.juggernaut = None
         self.construction = None
         self.juggernaut_seen_rooms: dict[int, set[d.Point]] = {}
@@ -70,7 +71,7 @@ class GameSession:
         elif stage_num == 7:
             self.floors, self.player = engine.stage7.build(self.config)
         elif stage_num == 8:
-            self.floors, self.player = stage8.build()
+            self.floors, self.player, self.stage8 = stage8.build()
         elif stage_num == 9:
             self.floors, self.player, self.juggernaut = stage9.build()
             self.construction = stage9.Construction()
@@ -103,7 +104,7 @@ class GameSession:
         self.iris_chatter = IrisChatter()
         self.replay_context = (
             engine.ReplayContext(self.stage_num, self.initial_seed, self.config)
-            if not self.single_floor_stage and self.juggernaut is None
+            if not self.single_floor_stage and self.juggernaut is None and self.stage8 is None
             else None
         )
         self.game_start_turn = 0
@@ -189,6 +190,8 @@ class GameSession:
         return len(self.floors)
 
     def _observe_world(self) -> list[list[int]]:
+        if self.stage8 is not None:
+            return stage8.visible_mask()
         floor = self.floor[0]
         visible = engine.observe_world(self.floors, self.player, floor, self.config.torch_radius)
         if self.juggernaut is not None:
@@ -282,6 +285,13 @@ class GameSession:
             ),
             **stage_draw_options,
         )
+        if self.stage8 is not None:
+            options["checkpoint"] = None
+            options["juggernaut_glyphs"] = self.stage8.glyphs()
+            options["juggernaut_route"] = (
+                self.stage8.route(display_floor.field) if self.phase == "playing" else ()
+            )
+            options["barricade_glyphs"] = self.stage8.barricade_glyphs(display_floor.field)
         if self.juggernaut is not None and self.construction is not None:
             if not self.player.juggernaut_defeated:
                 options["juggernaut_glyphs"] = stage9.glyphs(self.juggernaut, view_floor)
@@ -447,6 +457,15 @@ class GameSession:
             self._finish()
         if self.phase != "playing" or move == (0, 0):
             return TurnResult(False, self.message, False, floor_before, floor_before)
+        if self.stage8 is not None:
+            return self._step_stage8(
+                move,
+                repeat=repeat,
+                auto_repeat_stop=auto_repeat_stop,
+                mouse_move=mouse_move,
+                mouse_target=mouse_target,
+                collect_events=collect_events,
+            )
         stop_repeat = False
         events: list[GameEvent] | None = [] if collect_events else None
         # Iris's chatter needs the turn's events even when the caller
@@ -877,6 +896,65 @@ class GameSession:
             t("-- Lost to the Juggernaut (ATK {attack}) and respawned.").format(attack=attack),
         )
 
+    def _step_stage8(
+        self,
+        move,
+        *,
+        repeat: bool = False,
+        auto_repeat_stop: bool = True,
+        mouse_move: bool = False,
+        mouse_target=None,
+        collect_events: bool = True,
+    ) -> TurnResult:
+        assert self.stage8 is not None
+        current = self.floors[0]
+        next_point = (self.player.x + move[0], self.player.y + move[1])
+        if mouse_move:
+            valid = stage8.in_arena(*next_point) and (
+                next_point == mouse_target
+                or is_route_floor(
+                    current.field[next_point[1]][next_point[0]],
+                    False,
+                    allow_barricade=d.has_member(self.player, d.MEMBER_MASON),
+                )
+            )
+            if not valid:
+                return TurnResult(False, self.message, True, 0, 0)
+        if auto_repeat_stop and repeat and (
+            next_point in self.stage8.juggernaut_cells()
+            or not stage8.in_arena(*next_point)
+            or current.field[next_point[1]][next_point[0]] == d.CHAR_WALL
+        ):
+            return TurnResult(False, self.message, True, 0, 0)
+        if self.message[0] == -2:
+            self.message = (-1, "")
+        if self.trace is not None:
+            key = engine.DIR_TO_KEY.get(move)
+            if key is None:
+                raise RuntimeError(
+                    "--trace does not support non-cardinal (e.g. diagonal joystick) movement"
+                )
+            self.trace.begin_turn(key)
+        self.turn += 1
+        outcome = self.stage8.step(current, self.player, move, self.turn)
+        self.player.lp -= d.movement_lp_cost(self.player)
+        if outcome.message is not None:
+            self.message = outcome.message
+        if self.trace is not None:
+            if outcome.blocked_wall:
+                self.trace.record_wall(engine.WallEvent("blocked"))
+            self.trace.set_player(self.player, floor_index=0)
+            if self.stage8.contained:
+                self.trace.add_world_event({"type": "stage8_contained"})
+            elif self.stage8.escaped:
+                self.trace.add_world_event({"type": "stage8_escaped"})
+            self.trace.set_turn_end_lp(self.player.lp)
+            self.trace.commit_turn()
+        if self.stage8.contained or self.stage8.escaped or self.player.lp <= 0:
+            self._finish()
+            return TurnResult(True, self.message, True, 0, 0, [], move)
+        return TurnResult(True, self.message, outcome.stop_repeat, 0, 0, [], move)
+
     def _finish(self):
         self.phase = "game_over"
         won = self.player.stage_won
@@ -889,7 +967,11 @@ class GameSession:
         self.outcome = "win" if won else "time_up" if time_up else "lose"
         if self.trace is not None:
             self.trace.set_outcome("win" if won else "lose")
-        if self.player.juggernaut_defeated:
+        if self.player.stage8_contained:
+            self.message = (-1, engine.trp(">> The escaping lab subjects were contained! <<", 9))
+        elif self.stage8 is not None and self.stage8.escaped:
+            self.message = (-1, engine.trp(">> A lab subject escaped the facility! <<", 9))
+        elif self.player.juggernaut_defeated:
             self.message = (-1, engine.trp(">> The Juggernaut was slain! <<", 9))
         elif self.juggernaut is not None and self.juggernaut.reached_surface:
             self.message = (-1, engine.trp(">> The Juggernaut was unleashed onto the surface! <<", 9))
@@ -914,6 +996,8 @@ class GameSession:
             self.message = (-1, engine.trp(">> Treasure chest obtained! <<", 9))
 
     def quit_check(self):
+        if self.stage8 is not None:
+            return False
         cur = self._observe_world()
         return engine.quit_check(self.floors, self.player, self.floor[0], cur)
 

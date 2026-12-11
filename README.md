@@ -506,9 +506,9 @@ The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–
 
 </details>
 
-### Stage 8 tutorial placeholder
+### Stage 8 prototype (Mason and Mini-Juggernaut tutorial)
 
-`arlq --stage 8` (also with `arlq-cli` and `arlq-sprites`) opens a single empty screen, kept for a tutorial of Stage 9's Mason and Juggernaut. It has no goal yet; quit with Q or Esc.
+`arlq-cli --stage 8` opens a single-screen tutorial introducing Stage 9's Mason (`M`) and Juggernaut (`N`) mechanics (sprite GUI graphics are not yet tailored for Stage 8). The whole 37×13 facility is visible from the start, with walls on the west, east, and south and an open north exit. Two horizontal partitions divide the room (four openings on the upper partition, two on the lower), and two 1×1 Mini-Juggernauts (`N`) start below the lower partition, advancing north every 2 turns and turning back if they bump into each other. There is no combat. Meet the waiting Mason (`M`) to build or remove barricades (`B`) by stepping onto the openings (`.`): seal off every path north for both Mini-Juggernauts to clear the stage before either reaches the open top row or your LP runs out.
 
 ### Stage 9 prototype
 

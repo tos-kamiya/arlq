@@ -351,7 +351,7 @@ STAGE_START_MESSAGES: dict[int, tuple[int, str]] = {
     5: (12, "-- Explore the training ground and claim the Fire Drake’s treasure."),
     6: (12, "-- To avert the Dungeon Core's rampage, the capital asks you to destroy it."),
     7: (12, "-- Survey a newly discovered dungeon. Recover all six Dungeon Core shards."),
-    8: (-1, ""),
+    8: (12, "-- Lab subjects are escaping north! Meet the Mason and seal the openings."),
     9: (12, "-- The vanguard fell. Heal and recruit its Knights."),
 }
 

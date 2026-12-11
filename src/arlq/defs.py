@@ -771,6 +771,7 @@ class Player(Entity):
         self.karma: int = 0
         self.boss_defeated: bool = False
         self.juggernaut_defeated: bool = False
+        self.stage8_contained: bool = False
         self.dungeon_core_destroyed: bool = False
         self.treasure_collected: bool = False
         # Identified monster types are known across all floors.
@@ -824,7 +825,7 @@ class Player(Entity):
 
     @property
     def stage_won(self) -> bool:
-        if self.juggernaut_defeated:
+        if self.juggernaut_defeated or self.stage8_contained:
             return True
         if self.core_shards_needed:
             return self.core_shards >= self.core_shards_needed
