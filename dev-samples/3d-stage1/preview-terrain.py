@@ -8,8 +8,9 @@ four growth stages (build-dungeon-core.py). The bridgehead and Dungeon Core
 images are centred over their two and three cells here, at the game's
 scale, placed by their JSON (the bridgehead's may reach past its cells'
 sides). A third row has Stage 7's up and down stairs through the outer wall
-row two floors share (the seam stairs, here between short walls) and a
-Dungeon Core shard.
+row two floors share (the seam stairs, here between short walls), a
+Dungeon Core shard, and Stage 8's experimental device (build-lab-device.py)
+at each stage of the intro skit, centred over its three cells.
 
     PYTHONPATH=src .venv/bin/python dev-samples/3d-stage1/preview-terrain.py [--stage N]
 
@@ -40,6 +41,8 @@ OUT = Path(__file__).resolve().parent / 'heroic' / (
 # each sample along it.
 # The Dungeon Core's growth stages, each on three cells from its column.
 CORES = [(growth, 14 + 4 * k) for k, growth in enumerate(d.DUNGEON_CORE_GROWTHS)]
+# The experimental device's stages, each on three cells from its column.
+DEVICES = [(stage, 17 + 4 * k) for k, stage in enumerate(('idle', 'heat', 'critical'))]
 ROWS = [
     (4, [('FLOOR A / B', 2, 3), ('WALL (COLUMNS)', 6, 8), ('STAIRS UP', 11, 11),
          ('STAIRS DOWN', 14, 14), ('GOLEM ROCK', 17, 17), ('PIT', 20, 20),
@@ -47,7 +50,8 @@ ROWS = [
     (7, [('BARRIER', 2, 3), ('BARRIER (GUARDIAN)', 6, 7), ('BRIDGEHEAD', 10, 11)]
      + [('CORE ' + growth.upper(), column, column + 2) for growth, column in CORES]),
     (10, [('STAIRS UP (STAGE 7)', 3, 3), ('STAIRS DOWN (STAGE 7)', 9, 9),
-          ('CORE SHARD', 14, 14)]),
+          ('CORE SHARD', 14, 14)]
+     + [('DEVICE ' + stage.upper(), column, column + 2) for stage, column in DEVICES]),
 ]
 # The game draws seam stairs only in the field's top (up) and bottom (down)
 # rows; here they stand in row 10.
@@ -59,7 +63,8 @@ ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'arlq' / 'assets'
 # Images centred over cells: (asset folder, image name, field row, first
 # column, cell count).
 OVERLAYS = [('bridgehead', 'bridgehead', 7, 10, 2)] + [
-    ('dungeon-core', 'dungeon-core-' + growth, 7, column, 3) for growth, column in CORES]
+    ('dungeon-core', 'dungeon-core-' + growth, 7, column, 3) for growth, column in CORES] + [
+    ('lab-device', 'lab-device-' + stage, 10, column, 3) for stage, column in DEVICES]
 
 ui = SpriteUI(scale=4)
 field = [[d.CHAR_FLOOR] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]
@@ -100,7 +105,8 @@ with tempfile.TemporaryDirectory() as work:
     cx, cy = ui.cell_size_x, ui.cell_size_y
     for name, image, row, column, span in OVERLAYS:
         placing = json.loads((ASSETS / name / (name + '.json')).read_text())
-        # The bridgehead may reach past its cells' sides (`left`, `right`).
+        # The bridgehead and device may reach past their cells' sides (`left`,
+        # `right`).
         reach_left, reach_right = placing.get('left', 0), placing.get('right', 0)
         image_left = round(ui._field_col_x(column) + (span - placing['cells']) * cx / 2
                            - reach_left * cx)

@@ -43,6 +43,10 @@ side from front to back like a car's accent stripe, a violet sheen and a soft vi
 it; no cracks, no haze). It writes mini-juggernaut-*.png and
 mini-juggernaut.json (MINI_JUGGERNAUT_OUT in the environment, else the same
 folder), its origin at the middle of its cell.
+
+With --save-blend, it renders nothing and saves the model instead (to
+heroic/<name>.blend, in a collection 'Character <name> ...'), for
+build-heroic.py's group shot.
 """
 from pathlib import Path
 from types import SimpleNamespace
@@ -60,6 +64,7 @@ from light_layer import write_light_layer
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 QUICK = '--quick' in ARGS
 MINI = '--mini' in ARGS
+SAVE_BLEND = '--save-blend' in ARGS
 NAME = 'mini-juggernaut' if MINI else 'juggernaut'
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.environ.get('MINI_JUGGERNAUT_OUT' if MINI else 'JUGGERNAUT_OUT',
@@ -126,6 +131,9 @@ if MINI:
     # Behind, it stops this far (|x|) from the middle, leaving the back open.
     LINE_BACK_GAP = (0.16, 0.26)
     LINE_FOOT, LINE_BEND = 45, 22
+    # The whole model is then shrunk by this (it looked large beside the
+    # party); its shape and lines stay as they are.
+    MINI_SCALE = 0.9
 SAMPLES = 32 if QUICK else 128
 
 
@@ -555,6 +563,10 @@ def build():
         lights.append(light)
 
     model = [skin, *eye_parts, *haze_parts, *lights]
+    if MINI:
+        bpy.context.view_layer.update()
+        for obj in model:
+            obj.matrix_world = Matrix.Scale(MINI_SCALE, 4) @ obj.matrix_world
     for pos, power, size, color in [((-3, 3, 9), 420, 1.5, (1.0, 0.93, 0.85)),
                                      ((6, -3, 4), 120, 6, (0.6, 0.75, 1.0)),
                                      ((-6, 6, 4), 300, 3, (0.55, 0.8, 1.0)),
@@ -689,6 +701,15 @@ def render_light_layer(scene, lights, lit_path, light_path):
 
 scene, model, lights = build()
 bpy.context.view_layer.update()
+if SAVE_BLEND:
+    collection = bpy.data.collections.new(f'Character {NAME} {NAME.upper()}')
+    scene.collection.children.link(collection)
+    for obj in model:
+        for owner in list(obj.users_collection):
+            owner.objects.unlink(obj)
+        collection.objects.link(obj)
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'heroic' / f'{NAME}.blend'))
+    sys.exit(0)
 reaches = [reach(model, Matrix.Rotation(math.radians(a), 4, 'Z')) for a in FACINGS.values()]
 UNDER = max(r[0] for r in reaches)
 OVERHANG = max(r[1] for r in reaches)

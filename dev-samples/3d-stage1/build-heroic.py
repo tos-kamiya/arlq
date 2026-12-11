@@ -86,34 +86,50 @@ SCREEN_PIXEL = 186 / 1.8 / 11 * 2.6 / 256
 CELL_W = SCREEN_PIXEL * 15
 CELL_D = SCREEN_PIXEL * 20 / math.sin(math.radians(60))
 GRID_COLS, GRID_ROWS = 14, 8
-# Back to front: the player and its sword variants, Stage 1 monsters and chest;
-# the fairies and elves; monsters in stage order, then the party members in
-# the medium skin tone in the order J, H, R, K, G, D (Explorer), S (Fairy
-# Seer), Y (female and male for the Healer and Fairy Seer, whose hair
-# shows; the Dungeon Explorer, a dragon, has one build), the Stage 6 yawning cat and robot
-# Iris, the Stage 5 toy chest, and the Stage 6 ivy; a last row for Stage 7's
-# Iris.v2 and hurlhorn, then Stage 9's Iris.v3.
+# Back to front, roughly in the order they first appear in the game: the
+# player and its sword variants, then each stage's newcomers, monsters and
+# fairies before elves and party members (in the medium skin tone, female
+# and male for the Healer, Fairy Seer and Mason, whose hair shows). Robot
+# Iris and her Stage 7 and Stage 9 versions stand side by side in the last
+# row, after Stage 7's hurlhorn, followed by Stage 8's newcomers.
 MEMBER_LABELS = {'jester': 'JESTER', 'healer': 'HEALER', 'rogue': 'ROGUE', 'knight': 'KNIGHT',
                  'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER',
                  'mason': 'MASON'}
 GENDER_LABELS = {'f': ' FEMALE', 'm': ' MALE', 'n': ''}
+MEMBER_ORDER = {job: [(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
+                     for j, gender in MEMBER_VARIANTS if j == job]
+                for job, _ in MEMBER_VARIANTS}
 ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWORD'),
-         ('@K', 'PLAYER + K BLESSING'), ('a', 'AMOEBA'), ('A', 'RARE AMOEBA'), ('b', 'BISON'),
-         ('c', 'CHIMERA'), ('d', 'COMODO DRAGON'), ('T', 'TREASURE CHEST'), ('M', 'MIMIC'), ('D', 'DRAGON'),
-         ('l', 'LOOP'), ('n', 'NOMICON'), ('o', 'OCULAR'), ('p', 'PEGASUS'),
-         ('H', 'HIGH ELF'), ('I', 'ISOLATED ELF'), ('J', 'JAVELIN ELF'), ('K', 'COLLECTOR ELF'),
-         ('L', 'LIFEBRINGER ELF'), ('S', 'SYLVAN ELF'),
-         ('C', 'RARE CHIMERA'), ('F', 'FIRE DRAKE'), ('g', 'GOLEM'), ('rock', 'GOLEM ROCK'),
-         ('X', 'CALTROP PLANT'), ('e', 'EREBUS'), ('w', 'WYRM'), ('W', 'DREAD WYRM'),
-         ('E', 'RARE EREBUS'), ('m', 'SPORE'), ('k', 'MARKSMAN'), ('V', 'VORTEX'),
-         ('f', 'FLAME COBRA'), ('B', 'BUFFALO'),
-         *[(f'{job}-{gender}-m', MEMBER_LABELS[job] + GENDER_LABELS[gender])
-           for job, gender in MEMBER_VARIANTS],
-         ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
-         # Stage 7: Iris.v2 and the hurlhorn start the last row.
-         ('iris2', 'ROBOT IRIS.V2'), ('h', 'HURLHORN'),
-         # Stage 9: Iris.v3.
-         ('iris3', 'ROBOT IRIS.V3')]
+         ('@K', 'PLAYER + K BLESSING'),
+         # Stage 1.
+         ('a', 'AMOEBA'), ('A', 'RARE AMOEBA'), ('b', 'BISON'), ('c', 'CHIMERA'),
+         ('d', 'COMODO DRAGON'), ('T', 'TREASURE CHEST'), ('M', 'MIMIC'), ('D', 'DRAGON'),
+         ('n', 'NOMICON'), ('o', 'OCULAR'),
+         # Stage 2.
+         ('p', 'PEGASUS'), ('C', 'RARE CHIMERA'), ('F', 'FIRE DRAKE'), ('g', 'GOLEM'),
+         ('rock', 'GOLEM ROCK'), ('X', 'CALTROP PLANT'), ('e', 'EREBUS'), ('H', 'HIGH ELF'),
+         # Stage 3.
+         ('l', 'LOOP'), ('w', 'WYRM'), ('W', 'DREAD WYRM'), ('I', 'ISOLATED ELF'),
+         ('J', 'JAVELIN ELF'), ('K', 'COLLECTOR ELF'),
+         # Stage 4.
+         ('k', 'MARKSMAN'), ('V', 'VORTEX'), ('E', 'RARE EREBUS'), ('L', 'LIFEBRINGER ELF'),
+         ('S', 'SYLVAN ELF'),
+         # Stage 5.
+         ('m', 'SPORE'), ('f', 'FLAME COBRA'), ('B', 'BUFFALO'), ('i', 'IVY'),
+         ('T-toy', 'TOY CHEST'),
+         *[entry for job in ('jester', 'healer', 'rogue', 'knight', 'guardian', 'explorer')
+           for entry in MEMBER_ORDER[job]],
+         # Stages 6 and 7.
+         *MEMBER_ORDER['seer'], ('cat', 'YAWNING CAT'), ('h', 'HURLHORN'),
+         # Robot Iris (Stage 6), Iris.v2 (Stage 7) and Iris.v3 (Stage 9).
+         ('iris', 'ROBOT IRIS'), ('iris2', 'ROBOT IRIS.V2'), ('iris3', 'ROBOT IRIS.V3'),
+         # Stage 8.
+         *MEMBER_ORDER['mason'], ('mini-juggernaut', 'MINI-JUGGERNAUT'),
+         ('researcher', 'RESEARCHER')]
+# Characters built by other scripts, brought into the group shot from their
+# own saved scenes (see render_group_shot): the Mini-Juggernaut comes from
+# `build-juggernaut.py -- --mini --save-blend`.
+EXTERNAL = {'mini-juggernaut': OUT / 'mini-juggernaut.blend'}
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
 OTHER_TONES = [(f'{job}-{gender}-{tone}', f'{job}-{gender}-{tone}'.upper())
@@ -159,12 +175,9 @@ ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
 WOUNDED_KNIGHTS = [(f'knight-wounded-{tone}', f'KNIGHT WOUNDED {tone.upper()}')
                    for tone in MEMBER_TONES]
 ROW += [(char, name, 500 + 5 * k, 0) for k, (char, name) in enumerate(WOUNDED_KNIGHTS)]
-# The Stage 8 researcher fleeing the device in the intro skit, for sprite
-# export only.
-ROW += [('researcher', 'RESEARCHER', 520, 0)]
 OFF_GRID = ("'", '"', '?', '!', '&', *RATIONS, *(char for char, _ in OTHER_TONES),
             *(char for char, _ in PLAYER_TURNS), '@_', *(char for char, _ in SHARDS),
-            *(char for char, _ in WOUNDED_KNIGHTS), 'researcher')
+            *(char for char, _ in WOUNDED_KNIGHTS))
 # Sprite export reads the character centres from here.
 CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # Model sizes relative to the amoeba's first size, baked into the meshes.
@@ -180,8 +193,10 @@ CENTERS = {char: (x, y) for char, _, x, y in ROW}
 # (MEMBER_HEAD_SIZE). The bison and buffalo were then shrunk to 0.95 of
 # their sizes, as they looked too large, with their eyes enlarged by as
 # much (BOVINE_EYE) so these stay as large on screen.
+# The amoeba was later shrunk to 0.9 of that again (0.9 to 0.81), the rare
+# amoeba kept as it was.
 SIZES = {**{base + turn: HEROIC_PLAYER_SIZE for base in ('@', '@c', '@C', '@K')
-            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.9, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'shard': 1.6, **{f'shard{k}': 1.6 for k in range(1, 6)}, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
+            for turn in ('', '^', '<', '>')}, '@_': 1.6, 'a': 0.81, 'A': 0.9, 'b': 1.09 * 0.95, 'B': 1.13 * 0.95, 'h': 1.1, 'shard': 1.6, **{f'shard{k}': 1.6 for k in range(1, 6)}, 'c': 1.2, 'd': 1.25, 'T': 1.66, 'T-toy': 1.66, 'M': 1.66, 'D': 1.44,
          'l': 1.4, 'n': 1.15, 'o': 1.25, 'C': 1.28, 'F': 1.52, "'": 1.7, '"': 1.7,
          'w': 1.52, 'W': 2.2, 'V': 1.4, 'k': 1.4, 'm': 1.35, 'f': 1.25, 'g': 1.3, 'e': 1.71, 'E': 1.98, 'X': 1.35, 'i': 2.1, 'p': 1.3, 'H': 1.8, 'I': 1.6, 'J': 1.6, 'K': 1.6, 'L': 1.7, 'S': 1.6,
          'rock': 2.5,
@@ -421,6 +436,7 @@ def cone(name, start, end, r1, r2, mat, vertices=32, smooth=True):
 
 
 ink = material('Ivory lettering', (0.85, 0.92, 1.0))
+ink_name = ink.name
 dark = material('Night floor', (0.006, 0.008, 0.014), roughness=0.8)
 tile = material('Smoked glass tile', (0.06, 0.10, 0.15), 0.5, 0.22,
                 rim=(0.25, 0.55, 0.9), rim_strength=0.6)
@@ -6045,7 +6061,8 @@ def label(value, pos, size):
     obj.data.align_x = 'CENTER'
     obj.data.size = size
     obj.data.extrude = 0.002
-    obj.data.materials.append(ink)
+    # By name: the group shot opens a saved scene, which has its own copy.
+    obj.data.materials.append(bpy.data.materials[ink_name])
 
 
 def member_builder(job, gender, tone):
@@ -6099,6 +6116,21 @@ def render_group_shot():
                                   if name.startswith('Character ')]
         for collection in loaded.collections:
             scene.collection.children.link(collection)
+    for char, path in EXTERNAL.items():
+        # Each external model is built one unit to a cell; scale it to this
+        # scene's cells and stand it on its slot, labelled like the rest.
+        with bpy.data.libraries.load(str(path)) as (source, loaded):
+            loaded.collections = [name for name in source.collections
+                                  if name.startswith('Character ')]
+        x, y = CENTERS[char]
+        place = Matrix.Translation((x, y, 0)) @ Matrix.Scale(CELL_W, 4)
+        for collection in loaded.collections:
+            scene.collection.children.link(collection)
+            for obj in collection.objects:
+                # matrix_basis: a just-loaded object's matrix_world is not
+                # computed yet (and these have no parents).
+                obj.matrix_basis = place @ obj.matrix_basis
+        label(dict(ORDER)[char], (x, y - CELL_D / 2 + 0.12, 0.005), 0.12)
     # The preview's time goes mostly to Cycles treating every triangle of the
     # softly glowing meshes as a light; glows still show without that, so turn
     # it off for this group shot only (the saved scene, used for the sprites,
@@ -6110,7 +6142,10 @@ def render_group_shot():
     # the same direction so every character is lit alike. The sun strength
     # matches the area light's irradiance at the origin (power / (pi d^2)),
     # and its angle matches the area light's apparent size.
-    for light in [obj for obj in scene.objects if obj.type == 'LIGHT']:
+    # (Only the scene's area lights; a model's own point lights, like the
+    # Mini-Juggernaut's glow from under it, stay.)
+    for light in [obj for obj in scene.objects
+                  if obj.type == 'LIGHT' and obj.data.type == 'AREA']:
         distance = light.location.length
         sun = bpy.data.lights.new(light.name + ' sun', 'SUN')
         sun.energy = light.data.energy / (math.pi * distance * distance)
@@ -6136,7 +6171,7 @@ if GROUP is None:
         render_group_shot()
     sys.exit(0)
 for char, name, x, y in ROW:
-    if group_of(char) != GROUP or (ONLY and char not in ONLY):
+    if group_of(char) != GROUP or (ONLY and char not in ONLY) or char in EXTERNAL:
         continue
     start = set(bpy.data.objects)
     builders[char](x, y)
@@ -6185,7 +6220,7 @@ for row in range(GRID_ROWS):
         cx, cy = cell_centre(col, row)
         block('Floor tile', (cx, cy, -0.05), (CELL_W - 0.04, CELL_D - 0.04, 0.1),
               tile if (col + row) % 2 == 0 else tile_dark, 0.02)
-label('ARLQ / STAGE 1-7 / HEROIC RESIN', (0, CELL_D / 2 + 0.5, 0.0), 0.2)
+label('ARLQ / STAGE 1-9 / HEROIC RESIN', (0, CELL_D / 2 + 0.5, 0.0), 0.2)
 # Warm key, cool fill, strong back rim lights for glossy edges.
 for name, pos, power, size, color in [
         ('Key', (-4, -6, 8), 1000, 5, (1.0, 0.93, 0.85)),
