@@ -2169,6 +2169,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._horizontal_scroll_px = scroll
             self._camera_follow_player = follow
 
+    def present_stage8_intro(self, before_view, after_view, machine_pos, breached_points):
+        """Stage 8's dedicated sprite intro is deferred."""
+        return
+
     def _draw_core_shard(self, entity, glyph):
         """A shard is its own sprite on the cell of its "*"; its brackets
         are not drawn."""

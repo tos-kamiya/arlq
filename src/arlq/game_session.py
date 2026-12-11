@@ -212,11 +212,12 @@ class GameSession:
             return options
         current = self.floors[self.floor[0]]
         display_floor = self.floors[view_floor]
-        cur = (
-            self._observe_world()
-            if self.phase == "playing"
-            else engine.get_torched(self.player, self.config.torch_radius)
-        )
+        if self.stage8 is not None:
+            cur = stage8.visible_mask()
+        elif self.phase == "playing":
+            cur = self._observe_world()
+        else:
+            cur = engine.get_torched(self.player, self.config.torch_radius)
         floor_view = view_floor != self.floor[0]
         show_entities = self.debug_show_entities or map_mode
         reachable_cells: set[d.Point] = set()

@@ -346,6 +346,59 @@ def researcher_flee_path() -> tuple[d.Point, ...]:
     return tuple(path)
 
 
+IntroCell = tuple[d.Point, str, str]  # (pos, glyph, tone)
+IntroPhase = tuple[float, tuple[tuple[IntroCell, ...], ...]]
+
+
+def intro_phases(
+    machine_pos: d.Point = MACHINE_POS,
+    breached_points: tuple[d.Point, ...] = BREACHED_OPENINGS,
+) -> tuple[IntroPhase, ...]:
+    """ASCII animation frames shared by arlq-cli and arlq for Stage 8's intro."""
+    mx, my = machine_pos
+    rx, ry = RESEARCHER_START
+
+    def machine_cells(core: str, bracket_tone: str, core_tone: str) -> tuple[IntroCell, ...]:
+        return (
+            ((mx - 1, my), "[", bracket_tone),
+            ((mx, my), core, core_tone),
+            ((mx + 1, my), "]", bracket_tone),
+        )
+
+    researcher = ((rx, ry), "R", "white")
+    warmup = (
+        0.20,
+        (
+            (*machine_cells("=", "cyan", "yellow"), researcher),
+            (*machine_cells("*", "cyan", "yellow"), researcher),
+            (*machine_cells("!", "yellow", "red"), researcher),
+        ),
+    )
+    flee_frames = tuple(
+        (
+            *(machine_cells("!", "red", "red") if idx % 2 == 0 else machine_cells("*", "yellow", "red")),
+            (pos, "R", "white"),
+        )
+        for idx, pos in enumerate(researcher_flee_path())
+    )
+    flee = (0.06, flee_frames)
+    mid_cells: tuple[IntroCell, ...] = (
+        ((mx, my), "*", "yellow"),
+        ((mx - 1, my), "*", "red"),
+        ((mx + 1, my), "*", "red"),
+        *(
+            (((mx + bx) // 2, (my + by) // 2), "*", "yellow")
+            for bx, by in breached_points
+        ),
+    )
+    impact_cells: tuple[IntroCell, ...] = (
+        ((mx, my), "*", "red"),
+        *((pt, "*", "red") for pt in breached_points),
+    )
+    blast = (0.14, (mid_cells, impact_cells))
+    return warmup, flee, blast
+
+
 def build() -> tuple[list[Floor], d.Player, Stage8State]:
     """Build the Stage 8 single-screen tutorial floor, player, Mason, and Mini-Juggernauts."""
     field = [[d.CHAR_WALL] * d.FIELD_WIDTH for _ in range(d.FIELD_HEIGHT)]

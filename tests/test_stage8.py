@@ -1,4 +1,6 @@
-"""Stage 8: Mason and Mini-Juggernaut tutorial rules and CLI rendering."""
+"""Stage 8: Mason and Mini-Juggernaut tutorial rules, CLI and Pyglet rendering."""
+
+from types import SimpleNamespace
 
 from blessed import Terminal
 
@@ -6,6 +8,8 @@ from arlq import defs as d
 from arlq import stage8
 from arlq.blessed_funcs import BlessedUI
 from arlq.game_session import GameSession
+from arlq.pyglet_funcs import PygletUI
+from arlq.sprites.sprite_funcs import SpriteUI
 from arlq.utils import rand
 
 
@@ -111,6 +115,7 @@ def test_stage8_contain_lower_wins_and_escaped_loses():
     assert session.phase == "game_over"
     assert session.outcome == "win"
     assert session.player.stage_won is True
+    assert session.view()["cur_torched"] == stage8.visible_mask()
 
     # Now verify escape loss when an N reaches y == 0.
     rand.set_seed(10)
@@ -123,6 +128,7 @@ def test_stage8_contain_lower_wins_and_escaped_loses():
     assert lose_session.phase == "game_over"
     assert lose_session.outcome == "lose"
     assert lose_session.stage8.escaped is True
+    assert lose_session.view()["cur_torched"] == stage8.visible_mask()
 
 
 def test_stage8_no_combat_and_juggernaut_turn_back():
@@ -201,3 +207,123 @@ def test_stage8_intro_field_and_blessed_skit(monkeypatch, capsys):
     assert stage8.RESEARCHER_START == (stage8.MACHINE_POS[0] - 4, stage8.MACHINE_POS[1])
     assert (stage8.UPPER_XS[0], stage8.UPPER_Y) in flee_path
     assert flee_path[-1] == (stage8.UPPER_XS[0], 0)
+
+
+def _pyglet_ui():
+    ui = PygletUI.__new__(PygletUI)
+    ui._initialize_state()
+    ui.field_width, ui.field_height = d.FIELD_WIDTH, d.FIELD_HEIGHT
+    ui._set_scaled_dimensions()
+    ui.window = SimpleNamespace(
+        fullscreen=False, screen=SimpleNamespace(height=2000),
+        set_size=lambda width, height: None, dispatch_events=lambda: None,
+    )
+    ui.map_mode = False
+    ui._menu_active = True
+    ui._closed = False
+    ui._clear_drawables = lambda: None
+    ui._flip = lambda: None
+    ui._pump = lambda: None
+    ui._draw_object = lambda key, factory: SimpleNamespace(color=(0, 0, 0))
+    ui._draw_text = lambda *args, **kwargs: None
+    ui._draw_rect = lambda *args, **kwargs: None
+    ui._text_width = lambda *args, **kwargs: 10
+    ui._draw_floor_label_panel = lambda *args: None
+    ui._draw_strength_column = lambda *args: None
+    ui.draw_status_bar = lambda *args: None
+    frames = []
+    current = {"texts": [], "dots": []}
+
+    def draw_text(pos, text, color, *args, **kwargs):
+        current["texts"].append((pos, text))
+
+    def draw_cell_dot(pos, color, kind):
+        current["dots"].append((pos, kind))
+
+    def flip():
+        frames.append({"texts": list(current["texts"]), "dots": list(current["dots"])})
+        current["texts"].clear()
+        current["dots"].clear()
+
+    ui._draw_text = draw_text
+    ui._draw_cell_dot = draw_cell_dot
+    ui._flip = flip
+    return ui, frames
+
+
+def test_stage8_pyglet_draw_and_intro_skit(monkeypatch):
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    intro = session.stage8_intro()
+    assert intro is not None
+
+    ui, frames = _pyglet_ui()
+    ui.draw_stage(**session.view())
+    assert len(frames) == 1
+    initial_texts = frames[0]["texts"]
+    initial_dots = frames[0]["dots"]
+    assert (stage8.START_PLAYER, "@") in initial_texts
+    assert (stage8.START_MASON, "M") in initial_texts
+    assert (stage8.MACHINE_POS, ":") in initial_texts
+    assert len([t for t in initial_texts if t[1] == "N"]) == 2
+    assert all(text != "+" for _, text in initial_texts)
+    assert any(kind == "barricade_site" for _, kind in initial_dots)
+
+    frames.clear()
+    now = [0.0]
+    monkeypatch.setattr("arlq.pyglet_funcs.time.monotonic", lambda: now[0])
+    monkeypatch.setattr(
+        "arlq.pyglet_funcs.time.sleep",
+        lambda s: now.__setitem__(0, now[0] + max(s, 0.0) + 1e-6),
+    )
+    ui._key_queue = [123]
+    ui.present_stage8_intro(*intro)
+
+    assert ui._stage8_intro_cells == ()
+    assert ui._key_queue == []
+    # Expect all intro frames plus the final post-explosion draw_stage.
+    phases = stage8.intro_phases(stage8.MACHINE_POS, stage8.BREACHED_OPENINGS)
+    expected_intro_frames = sum(len(phase_frames) for _, phase_frames in phases)
+    assert len(frames) == expected_intro_frames + 1
+
+    all_texts = [item for frame in frames[:-1] for item in frame["texts"]]
+    mx, my = stage8.MACHINE_POS
+    assert ((mx - 1, my), "[") in all_texts
+    assert ((mx, my), "=") in all_texts
+    assert ((mx + 1, my), "]") in all_texts
+    assert ((mx, my), "!") in all_texts
+    r_positions = {pos for pos, text in all_texts if text == "R"}
+    assert set(stage8.researcher_flee_path()).issubset(r_positions)
+    star_positions = {pos for pos, text in all_texts if text == "*"}
+    assert set(stage8.BREACHED_OPENINGS).issubset(star_positions)
+
+    # Final frame shows the post-explosion stage with rubble ':' and no lingering intro glyphs.
+    final_texts = frames[-1]["texts"]
+    assert (stage8.MACHINE_POS, ":") in final_texts
+    assert all(text != "R" for _, text in final_texts)
+
+
+def test_stage8_pyglet_intro_skipped_when_disabled():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    intro = session.stage8_intro()
+    assert intro is not None
+
+    ui, frames = _pyglet_ui()
+    ui.combat_effect_seconds = 0
+    ui.present_stage8_intro(*intro)
+    assert frames == []
+    assert ui._stage8_intro_cells == ()
+
+
+def test_stage8_sprite_intro_is_noop():
+    rand.set_seed(42)
+    session = GameSession(8, seed_str="42")
+    intro = session.stage8_intro()
+    assert intro is not None
+
+    ui = SpriteUI.__new__(SpriteUI)
+    called = []
+    ui.draw_stage = lambda **kwargs: called.append(kwargs)
+    ui.present_stage8_intro(*intro)
+    assert called == []

@@ -176,6 +176,7 @@ _TONE_INDEX = {
     "yellow": CI_YELLOW,
     "blue": CI_BLUE,
     "magenta": CI_MAGENTA,
+    "cyan": CI_CYAN,
 }
 
 BACKGROUND = (12, 14, 18)
@@ -347,6 +348,7 @@ class PygletUI(PygletSettingsMixin):
         self.window_width = None
         self.scale: float = 1
         self._text_overlay_group = None
+        self._stage8_intro_cells = ()
         self._resize_redraw_pending = False
         self._menu_font_size = None
         self._menu_cell_size_x = CELL_SIZE_X
@@ -828,7 +830,7 @@ class PygletUI(PygletSettingsMixin):
             color = COLOR_MAP[CI_GREEN]
         elif tone == "stair":
             color = COLOR_MAP[CI_YELLOW]
-        elif tone == "default":
+        elif tone in ("default", "white"):
             color = COLOR_MAP["default"]
         else:
             color = COLOR_MAP[_TONE_INDEX[tone]]
@@ -1397,6 +1399,31 @@ class PygletUI(PygletSettingsMixin):
             return
         self.draw_stage(**view)
         self._draw_braille_effect("Core Calamity", at)
+
+    def present_stage8_intro(self, before_view, after_view, machine_pos, breached_points):
+        """Play Stage 8's ASCII opening skit: the experimental device overheats,
+        the researcher (R) bolts north-west, and four partition walls blow open."""
+        if self.combat_effect_seconds == 0 or self._closed:
+            return
+        from . import stage8
+
+        try:
+            for frame_seconds, frames in stage8.intro_phases(machine_pos, breached_points):
+                for cells in frames:
+                    if self._closed:
+                        return
+                    self._stage8_intro_cells = cells
+                    self.draw_stage(**before_view)
+                    deadline = time.monotonic() + frame_seconds
+                    while not self._closed and time.monotonic() < deadline:
+                        self._pump()
+                        if not self._closed:
+                            time.sleep(min(1 / 60, max(0, deadline - time.monotonic())))
+        finally:
+            self._stage8_intro_cells = ()
+        if not self._closed:
+            self.draw_stage(**after_view)
+            self._key_queue.clear()
 
     def draw_rewind_transition(self, message: str) -> None:
         """Show the Loop Fairy transition before the next stage frame."""
@@ -2072,7 +2099,24 @@ class PygletUI(PygletSettingsMixin):
             if y != skip_row and (x, y) not in painted:
                 self._draw_field_text((x, y), glyph, COLOR_MAP[CI_MAGENTA], bold=True)
 
-        if not floor_view and not extra_keys and not self._menu_active and self._mouse_move_target is None:
+        if self._stage8_intro_cells and not floor_view:
+            bg_group = pyglet.graphics.Group(order=10001)
+            fg_group = pyglet.graphics.Group(order=10002)
+            for (x, y), glyph, tone in self._stage8_intro_cells:
+                if y == skip_row:
+                    continue
+                self._draw_rect(
+                    self._field_col_x(x), y * self.cell_size_y,
+                    self._field_col_width(x), self.cell_size_y,
+                    self._combat_cell_colors.get((x, y), VISIBLE_FLOOR),
+                    group=bg_group,
+                )
+                self._draw_field_text(
+                    (x, y), glyph, self._tone_color(tone), bold=True, group=fg_group
+                )
+
+        if (not floor_view and not extra_keys and not self._menu_active
+                and self._mouse_move_target is None and not self._stage8_intro_cells):
             target = self._path_hover_target()
             if target is not None:
                 path = self._mouse_path(self._path_stage_draw, target)
