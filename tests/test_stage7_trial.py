@@ -1014,7 +1014,7 @@ def test_stage7_floor_preview_changes_view_without_moving_player():
     assert not any(map(any, draws[1]["cur_torched"]))
 
 
-@pytest.mark.parametrize("stage_num", [7, 8])
+@pytest.mark.parametrize("stage_num", [7, 9])
 def test_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair(stage_num):
     session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]
@@ -1033,7 +1033,7 @@ def test_cleared_caltrop_on_a_seam_reopens_as_the_shared_stair(stage_num):
     assert (session.player.x, session.player.y) == (x, 0)
 
 
-@pytest.mark.parametrize("stage_num", [7, 8])
+@pytest.mark.parametrize("stage_num", [7, 9])
 def test_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair(stage_num):
     session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]
@@ -1053,7 +1053,7 @@ def test_rogue_breaking_a_golem_wall_on_a_seam_opens_the_shared_stair(stage_num)
     assert (session.player.x, session.player.y) == (x, 0)
 
 
-@pytest.mark.parametrize("stage_num", [7, 8])
+@pytest.mark.parametrize("stage_num", [7, 9])
 def test_pegasus_landing_on_a_seam_golem_wall_opens_the_shared_stair(stage_num):
     session = GameSession(stage_num)
     upper, lower = session.floors[0], session.floors[1]

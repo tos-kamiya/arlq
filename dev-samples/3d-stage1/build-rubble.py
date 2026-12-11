@@ -1,4 +1,4 @@
-"""The Stage 8 rubble for the sprite GUI: what is left of a wall or a
+"""The Stage 9 rubble for the sprite GUI: what is left of a wall or a
 barricade the Juggernaut broke through (`:` in the terminal).
 
 Run with: blender --factory-startup --background --threads 4 --python dev-samples/3d-stage1/build-rubble.py [-- --quick]

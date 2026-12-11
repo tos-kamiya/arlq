@@ -1,5 +1,5 @@
-"""Headless sample of the Stage 8 Juggernaut in the sprite GUI: its four
-facings (build-juggernaut.py) side by side in a walled room on Stage 8's
+"""Headless sample of the Stage 9 Juggernaut in the sprite GUI: its four
+facings (build-juggernaut.py) side by side in a walled room on Stage 9's
 floor (Stage 7's stepped stone in the ruins' colours of Stages 1-4 and 6;
 with --stage N, stage N's look instead), each image
 centred over its 2x2 cells by juggernaut.json at the game's scale. The

@@ -6,7 +6,7 @@ from collections import Counter
 from copy import deepcopy
 from typing import Any, Optional, Union
 
-from . import bridgehead, iris_v2, stage5, stage6, stage7, stage8, stage56
+from . import bridgehead, iris_v2, stage5, stage6, stage7, stage9, stage56
 from . import defs as d
 from . import display as ui_display
 from .arlq import (
@@ -682,7 +682,7 @@ def _scatter_party_members(
 
 
 def _clear_barricade_decor(current: Floor, points) -> None:
-    """Drop the look kept for a Stage 8 barricade where a hazard replaced it."""
+    """Drop the look kept for a Stage 9 barricade where a hazard replaced it."""
     for x, y in points:
         if current.decor[y][x].startswith(d.DECOR_BARRICADE_PREFIX):
             current.decor[y][x] = d.DECOR_NONE
@@ -1191,7 +1191,7 @@ def _resolve_party_contact(
     trace: Optional[TraceRecorder],
     stage_num: int,
 ) -> _ContactResult:
-    party = stage56.monster_party(current, entity, stage8_parties=stage_num == 8)
+    party = stage56.monster_party(current, entity, stage9_parties=stage_num == 9)
     enemy_party = [monster for monster in party if not monster.tribe.is_elf]
     composition = "".join(
         d.monster_variant_label(monster.tribe.char, monster.empowered)
@@ -1348,7 +1348,7 @@ def _resolve_contact(
     entity = current.entities[hit]
 
     if isinstance(entity, d.PartyMember):
-        wounded_knight = stage_num == 8 and entity.role == d.MEMBER_KNIGHT
+        wounded_knight = stage_num == 9 and entity.role == d.MEMBER_KNIGHT
         if wounded_knight and not d.has_member(player, d.MEMBER_IRIS_V3):
             return _ContactResult(trp("-- The wounded Knight needs Iris.v3's potion.", 5))
         if (entity.role == d.MEMBER_JESTER
@@ -1360,9 +1360,9 @@ def _resolve_contact(
                     and len(player.members) == d.PARTY_LIMIT else None)
         rejoined = entity.role in player.joined_members
         result = stage56.recruit(
-            current, player, entity, party_limit=None if stage_num == 8 else d.PARTY_LIMIT
+            current, player, entity, party_limit=None if stage_num == 9 else d.PARTY_LIMIT
         )
-        if stage_num == 8:
+        if stage_num == 9:
             player.members.sort(key=lambda member: member.role == d.MEMBER_MASON)
         if wounded_knight:
             result = trp("-- Iris.v3 healed the Knight, and the Knight joined you.", 5)
@@ -1430,7 +1430,7 @@ def _resolve_contact(
     if not entity.active:
         return _ContactResult(None)
     if stage_num in (5, 6, 7) or (
-        stage_num == 8 and len(stage56.monster_party(current, entity, stage8_parties=True)) > 1
+        stage_num == 9 and len(stage56.monster_party(current, entity, stage9_parties=True)) > 1
     ):
         return _resolve_party_contact(
             entity, current, floors, player, floor, checkpoint, queue, trace, stage_num,
@@ -1562,7 +1562,7 @@ def _process_respawn_queue(
     turn: int,
     trace: Optional[TraceRecorder] = None,
     stage_num: int = 0,
-    juggernaut: Optional[stage8.Juggernaut] = None,
+    juggernaut: Optional[stage9.Juggernaut] = None,
 ) -> None:
     if turn % d.MONSTER_RESPAWN_INTERVAL != 0:
         return
@@ -1590,8 +1590,8 @@ def _process_respawn_queue(
         if floors[spawn_floor].bridgehead is not None:
             bx, by = floors[spawn_floor].bridgehead
             avoid.update(((bx, by), (bx + 1, by)))
-        if stage_num == 8 and juggernaut is not None:
-            avoid.update(point for point, _ in stage8.glyphs(juggernaut, spawn_floor))
+        if stage_num == 9 and juggernaut is not None:
+            avoid.update(point for point, _ in stage9.glyphs(juggernaut, spawn_floor))
         if type_key[-1].isdigit():
             ch = type_key[:-1]
             empowered = int(type_key[-1])
@@ -1616,8 +1616,8 @@ def _process_respawn_queue(
             if point is None:
                 continue
             x, y = point
-        elif stage_num == 8 and is_monster:
-            point = stage8.spawn_monster(floors[spawn_floor], spawn_floor, ch, empowered, avoid)
+        elif stage_num == 9 and is_monster:
+            point = stage9.spawn_monster(floors[spawn_floor], spawn_floor, ch, empowered, avoid)
             if point is None:
                 continue
             x, y = point
@@ -1667,10 +1667,10 @@ def _process_respawn_queue(
 
 
 def _on_juggernaut(
-    juggernaut: Optional[stage8.Juggernaut], floor_index: int, point: d.Point,
+    juggernaut: Optional[stage9.Juggernaut], floor_index: int, point: d.Point,
 ) -> bool:
     return juggernaut is not None and any(
-        point == cell for cell, _ in stage8.glyphs(juggernaut, floor_index)
+        point == cell for cell, _ in stage9.glyphs(juggernaut, floor_index)
     )
 
 
@@ -1690,7 +1690,7 @@ def _process_multi_floor_turn(
     # discovery update after barrier damage, unlike real play.
     torch_radius: Optional[int] = None,
     mouse_move: bool = False,
-    juggernaut: Optional[stage8.Juggernaut] = None,
+    juggernaut: Optional[stage9.Juggernaut] = None,
 ) -> Union[tuple[int, str], _RewindRequest, None]:
     if player.status_popup_ticks > 0:
         player.status_popup_ticks -= 1
@@ -1716,12 +1716,12 @@ def _process_multi_floor_turn(
         wall_result = _move_player(direction, current, player, trace=trace)
     # A wall broken on a floor seam (by sword, Rogue, or a Pegasus landing on
     # a Golem wall) opens as the shared stair. open_seam ignores other cells.
-    if (stage_num in (7, 8) and wall_result is not None
+    if (stage_num in (7, 9) and wall_result is not None
             and wall_result.result in ("sword_break", "golem_wall_break",
                                        "pegasus_phase")):
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     crossing_seam = (
-        stage_num in (7, 8) and wall_result is not None
+        stage_num in (7, 9) and wall_result is not None
         and wall_result.result == "blocked"
         and stage7.pushes_across_seam(current, previous, direction)
     )
@@ -1839,7 +1839,7 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, from_floor, collapse_point, floor[0], stage_num=stage_num,
             )
-        if stage_num in (7, 8):
+        if stage_num in (7, 9):
             stage7.return_waiting_iris(floors, player, floor[0])
 
     if standing_on_collapse or entered_pit:
@@ -1852,10 +1852,10 @@ def _process_multi_floor_turn(
     # the turn then runs at the landing cell.
     hurl_damage = 0.0
     throw = None
-    if (stage_num in (7, 8) and not (standing_on_collapse or collapse_transition)
+    if (stage_num in (7, 9) and not (standing_on_collapse or collapse_transition)
             and not _on_juggernaut(juggernaut, floor[0], (player.x, player.y))):
         extra_blockers = (
-            (cell for cell, _ in stage8.glyphs(juggernaut, floor[0]))
+            (cell for cell, _ in stage9.glyphs(juggernaut, floor[0]))
             if juggernaut is not None else ()
         )
         throw = stage7.hurlhorn_throw(current, player, previous, extra_blockers)
@@ -1906,7 +1906,7 @@ def _process_multi_floor_turn(
     hazard_message = _apply_terrain_hazards(
         current, player, previous, trace=trace
     )
-    if stage_num in (7, 8) and on_caltrop:
+    if stage_num in (7, 9) and on_caltrop:
         # A cleared caltrop on a floor seam reopens as the shared stair.
         stage7.open_seam(floors, floor[0], (player.x, player.y))
     if hazard_message is not None:
@@ -1966,8 +1966,8 @@ def _process_multi_floor_turn(
                 and not entity.tribe.is_elf
                 and not entity.tribe.passive
                 and (entity.tribe.char != "M" or entity.active)):
-            enemies = (stage56.monster_party(current, entity, stage8_parties=stage_num == 8)
-                       if stage_num in (5, 6, 7, 8) else [entity])
+            enemies = (stage56.monster_party(current, entity, stage9_parties=stage_num == 9)
+                       if stage_num in (5, 6, 7, 9) else [entity])
             won = d.current_player_attack(player) >= sum(
                 d.monster_level(monster) for monster in enemies
             )
@@ -2064,7 +2064,7 @@ def _process_multi_floor_turn(
             or (movement_destination == previous and not crossing_seam)
             # Stage 7 seam stairs sit side by side: stepping along them
             # from one to the next keeps the player on this floor.
-            or (stage_num in (7, 8) and player.y == previous[1] and not crossing_seam)
+            or (stage_num in (7, 9) and player.y == previous[1] and not crossing_seam)
         )
         else _handle_floor_transition(current, floors, player, floor, checkpoint)
     )
@@ -2073,7 +2073,7 @@ def _process_multi_floor_turn(
             stage6.scatter_members_on_new_route(
                 floors, player, floor_before, movement_destination, floor[0], stage_num=stage_num,
             )
-        if stage_num in (7, 8) and floor_before != floor[0]:
+        if stage_num in (7, 9) and floor_before != floor[0]:
             stage7.return_waiting_iris(floors, player, floor[0])
         transition_kind = floor_transition_kind(
             floors, floor_before, floor[0], (player.x, player.y)
@@ -2219,9 +2219,12 @@ def _stage_draw_options(
     if single_floor_stage:
         return {}
     if stage_num == 8:
+        # The placeholder tutorial has no monsters yet.
+        return {"stage_roster": []}
+    if stage_num == 9:
         return {
             "floor_label": f"{view_floor + 1}/{len(floors)}",
-            "stage_roster": d.STAGE8_ROSTER_TRIBES,
+            "stage_roster": d.STAGE9_ROSTER_TRIBES,
         }
     if stage_num in (5, 6, 7):
         return {
@@ -2286,7 +2289,7 @@ def run_game(
         if session.juggernaut is not None and move == "v":
             track_juggernaut = not track_juggernaut
             view_floor = (
-                stage8.floor_index(session.juggernaut.position)
+                stage9.floor_index(session.juggernaut.position)
                 if track_juggernaut else session.floor[0]
             )
             continue
@@ -2357,7 +2360,7 @@ def run_game(
                 ui.draw_stage(**session.view(result.floor_after))
                 play_iris_ration(ui, result)
         view_floor = (
-            stage8.floor_index(session.juggernaut.position)
+            stage9.floor_index(session.juggernaut.position)
             if track_juggernaut and session.juggernaut is not None and not session.player.juggernaut_defeated
             else result.floor_after
         )

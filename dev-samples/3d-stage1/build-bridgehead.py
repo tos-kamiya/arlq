@@ -15,7 +15,7 @@ the gate, on the floor before the low earth mound the outpost is raised
 on, which ends just before the gatehouse. Like the characters, it
 is drawn simplified and exaggerated: big stones, merlons, gate and banner.
 
-With `-- --ruins`, it builds instead what is left once the Stage 8
+With `-- --ruins`, it builds instead what is left once the Stage 9
 Juggernaut has broken through it, on the same mound, turned and fitted the
 same way so it covers the same cells: walls broken down to jagged stumps
 with few merlons left, the watchtower broken down to a stump, the gate's

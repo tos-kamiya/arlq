@@ -10,9 +10,9 @@ from .utils import rand
 
 
 def monster_party(
-    current: Floor, first: d.Monster, *, stage8_parties: bool = False,
+    current: Floor, first: d.Monster, *, stage9_parties: bool = False,
 ) -> list[d.Monster]:
-    return monster_party_entities(current.entities, first, stage8_parties=stage8_parties)
+    return monster_party_entities(current.entities, first, stage9_parties=stage9_parties)
 
 
 def monster_party_entities(
@@ -20,7 +20,7 @@ def monster_party_entities(
     first: d.Monster,
     *,
     positions: Optional[dict[d.Point, d.Monster]] = None,
-    stage8_parties: bool = False,
+    stage9_parties: bool = False,
     directions: tuple[d.Point, ...] = ((0, -1), (0, 1)),
 ) -> list[d.Monster]:
     """Return the active party connected to ``first``."""
@@ -44,7 +44,7 @@ def monster_party_entities(
         party.append(entity)
         for dx, dy in directions:
             neighbor = candidates.get((entity.x + dx, entity.y + dy))
-            if neighbor is not None and (not stage8_parties or neighbor.tribe.char == char):
+            if neighbor is not None and (not stage9_parties or neighbor.tribe.char == char):
                 pending.append(neighbor)
     return party
 

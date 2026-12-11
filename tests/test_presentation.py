@@ -23,7 +23,7 @@ def recording_ui():
     return ui, calls
 
 
-@pytest.mark.parametrize("stage_num", [1, 3, 5, 6, 7, 8])
+@pytest.mark.parametrize("stage_num", [1, 3, 5, 6, 7, 9])
 @pytest.mark.parametrize("won", [False, True])
 def test_combat_replays_snapshot_positions(stage_num, won):
     player = d.Player(50, 10, 10, 90)
@@ -38,7 +38,7 @@ def test_combat_replays_snapshot_positions(stage_num, won):
     play_turn_events(ui, result, player, stage_num)
     positions = [(3, 2), (3, 3)] if won else party_positions
     assert calls == [
-        ("combat", positions if stage_num in (5, 6, 7, 8) else positions[0], won)
+        ("combat", positions if stage_num in (5, 6, 7, 9) else positions[0], won)
     ]
     assert (player.x, player.y) == (50, 10)
 

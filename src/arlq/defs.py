@@ -184,7 +184,7 @@ FIELD_HEIGHT: int = (TILE_HEIGHT + 1) * TILE_NUM_Y + 1
 # Stages available from the game's UI and command line.
 PUBLIC_STAGE_NUMBERS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7)
 # Stages under development: reachable only with --stage, not from the menu.
-DEV_STAGE_NUMBERS: tuple[int, ...] = (8,)
+DEV_STAGE_NUMBERS: tuple[int, ...] = (8, 9)
 PLAYABLE_STAGE_NUMBERS: tuple[int, ...] = PUBLIC_STAGE_NUMBERS + DEV_STAGE_NUMBERS
 MEMBER_JESTER = "Jester"
 MEMBER_JAVELIN_ELF = "Javelin Elf"
@@ -214,19 +214,19 @@ PARTY_LIMIT = 2
 IRIS_RATION_LP = 30
 MEMBER_STAGE_JESTER_EXP_MULTIPLIER = 1.5
 KNIGHT_INITIAL_LEVEL = 40
-STAGE8_JUGGERNAUT_LEVEL = 500
-STAGE8_TOTAL_KNIGHTS = 8
-STAGE8_INITIAL_KNIGHTS = 4
-STAGE8_KNIGHT_SPAWN_INTERVAL = 50
-STAGE8_KNIGHT_BASE_DISTANCE = 12
-STAGE8_IRIS_RATIONS = 3
+STAGE9_JUGGERNAUT_LEVEL = 500
+STAGE9_TOTAL_KNIGHTS = 8
+STAGE9_INITIAL_KNIGHTS = 4
+STAGE9_KNIGHT_SPAWN_INTERVAL = 50
+STAGE9_KNIGHT_BASE_DISTANCE = 12
+STAGE9_IRIS_RATIONS = 3
 # (rank-2 h', rank-3 h'') counts per floor, 1F through 4F.
-STAGE8_HURLHORNS = ((4, 0), (2, 2), (0, 4), (0, 4))
-STAGE8_PEGASI_PER_FLOOR = 2
-STAGE8_PARTY_JOIN_PERCENT = 50
+STAGE9_HURLHORNS = ((4, 0), (2, 2), (0, 4), (0, 4))
+STAGE9_PEGASI_PER_FLOOR = 2
+STAGE9_PARTY_JOIN_PERCENT = 50
 # Same-species groups spawn up to three; Marksmen's diagonal groups up to two.
-STAGE8_PARTY_LIMIT = 3
-STAGE8_MARKSMAN_PARTY_LIMIT = 2
+STAGE9_PARTY_LIMIT = 3
+STAGE9_MARKSMAN_PARTY_LIMIT = 2
 JESTER_DEPARTURE_LEVEL = 100
 HEALER_MOVE_COST = 0.75
 HEALER_RESPAWN_COST = 3
@@ -291,24 +291,24 @@ CHAR_COLLAPSE: str = "O"
 DECOR_NONE: str = ""
 DECOR_BRIDGEHEAD_PREFIX: str = "bridgehead:"
 DECOR_FALLEN_ROCKS: str = "fallen rocks"  # below a pit on the floor above
-# Stage 8: what is left where the Juggernaut broke a wall or a barricade, and
+# Stage 9: what is left where the Juggernaut broke a wall or a barricade, and
 # of the bridgehead (with its part's character, as for DECOR_BRIDGEHEAD_PREFIX).
 # The cell is plain floor; the terminal marks it with ":". The rubble keeps
 # its look (see rubble_look()), as "rubble:a".
 DECOR_RUBBLE_PREFIX: str = "rubble:"
 DECOR_BRIDGEHEAD_RUINS_PREFIX: str = "bridgehead ruins:"
 def rubble_look(x: int, y: int) -> str:
-    """The look of Stage 8 rubble on cell (x, y): 'a' or 'b', so that the
+    """The look of Stage 9 rubble on cell (x, y): 'a' or 'b', so that the
     two cells the Juggernaut breaks side by side differ."""
     return "ab"[(x + y) % 2]
 
 
-# Stage 8: a barricade the Mason built, with its look (see barricade_look()).
+# Stage 9: a barricade the Mason built, with its look (see barricade_look()).
 DECOR_BARRICADE_PREFIX: str = "barricade:"
 
 
 def barricade_look(x: int, y: int) -> str:
-    """The look of a Stage 8 barricade on cell (x, y): 'ew' across a passage
+    """The look of a Stage 9 barricade on cell (x, y): 'ew' across a passage
     of a room boundary row or 'ns' across one of a boundary column, then
     'a' (laid from the left) or 'b' (from the right), taking turns along the
     boundary, as 'ew-a'."""
@@ -644,7 +644,7 @@ class PartyMember(Entity):
         self.ration_capacity: int = {
             MEMBER_IRIS: 1,
             MEMBER_IRIS_V2: STAGE7_IRIS_RATIONS,
-            MEMBER_IRIS_V3: STAGE8_IRIS_RATIONS,
+            MEMBER_IRIS_V3: STAGE9_IRIS_RATIONS,
         }.get(role, 0)
         self.escape_capacity: int = STAGE7_IRIS_ESCAPES if role == MEMBER_IRIS_V2 else 0
         self.rations: int = self.ration_capacity
@@ -1099,7 +1099,7 @@ STAGE4_ROSTER_TRIBES: list[MonsterTribe] = sorted(
     key=lambda tribe: tribe.level,
     reverse=True,
 )
-STAGE8_ROSTER = [
+STAGE9_ROSTER = [
     [
         (char, 2 if char == "c" else count, empowered)
         for char, count, empowered in STAGE4_ROSTER[index]
@@ -1113,16 +1113,16 @@ STAGE8_ROSTER = [
     + [("k", count, rank) for rank, count in enumerate(marksmen, 1) if count]
     for index, marksmen in zip((0, 2, 3, 4), ((1, 0), (2, 1), (1, 2), (0, 3)), strict=True)
 ]
-STAGE8_SOLO_MONSTERS = {"b", "c", "d", "V"}
-STAGE8_SCATTERED_ROSTER = (("e", 1, 1), ("m", 1, 1))
+STAGE9_SOLO_MONSTERS = {"b", "c", "d", "V"}
+STAGE9_SCATTERED_ROSTER = (("e", 1, 1), ("m", 1, 1))
 # Rare amoebas added beyond one per floor, each on a floor chosen at random.
-STAGE8_EXTRA_RARE_AMOEBAS = 2
-STAGE8_ROSTER_TRIBES = _get_stage_roster_tribes([
-    *STAGE8_ROSTER,
-    list(STAGE8_SCATTERED_ROSTER),
+STAGE9_EXTRA_RARE_AMOEBAS = 2
+STAGE9_ROSTER_TRIBES = _get_stage_roster_tribes([
+    *STAGE9_ROSTER,
+    list(STAGE9_SCATTERED_ROSTER),
     [
         ("h", count, rank)
-        for counts in STAGE8_HURLHORNS
+        for counts in STAGE9_HURLHORNS
         for rank, count in enumerate(counts, 2)
         if count
     ],
@@ -1232,7 +1232,7 @@ def current_player_attack(player: Player) -> float:
     bonuses from the Collector's flag and the Javelin Elf follower. Bonuses
     apply in every stage, and this shared calculation keeps combat and display
     consistent. Knight levels are added after equipment and bonuses.
-    Stage 8 counts every Knight in the party.
+    Stage 9 counts every Knight in the party.
     """
     knights = (member.level for member in player.members if member.role == MEMBER_KNIGHT)
     knight_level = sum(knights) if player.stack_knight_levels else next(knights, 0)

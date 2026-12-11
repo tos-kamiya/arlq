@@ -89,7 +89,7 @@ def _ruins_wall_tints():
 # checkerboard shade, and the wall tint, per visible/explored color. Stage 5's
 # training room lays concrete slabs tinted muted mint, like the flagstones'
 # near-white images; Stage 7 lays light stone between the ruins' walls; other
-# stages use the ruins. Stage 8 lays Stage 7's stepped stone floor, with a
+# stages use the ruins. Stage 9 lays Stage 7's stepped stone floor, with a
 # step a quarter as deep (ruins-hall- tiles), in the ruins' warm dark grey: the
 # sunken cell takes the darker checker shade. A theme without a wall prefix draws each wall as a
 # plain marble-colored box (see WALL_BLOCK_*), cheap to draw in the room's many
@@ -108,7 +108,7 @@ TERRAIN_THEMES = {
 for _theme, _gain in WALL_IMAGE_GAIN.items():
     _tints = TERRAIN_THEMES[_theme][4]
     _tints[WALL] = tuple(round(c / _gain) for c in _tints[WALL])
-STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall', 8: 'ruins-hall'}
+STAGE_TERRAIN_THEMES = {5: 'training', 7: 'hall', 9: 'ruins-hall'}
 # How a theme lays its two floor parts (FLOOR_PARTS): 'checker' alternates
 # them; 'block' lays part b only in the top-left cell of each 2x2 block (Stage
 # 7 sinks that cell, and a checkerboard of sunken cells looked like the floor
@@ -162,7 +162,7 @@ TERRAIN_FILES = {d.CHAR_STAIRS_UP: 'stairs/stairs-up.png',
                  'seam-down': 'stairs/stairs-seam-down.png',
                  d.CHAR_COLLAPSE: 'pit/pit.png',
                  d.DECOR_FALLEN_ROCKS: 'pit/fallen-rocks.png',
-                 # Stage 8's rubble of a broken wall or barricade, by its look
+                 # Stage 9's rubble of a broken wall or barricade, by its look
                  # (d.rubble_look()); placed like the fallen rocks, untinted.
                  'rubble-a': 'rubble/rubble-a.png',
                  'rubble-b': 'rubble/rubble-b.png'}
@@ -177,13 +177,13 @@ EXPLORER_DISC_OPACITY = 128
 class SpriteTerrainMixin:
     """Floor, wall, stair, pit and barrier drawing of SpriteUI."""
 
-    # Stage 8's barricade images by look, and their placement (cells,
+    # Stage 9's barricade images by look, and their placement (cells,
     # under, overhang; see barricade.json).
     _barricade_images = {}
     _barricade_placement = None
 
     def _draw_barricade(self, pos, look, tint):
-        """Stage 8's barricade image of `look` (d.barricade_look(), kept in
+        """Stage 9's barricade image of `look` (d.barricade_look(), kept in
         the cell's decoration) on cell `pos`: `cells` cells wide, centred on
         it, from `under` below it to `overhang` above, among the wall columns
         of its row (see dev-samples/3d-stage1/build-barricade.py)."""
@@ -419,7 +419,7 @@ class SpriteTerrainMixin:
 
     def _draw_bridgehead(self, pos, part, visible, ruins=False):
         """One of the bridgehead's two cells (part '/' or '\\'), or with
-        `ruins`, of Stage 8's ruins of it, placed alike."""
+        `ruins`, of Stage 9's ruins of it, placed alike."""
         if ruins:
             if part not in self._bridgehead_ruins_images:
                 return

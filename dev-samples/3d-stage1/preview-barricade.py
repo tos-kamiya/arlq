@@ -1,5 +1,5 @@
-"""Headless sample of the Stage 8 barricades in the sprite GUI: a room on
-Stage 8's floor split by an east-west wall with two four-cell openings and,
+"""Headless sample of the Stage 9 barricades in the sprite GUI: a room on
+Stage 9's floor split by an east-west wall with two four-cell openings and,
 below it, a north-south wall with one, each closed by barricades on every
 other cell (where x + y is even, as the Mason builds them). A barricade in
 the east-west wall runs east-west and one in the north-south wall runs

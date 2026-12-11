@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import robot_iris
 from robot_iris import EXPRESSIONS, FACE_HEIGHT, HOVER_Z, show_expression
 
-# `-- --v2` builds Iris.v2 (Stage 7) instead, `-- --v3` Iris.v3 (Stage 8),
+# `-- --v2` builds Iris.v2 (Stage 7) instead, `-- --v3` Iris.v3 (Stage 9),
 # rendering only the neutral eyes; `-- --out DIR` writes the images to DIR.
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 V2 = '--v2' in ARGS

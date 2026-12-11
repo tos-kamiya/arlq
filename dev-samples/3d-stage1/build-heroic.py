@@ -92,7 +92,7 @@ GRID_COLS, GRID_ROWS = 14, 8
 # Seer), Y (female and male for the Healer and Fairy Seer, whose hair
 # shows; the Dungeon Explorer, a dragon, has one build), the Stage 6 yawning cat and robot
 # Iris, the Stage 5 toy chest, and the Stage 6 ivy; a last row for Stage 7's
-# Iris.v2 and hurlhorn, then Stage 8's Iris.v3.
+# Iris.v2 and hurlhorn, then Stage 9's Iris.v3.
 MEMBER_LABELS = {'jester': 'JESTER', 'healer': 'HEALER', 'rogue': 'ROGUE', 'knight': 'KNIGHT',
                  'guardian': 'GUARDIAN', 'explorer': 'EXPLORER', 'seer': 'FAIRY SEER',
                  'mason': 'MASON'}
@@ -112,7 +112,7 @@ ORDER = [('@', 'PLAYER'), ('@c', 'PLAYER + SWORD'), ('@C', 'PLAYER + CURSED SWOR
          ('cat', 'YAWNING CAT'), ('iris', 'ROBOT IRIS'), ('T-toy', 'TOY CHEST'), ('i', 'IVY'),
          # Stage 7: Iris.v2 and the hurlhorn start the last row.
          ('iris2', 'ROBOT IRIS.V2'), ('h', 'HURLHORN'),
-         # Stage 8: Iris.v3.
+         # Stage 9: Iris.v3.
          ('iris3', 'ROBOT IRIS.V3')]
 # The members in the light and dark skin tones are built for sprite export
 # only, off the preview grid like the marks and rations below.
@@ -154,7 +154,7 @@ ROW += [('@_', 'PLAYER COLLAPSED', 400, 0)]
 # shows the first).
 SHARDS = [('shard', 'CORE SHARD'), *[(f'shard{k}', f'CORE SHARD {k + 1}') for k in range(1, 6)]]
 ROW += [(char, name, 450 + 5 * k, 0) for k, (char, name) in enumerate(SHARDS)]
-# The Stage 8 wounded Knight, lying on its back, in each skin tone, for
+# The Stage 9 wounded Knight, lying on its back, in each skin tone, for
 # sprite export only.
 WOUNDED_KNIGHTS = [(f'knight-wounded-{tone}', f'KNIGHT WOUNDED {tone.upper()}')
                    for tone in MEMBER_TONES]
@@ -3755,7 +3755,7 @@ def armor_collar(x, y, prefix, plate, red, trim, girth=1.05):
         tube(prefix + ' collar edge', edge, [radius] * len(edge), mat, sides=8, smooth=True)
 
 
-# The wounded Knight of Stage 8, lying on its back (see knight()): per bone,
+# The wounded Knight of Stage 9, lying on its back (see knight()): per bone,
 # turns as (axis, degrees) in the standing figure's frame (pose_parts()).
 KNIGHT_WOUNDED_POSE = {
     'chest': [((1, 0, 0), 0)],
@@ -3795,7 +3795,7 @@ def knight(x, y, tone, pose=None):
 
     `pose='wounded'` builds it on its skeleton instead (heavy_armor_figure())
     in KNIGHT_WOUNDED_POSE and lays it on its back on the floor, centred on
-    (x, y), for Stage 8's wounded Knights: without its sword, eyes closed.
+    (x, y), for Stage 9's wounded Knights: without its sword, eyes closed.
     Like the Guardian, it wears a plate collar (armor_collar()), whose red
     edge replaces the pauldrons', and full (not flat) pauldrons. The
     wounded Knight's right gauntlet is smaller.
@@ -5701,7 +5701,7 @@ def fairy_seer(x, y, tone, gender='female'):
 
 
 def mason(x, y, tone, gender='male'):
-    """Mason (M), a Stage 8 member: a stonemason who raises barricades for
+    """Mason (M), a Stage 9 member: a stonemason who raises barricades for
     the party, sturdily built, dressed as a working craftsman of old: a
     loose madder red tunic, its skirt below the belt dark indigo, with short sleeves to the elbow, belted with
     brown leather over black trousers, dark leather boots, a dark felt cap

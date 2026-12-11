@@ -1,4 +1,4 @@
-"""The Stage 8 barricade for the sprite GUI: a hastily raised stretch of
+"""The Stage 9 barricade for the sprite GUI: a hastily raised stretch of
 masonry the Mason builds across a passage in one cell, still under
 construction.
 

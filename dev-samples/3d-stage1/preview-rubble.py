@@ -1,5 +1,5 @@
-"""Headless sample of the Stage 8 rubble in the sprite GUI: a room on Stage
-8's floor split by an east-west wall and, below it, a north-south wall.
+"""Headless sample of the Stage 9 rubble in the sprite GUI: a room on Stage
+9's floor split by an east-west wall and, below it, a north-south wall.
 The Juggernaut (build-juggernaut.py) has broken two cells of the east-west
 wall and gone on north; it has also broken one of the barricades
 (build-barricade.py) closing an opening, and two cells of the north-south

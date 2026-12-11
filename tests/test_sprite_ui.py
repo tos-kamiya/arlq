@@ -2098,8 +2098,8 @@ def test_stage7_called_off_search_uses_kneeling_pose(sprite_ui, monkeypatch):
     assert ui._player_sprite(player) == 'player collapsed'
 
 
-@pytest.mark.parametrize('stage_num, seam', [(6, False), (7, True), (8, True)])
-def test_stairs_in_shared_edge_rows_are_straight_on_stages_7_and_8(
+@pytest.mark.parametrize('stage_num, seam', [(6, False), (7, True), (9, True)])
+def test_stairs_in_shared_edge_rows_are_straight_on_stages_7_and_9(
         sprite_ui, monkeypatch, stage_num, seam):
     ui = sprite_ui
     monkeypatch.setattr(PygletUI, 'draw_stage', lambda self, **kwargs: None)
@@ -2521,7 +2521,7 @@ def test_bridgehead_parts_reach_past_the_cells_sides(sprite_ui):
     assert right.scale_x * 360 == pytest.approx(1.2 * ui.cell_size_x)
 
 
-def test_stage8_rubble_and_ruins_are_drawn_from_their_decoration(monkeypatch):
+def test_stage9_rubble_and_ruins_are_drawn_from_their_decoration(monkeypatch):
     ui = SpriteUI.__new__(SpriteUI)
     ui._initialize_state()
     ui._floor_images = None
@@ -2649,13 +2649,13 @@ def test_waiting_members_hop_and_followers_stay(bob_ui, tone, role, bobs):
     assert bool(bob_ui._bobbing) is bobs
 
 
-@pytest.mark.parametrize('stage8, tone, wounded', [
+@pytest.mark.parametrize('stage9, tone, wounded', [
     (True, 'member_waiting', True),
     (True, 'member', False),
     (False, 'member_waiting', False),
 ])
-def test_stage8_waiting_knight_lies_wounded_and_still(bob_ui, stage8, tone, wounded):
-    bob_ui._wounded_knights = stage8
+def test_stage9_waiting_knight_lies_wounded_and_still(bob_ui, stage9, tone, wounded):
+    bob_ui._wounded_knights = stage9
     bob_ui._member_variants = {'K': 'knight-n'}
     bob_ui._member_skins = dict.fromkeys(sprite_funcs.MEMBER_SPRITES, 'd')
     bob_ui._draw_member(display.FieldGlyph(4, 5, 'K', tone, member_role=d.MEMBER_KNIGHT))
@@ -2668,7 +2668,7 @@ def test_stage8_waiting_knight_lies_wounded_and_still(bob_ui, stage8, tone, woun
 
 
 @pytest.mark.parametrize('knights, badge', [(1, False), (3, True)])
-def test_stage8_following_knight_shows_the_knights_count(bob_ui, monkeypatch, knights, badge):
+def test_stage9_following_knight_shows_the_knights_count(bob_ui, monkeypatch, knights, badge):
     counts = []
     monkeypatch.setattr(bob_ui, '_draw_party_count', lambda pos, count: counts.append((pos, count)))
     bob_ui._party_knights = knights
@@ -2681,7 +2681,7 @@ def test_stage8_following_knight_shows_the_knights_count(bob_ui, monkeypatch, kn
     assert counts == ([((4, 5), 3)] if badge else [])
 
 
-def test_stage8_joined_knight_rises_in_a_smaller_respawn_column(bob_ui, monkeypatch):
+def test_stage9_joined_knight_rises_in_a_smaller_respawn_column(bob_ui, monkeypatch):
     columns = []
     monkeypatch.setattr(bob_ui, '_draw_respawn_column',
                         lambda cx, cy, size, row, color, height=1.0:

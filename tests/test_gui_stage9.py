@@ -1,11 +1,11 @@
-"""arlq (Pyglet) Stage 8: drawn as the terminal draws it."""
+"""arlq (Pyglet) Stage 9: drawn as the terminal draws it."""
 
 from types import SimpleNamespace
 
 from pyglet.window import key as pgkey
 
 from arlq import defs as d
-from arlq import stage8
+from arlq import stage9
 from arlq.game_session import GameSession
 from arlq.pyglet_funcs import PygletUI
 
@@ -39,8 +39,8 @@ def _ui():
 
 def test_the_juggernaut_is_drawn_on_its_floor():
     ui, texts, _ = _ui()
-    session = GameSession(8, seed_str="12345")
-    view = session.view(stage8.floor_index(session.juggernaut.position))
+    session = GameSession(9, seed_str="12345")
+    view = session.view(stage9.floor_index(session.juggernaut.position))
 
     ui.draw_stage(**view)
 
@@ -55,19 +55,19 @@ def test_route_sites_rubble_and_barricades_are_drawn():
     field[2][5] = d.CHAR_BARRICADE
     torched = [[1] * 6 for _ in range(3)]
 
-    ui._draw_stage8_terrain(
+    ui._draw_stage9_terrain(
         field, torched, False, None,
         juggernaut_route=((1, 0), (2, 0), (3, 0)),
-        barricade_glyphs=(((2, 0), "."), ((4, 1), "."), ((3, 0), stage8.RUBBLE)),
+        barricade_glyphs=(((2, 0), "."), ((4, 1), "."), ((3, 0), stage9.RUBBLE)),
     )
 
     assert sorted(dots) == [((1, 0), "juggernaut_route"), ((2, 0), "barricade_site"),
                             ((4, 1), "barricade_site")]
-    assert sorted(texts) == [((3, 0), stage8.RUBBLE), ((5, 2), d.CHAR_BARRICADE)]
+    assert sorted(texts) == [((3, 0), stage9.RUBBLE), ((5, 2), d.CHAR_BARRICADE)]
 
 
-def test_v_switches_the_view_only_in_stage_8():
-    for stage_num, expected in ((8, "v"), (7, (0, 0))):
+def test_v_switches_the_view_only_in_stage_9():
+    for stage_num, expected in ((9, "v"), (8, (0, 0)), (7, (0, 0))):
         ui, _, _ = _ui()
         ui._path_stage_draw = {"stage_num": stage_num}
         ui._pump = lambda: None
@@ -80,7 +80,7 @@ def test_the_party_is_labelled_with_the_knights_count_as_in_the_terminal():
     ui, _, _ = _ui()
     drawn = []
     ui._draw_member = lambda glyph: drawn.append(glyph.char)
-    session = GameSession(8, seed_str="12345")
+    session = GameSession(9, seed_str="12345")
     player = session.player
     for count, label in ((1, "IKM"), (3, "IK3M")):
         roles = ([d.MEMBER_IRIS_V3] + [d.MEMBER_KNIGHT] * count + [d.MEMBER_MASON])

@@ -1,4 +1,4 @@
-"""The Stage 8 Juggernaut for the sprite GUI: a black, bun-shaped mass with
+"""The Stage 9 Juggernaut for the sprite GUI: a black, bun-shaped mass with
 a rippling surface, four red spider eyes on its front, violet Dungeon Core
 light in the cracks of its skin and black haze drifting round it.
 

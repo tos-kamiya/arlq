@@ -468,7 +468,7 @@ def build_bandolier(angles=CASE_ANGLES):
                   centre + axis * BELT_HALF * 0.8, CASE_R + 0.008, P.belt, 24), 0.006)
 
 
-# Iris.v3 (Stage 8) carries three rations, all in cases on the bandolier
+# Iris.v3 (Stage 9) carries three rations, all in cases on the bandolier
 # (no small locker), and above the belt on her right a holder of potions
 # for the wounded knight: a leather holster bent round the body with a
 # brass rim, three corked vials standing in it, their tops showing.

@@ -122,16 +122,16 @@ def status_prefix(
     knight = next(
         (member for member in player.members if member.role == d.MEMBER_KNIGHT), None
     )
-    if knight is not None and stage_num != 8:
+    if knight is not None and stage_num != 9:
         text += f"K: {floor(knight.level)}  "
-    if player.rescue_stage or stage_num == 8:
+    if player.rescue_stage or stage_num == 9:
         text += f"ATK: {floor(d.current_player_attack(player))}  "
-    if stage_num == 8:
-        text += f"K: {stage8_knights(player)}/{d.STAGE8_TOTAL_KNIGHTS}  "
+    if stage_num == 9:
+        text += f"K: {stage9_knights(player)}/{d.STAGE9_TOTAL_KNIGHTS}  "
     return text
 
 
-def stage8_knights(player: d.Player) -> int:
+def stage9_knights(player: d.Player) -> int:
     return sum(member.role == d.MEMBER_KNIGHT for member in player.members)
 
 
@@ -318,8 +318,8 @@ def member_glyphs(player: d.Player) -> list[FieldGlyph]:
     ]
 
 
-def _stage8_party_positions(player: d.Player) -> list[d.Point]:
-    """The distinct cells of the Stage 8 party following the player."""
+def _stage9_party_positions(player: d.Player) -> list[d.Point]:
+    """The distinct cells of the Stage 9 party following the player."""
     return list(dict.fromkeys(
         (member.x, member.y) for member in player.members
         if (member.x, member.y) != (player.x, player.y)
@@ -327,20 +327,20 @@ def _stage8_party_positions(player: d.Player) -> list[d.Point]:
     ))
 
 
-def stage8_party_members(player: d.Player) -> list[FieldGlyph]:
-    """The Stage 8 party as the GUI draws it: Iris.v3, one Knight for all
+def stage9_party_members(player: d.Player) -> list[FieldGlyph]:
+    """The Stage 9 party as the GUI draws it: Iris.v3, one Knight for all
     the Knights and the Mason, on the first cells the party follows on, like
     the terminal's label (the GUI shows the Knights' count apart)."""
     roles = [role for role in (d.MEMBER_IRIS_V3, d.MEMBER_KNIGHT, d.MEMBER_MASON)
              if d.has_member(player, role)]
     return [
         FieldGlyph(x, y, d.MEMBER_GLYPHS[role], "member", member_role=role)
-        for (x, y), role in zip(_stage8_party_positions(player), roles)
+        for (x, y), role in zip(_stage9_party_positions(player), roles)
     ]
 
 
-def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
-    knights = stage8_knights(player)
+def stage9_party_glyphs(player: d.Player) -> list[FieldGlyph]:
+    knights = stage9_knights(player)
     label = "I" if d.has_member(player, d.MEMBER_IRIS_V3) else ""
     if knights:
         label += "K"
@@ -348,7 +348,7 @@ def stage8_party_glyphs(player: d.Player) -> list[FieldGlyph]:
         label += str(knights)
     if d.has_member(player, d.MEMBER_MASON):
         label += d.MEMBER_GLYPHS[d.MEMBER_MASON]
-    positions = _stage8_party_positions(player)
+    positions = _stage9_party_positions(player)
     if knights >= 2 and len(positions) < len(label):
         label = label.replace(str(knights), "", 1)
     return [
@@ -511,8 +511,8 @@ def preview_entity_glyphs(
 
 
 # Stages where monsters fight as parties, so they are colored by the party's
-# strength (Stage 8's parties are of one species only).
-PARTY_STAGES = (5, 6, 7, 8)
+# strength (Stage 9's parties are of one species only).
+PARTY_STAGES = (5, 6, 7, 9)
 
 
 def stage_party_tones(
@@ -523,12 +523,12 @@ def stage_party_tones(
     if stage_num not in PARTY_STAGES:
         return None
     return monster_party_tones(entities, known_types, player_attack,
-                               stage8_parties=stage_num == 8)
+                               stage9_parties=stage_num == 9)
 
 
 def monster_party_tones(
     entities: list[d.Entity], known_types: set[str], player_attack: float,
-    *, stage8_parties: bool = False,
+    *, stage9_parties: bool = False,
 ) -> dict[d.Monster, str]:
     """Calculate each party's display tone once per rendered floor."""
     from .stage56 import monster_party_entities, monster_positions
@@ -539,7 +539,7 @@ def monster_party_tones(
         if entity in tones:
             continue
         party = monster_party_entities(
-            entities, entity, positions=positions, stage8_parties=stage8_parties,
+            entities, entity, positions=positions, stage9_parties=stage9_parties,
         )
         known = all(d.monster_type_key(member) in known_types for member in party)
         tone = (

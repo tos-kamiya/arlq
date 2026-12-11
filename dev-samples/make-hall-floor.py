@@ -6,7 +6,7 @@ Usage (from the repository root):
         --step-depth 10 --prefix ruins-hall-
 
 --step-depth sets how far tile b is sunk (STEP_DEPTH by default) and
---prefix the file names (hall- by default). Stage 8's floor uses the second
+--prefix the file names (hall- by default). Stage 9's floor uses the second
 line: the same tiles with a step a quarter as deep.
 
 The folder must hold the ruins' floor-a.png and floor-b.png, whose grain the

@@ -167,20 +167,20 @@ SHARD_VARIANTS = 6
 # core's violet, not the text's yellow, which is the unidentified monsters'
 # "?" disc color.
 CORE_DISC_COLOR = (150, 95, 235)
-# Stage 8's Juggernaut: one image over its 2x2 cells per facing, with its
+# Stage 9's Juggernaut: one image over its 2x2 cells per facing, with its
 # glow's light layer (see dev-samples/3d-stage1/build-juggernaut.py).
 JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
-# The Stage 8 draw options the Pyglet frontend does not take.
-STAGE8_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
+# The Stage 9 draw options the Pyglet frontend does not take.
+STAGE9_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
                     'barricade_glyphs')
-# The size of the respawn column where a Stage 8 Knight joined the party,
+# The size of the respawn column where a Stage 9 Knight joined the party,
 # relative to a respawn's.
 KNIGHT_JOIN_COLUMN_SIZE = 0.6
 # Off for now: the column was not seen in play.
 KNIGHT_JOIN_COLUMN = False
 # Its height alone is scaled down again by this.
 KNIGHT_JOIN_COLUMN_HEIGHT = 0.5
-# The count of Stage 8's Knights in the party, as large as the messages shown
+# The count of Stage 9's Knights in the party, as large as the messages shown
 # beside the player, starts this many cell widths right of the Knight's cell.
 PARTY_COUNT_X = 0.7
 IRIS_SPRITE = 'robot-iris'
@@ -188,7 +188,7 @@ SPRITE_FILES[IRIS_SPRITE] = 'robot-iris.png'
 # Stage 7's Iris.v2 shares Iris's glyph but wears a bandolier of ration cases.
 IRIS_V2_SPRITE = 'robot-iris-v2'
 SPRITE_FILES[IRIS_V2_SPRITE] = 'robot-iris-v2.png'
-# Stage 8's Iris.v3: three ration cases and a holder of potions.
+# Stage 9's Iris.v3: three ration cases and a holder of potions.
 IRIS_V3_SPRITE = 'robot-iris-v3'
 SPRITE_FILES[IRIS_V3_SPRITE] = 'robot-iris-v3.png'
 # The player's images facing up, left and right; facing down (the camera) is
@@ -211,7 +211,7 @@ MEMBER_SKINS = ('l', 'm', 'd')
 SPRITE_FILES.update({f'{name}-{skin}': f'{name}-{skin}.png'
                      for names in MEMBER_SPRITES.values() for name in names
                      for skin in MEMBER_SKINS})
-# Stage 8's Knights waiting to be met lie wounded on their backs, in the
+# Stage 9's Knights waiting to be met lie wounded on their backs, in the
 # skin tone the standing Knight has.
 WOUNDED_KNIGHT_SPRITE = 'knight-wounded'
 SPRITE_FILES.update({f'{WOUNDED_KNIGHT_SPRITE}-{skin}': f'{WOUNDED_KNIGHT_SPRITE}-{skin}.png'
@@ -401,11 +401,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _player_hidden = False
     stairs_under_checkpoint = True
     _seam_stairs = False
-    # Whether Knights waiting to be met are drawn wounded (Stage 8).
+    # Whether Knights waiting to be met are drawn wounded (Stage 9).
     _wounded_knights = False
-    # Stage 8's Knights in the party, drawn as one with this count beside it.
+    # Stage 9's Knights in the party, drawn as one with this count beside it.
     _party_knights = 0
-    # Where Stage 8's Knights joined the party last turn, as (floor, cell):
+    # Where Stage 9's Knights joined the party last turn, as (floor, cell):
     # for the turn, a smaller respawn column stands around the Knight drawn
     # in the party, or where it joined when the party shows none.
     _knight_joins = ()
@@ -581,7 +581,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         else:
             self._bridgehead_images = {}
             self._bridgehead_light_images = {}
-        # Stage 8's ruins of the bridgehead, left where the Juggernaut broke it.
+        # Stage 9's ruins of the bridgehead, left where the Juggernaut broke it.
         ruins_path = assets / 'bridgehead' / 'bridgehead-ruins.png'
         self._bridgehead_ruins_images = {}
         if ruins_path.is_file():
@@ -683,12 +683,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._row_groups[order]
 
     def draw_stage(self, *, decor=None, **kwargs):
-        # Stage 8's Juggernaut and its route are drawn here, after the floor.
-        stage8_draw = {key: kwargs.pop(key) for key in STAGE8_DRAW_KEYS if key in kwargs}
-        self._juggernaut_body = stage8_draw.get('juggernaut_body')
-        self._juggernaut_route = stage8_draw.get('juggernaut_route') or ()
+        # Stage 9's Juggernaut and its route are drawn here, after the floor.
+        stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
+        self._juggernaut_body = stage9_draw.get('juggernaut_body')
+        self._juggernaut_route = stage9_draw.get('juggernaut_route') or ()
         self._barricade_sites = tuple(
-            point for point, glyph in stage8_draw.get('barricade_glyphs') or ()
+            point for point, glyph in stage9_draw.get('barricade_glyphs') or ()
             if glyph == '.')
         self.prepare_stage_display(kwargs.get('message'))
         player = kwargs.get('player')
@@ -708,7 +708,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         field = kwargs.get('field')
         if field:
             self._set_edge_shade_field(field)
-        self._last_stage_draw = (decor, {**kwargs, **stage8_draw})
+        self._last_stage_draw = (decor, {**kwargs, **stage9_draw})
         turn = kwargs.get('turn')
         self._player_walk_pose = (
             None if not turn or turn == self._standing_turn
@@ -718,12 +718,12 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._standing_turn = None
             # A stage starts with the player facing the camera.
             self._player_facing = 'down'
-        # Stage 7's and 8's stairs in the edge rows two floors share are
+        # Stage 7's and 9's stairs in the edge rows two floors share are
         # drawn straight.
-        self._seam_stairs = kwargs.get('stage_num') in (7, 8)
-        self._wounded_knights = kwargs.get('stage_num') == 8
-        self._party_knights = (ui_display.stage8_knights(player)
-                               if kwargs.get('stage_num') == 8 and player is not None else 0)
+        self._seam_stairs = kwargs.get('stage_num') in (7, 9)
+        self._wounded_knights = kwargs.get('stage_num') == 9
+        self._party_knights = (ui_display.stage9_knights(player)
+                               if kwargs.get('stage_num') == 9 and player is not None else 0)
         # Knights join beside the player: shown on its floor, not while
         # another floor is viewed.
         self._knight_join_draws = tuple(
@@ -782,7 +782,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         result = super().draw_stage(decor=decor, **kwargs)
         # Redrawn as it is when the mouse path changes.
         if self._path_stage_draw is not None:
-            self._path_stage_draw.update(stage8_draw)
+            self._path_stage_draw.update(stage9_draw)
         return result
 
     def _draw_text(
@@ -2061,11 +2061,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _loop_trail_group(self, y):
         return self._row_group(y, 'mark')
 
-    def _stage8_party_glyphs(self, player):
+    def _stage9_party_glyphs(self, player):
         # One Knight drawn for all, with their count beside it.
-        return ui_display.stage8_party_members(player)
+        return ui_display.stage9_party_members(player)
 
-    def _draw_stage8_terrain(self, *args):
+    def _draw_stage9_terrain(self, *args):
         # Drawn as images and dots instead (see _draw_floor_view).
         pass
 
@@ -2251,7 +2251,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return width, left, bottom, width / image.width, height / image.height
 
     def _draw_juggernaut(self, pos, facing):
-        """Stage 8's Juggernaut on its 2x2 cells, turned to `facing`. Out of
+        """Stage 9's Juggernaut on its 2x2 cells, turned to `facing`. Out of
         view it is dimmed like the explored terrain, and the light of its glow
         is added back over it, so the glow stays bright."""
         x, y = pos

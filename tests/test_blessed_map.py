@@ -175,7 +175,7 @@ def test_wide_ui_draws_map_sidebar_dialogue_and_status(monkeypatch):
     assert not ui._terminal_is_large_enough()
 
 
-@pytest.mark.parametrize("stage_num, show_checkpoint", [(6, False), (7, True), (8, True)])
+@pytest.mark.parametrize("stage_num, show_checkpoint", [(6, False), (7, True), (9, True)])
 @pytest.mark.parametrize("wide", [False, True])
 def test_checkpoint_on_stairs_priority_in_terminal(stage_num, show_checkpoint, wide):
     from arlq import defs as d
@@ -211,7 +211,7 @@ def test_marksman_arrows_cover_construction_sites_but_barricades_cover_arrows():
     marksman.arrow_marks = [((3, 2), "-"), ((4, 2), "-")]
     output = ui._draw_stage(
         [d.Player(2, 2, 1, 100), marksman], field, seen, seen, set(),
-        stage_num=8, stage_roster=[], barricade_glyphs=(((3, 2), "."),),
+        stage_num=9, stage_roster=[], barricade_glyphs=(((3, 2), "."),),
     )
 
     assert 0 <= output.find("<3,2>.") < output.find("<3,2>-")
@@ -240,7 +240,7 @@ def test_stage7_shard_count_precedes_party_and_message_in_terminal():
 
 @pytest.mark.parametrize("wide", [False, True])
 @pytest.mark.parametrize("dots", [False, True])
-@pytest.mark.parametrize("stage_num", [0, 7, 8])
+@pytest.mark.parametrize("stage_num", [0, 7, 9])
 def test_terminal_stair_glyphs(wide, dots, stage_num):
     from arlq import defs as d
     from arlq.blessed_funcs import BlessedUI
@@ -261,7 +261,7 @@ def test_terminal_stair_glyphs(wide, dots, stage_num):
     seen = [[1] * d.FIELD_WIDTH for _ in field]
     player = d.Player(2, 2, 1, 100)
     output = ui._draw_stage([player], field, seen, seen, set(), stage_roster=[], stage_num=stage_num)
-    glyphs = (("↑", "↓", "↑", "↓", "▵") if stage_num in (7, 8) else
+    glyphs = (("↑", "↓", "↑", "↓", "▵") if stage_num in (7, 9) else
               ("↗", "↘", "↗", "↘", "▵")) if wide else ("^", "v", "^", "v", "^")
     for x, glyph in zip(range(3, 8), glyphs):
         assert f"<{x * (2 if wide else 1)},2>{glyph}" in output

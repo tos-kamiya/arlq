@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from . import defs as d
 from . import game_engine as engine
-from . import stage8
+from . import stage8, stage9
 from .arlq import GameConfig
 from .game_events import (Combat, EntityRef, Escaped, FloorChanged, GameEvent, IrisRation,
                           PlayerRespawned, Rewound, _emit)
@@ -70,8 +70,10 @@ class GameSession:
         elif stage_num == 7:
             self.floors, self.player = engine.stage7.build(self.config)
         elif stage_num == 8:
-            self.floors, self.player, self.juggernaut = stage8.build()
-            self.construction = stage8.Construction()
+            self.floors, self.player = stage8.build()
+        elif stage_num == 9:
+            self.floors, self.player, self.juggernaut = stage9.build()
+            self.construction = stage9.Construction()
         else:
             self.floors, self.player = engine.build(
                 self.config.corridor_h_width,
@@ -190,7 +192,7 @@ class GameSession:
         floor = self.floor[0]
         visible = engine.observe_world(self.floors, self.player, floor, self.config.torch_radius)
         if self.juggernaut is not None:
-            self.juggernaut_seen_rooms.setdefault(floor, set()).update(stage8.rooms_in_fov(visible))
+            self.juggernaut_seen_rooms.setdefault(floor, set()).update(stage9.rooms_in_fov(visible))
         return visible
 
     def view(self, view_floor=None, *, map_mode=False, farthest_preview=False):
@@ -282,10 +284,10 @@ class GameSession:
         )
         if self.juggernaut is not None and self.construction is not None:
             if not self.player.juggernaut_defeated:
-                options["juggernaut_glyphs"] = stage8.glyphs(self.juggernaut, view_floor)
-                options["juggernaut_body"] = stage8.body(self.juggernaut, view_floor)
-                options["juggernaut_route"] = stage8.route_on_floor(
-                    self.juggernaut, view_floor, stage8.terrain(self.floors),
+                options["juggernaut_glyphs"] = stage9.glyphs(self.juggernaut, view_floor)
+                options["juggernaut_body"] = stage9.body(self.juggernaut, view_floor)
+                options["juggernaut_route"] = stage9.route_on_floor(
+                    self.juggernaut, view_floor, stage9.terrain(self.floors),
                     self.juggernaut_seen_rooms,
                 )
             options["barricade_glyphs"] = self.construction.glyphs(
@@ -487,7 +489,7 @@ class GameSession:
                 )
         repeat_stop_enabled = auto_repeat_stop
         juggernaut_cells = (
-            {point for point, _ in stage8.glyphs(self.juggernaut, self.floor[0])}
+            {point for point, _ in stage9.glyphs(self.juggernaut, self.floor[0])}
             if self.juggernaut is not None and not self.player.juggernaut_defeated
             else set()
         )
@@ -685,14 +687,14 @@ class GameSession:
             contact = (
                 not respawned_in_turn
                 and (self.floor[0] != floor_before_step or point != point_before_step)
-                and any(point == cell for cell, _ in stage8.glyphs(self.juggernaut, self.floor[0]))
+                and any(point == cell for cell, _ in stage9.glyphs(self.juggernaut, self.floor[0]))
             )
             contact_attack = self.juggernaut.level if contact else None
             player_attack = d.current_player_attack(self.player)
             action = ""
             if contact_attack is None or player_attack < contact_attack:
                 breaking = set(self.juggernaut.breaking)
-                action = self.juggernaut.advance(stage8.terrain(self.floors), self.turn)
+                action = self.juggernaut.advance(stage9.terrain(self.floors), self.turn)
                 if breaking and not self.juggernaut.breaking:
                     self.construction.finish_breach(self.floors, breaking)
             if self.juggernaut.reached_surface:
@@ -704,16 +706,16 @@ class GameSession:
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
             if contact_attack is None and self.juggernaut.position != before and any(
-                point == cell for cell, _ in stage8.glyphs(self.juggernaut, self.floor[0])
+                point == cell for cell, _ in stage9.glyphs(self.juggernaut, self.floor[0])
             ):
                 contact_attack = self.juggernaut.level
             if contact_attack is not None and player_attack >= contact_attack:
                 self.player.juggernaut_defeated = True
                 if events is not None:
-                    cells = stage8.glyphs(self.juggernaut, self.floor[0])
+                    cells = stage9.glyphs(self.juggernaut, self.floor[0])
                     origin = (
                         self.juggernaut.position[0],
-                        self.juggernaut.position[1] - self.floor[0] * stage8.FLOOR_STRIDE,
+                        self.juggernaut.position[1] - self.floor[0] * stage9.FLOOR_STRIDE,
                     )
                     boss_at = origin if any(cell == origin for cell, _ in cells) else point
                     events.append(Combat(
@@ -728,7 +730,7 @@ class GameSession:
                     self.trace.commit_turn()
                 self._finish()
                 return TurnResult(True, self.message, True, floor_before, self.floor[0], events or [], move)
-            stage8.spawn_knight(self.floors, self.player, self.juggernaut, self.turn)
+            stage9.spawn_knight(self.floors, self.player, self.juggernaut, self.turn)
             if contact_attack is not None:
                 self._respawn_from_juggernaut(contact_attack, point, point_before_step, iris_events)
                 stop_repeat = True
@@ -747,7 +749,7 @@ class GameSession:
                 point_before_step,
             )
         escape_origin = (self.floor[0], (self.player.x, self.player.y))
-        if self.stage_num in (7, 8) and engine.stage56.take_iris_ration(self.player):
+        if self.stage_num in (7, 9) and engine.stage56.take_iris_ration(self.player):
             # Iris hands over a ration immediately in the later stages.
             self.player.lp = d.IRIS_RATION_LP
             stop_repeat = True
@@ -846,7 +848,7 @@ class GameSession:
         index = self.floor[0]
         current = self.floors[index]
         contact_key = (index, -1, -1)
-        destination = stage8.respawn_destination(
+        destination = stage9.respawn_destination(
             current, index, self.juggernaut, self.checkpoint[0],
             player.last_contact_monster == contact_key,
         )

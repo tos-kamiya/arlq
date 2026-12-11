@@ -148,11 +148,11 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
     )
     general.add_argument(
         "--stage", action="store", type=int, default=0,
-        help="Stage (1 through 7, or 8 for the prototype).",
+        help="Stage (1 through 7, 8 for the tutorial prototype, or 9 for the prototype).",
     )
     general.add_argument(
         "--seed", action="store",
-        help="Seed value or seed string. Use an integer with --stage 8.",
+        help="Seed value or seed string. Use an integer with --stage 9.",
     )
     g = general.add_mutually_exclusive_group()
     g.add_argument("-T", "--large-torch", action="store_true", help="Large torch (Large FOV).")
@@ -271,7 +271,7 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
     set_language(args.lang)
 
     if args.stage != 0 and args.stage not in d.PLAYABLE_STAGE_NUMBERS:
-        parser.error("--stage must be between 1 and 8")
+        parser.error("--stage must be between 1 and 9")
 
     if args.continue_trace and not args.trace_path:
         parser.error("--continue requires --trace")
@@ -355,11 +355,11 @@ def _prepare_cli_session(terminal_only=False, sprites_only=False):
                     file=sys.stderr,
                 )
             args.stage = rematch_stage
-        elif args.stage == 8 and args.seed is not None:
+        elif args.stage == 9 and args.seed is not None:
             try:
                 args.seed = int(args.seed)
             except ValueError:
-                parser.error("--stage 8 requires an integer --seed")
+                parser.error("--stage 9 requires an integer --seed")
         elif args.seed is not None:
             # Check if any conflicting flags are provided
             if any(

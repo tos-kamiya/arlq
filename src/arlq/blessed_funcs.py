@@ -377,7 +377,7 @@ class BlessedUI(BlessedSettingsMixin):
             for y, row in enumerate(field) for x in range(len(row))
         }
 
-        vertical_stairs = stage_num in (7, 8)
+        vertical_stairs = stage_num in (7, 9)
         visible_barricades = []
         for y, row in enumerate(field):
             for x, cell in enumerate(row):
@@ -542,7 +542,7 @@ class BlessedUI(BlessedSettingsMixin):
             not floor_view
             and checkpoint is not None
             and checkpoint != (px, py)
-            and (stage_num in (7, 8) or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
+            and (stage_num in (7, 9) or field[checkpoint[1]][checkpoint[0]] not in d.STAIR_CHARS)
         ):
             put(
                 checkpoint[0],
@@ -620,7 +620,7 @@ class BlessedUI(BlessedSettingsMixin):
         member_glyphs = []
         if not floor_view:
             member_glyphs = (
-                ui_display.stage8_party_glyphs(player) if stage_num == 8
+                ui_display.stage9_party_glyphs(player) if stage_num == 9
                 else ui_display.member_glyphs(player)
             )
             occupied.add((px, py))
@@ -1017,7 +1017,7 @@ class BlessedUI(BlessedSettingsMixin):
         self.shift_direction = False
         while True:
             key = self._read_key()
-            if getattr(self, "_stage_num", 0) == 8 and str(key).lower() == "v":
+            if getattr(self, "_stage_num", 0) == 9 and str(key).lower() == "v":
                 return "v"
             if str(key).lower() == "b":
                 return "b"

@@ -1163,9 +1163,9 @@ class PygletUI(PygletSettingsMixin):
         color = COLOR_MAP[CI_GREEN]
         self._draw_field_text(pos, "+", color if visible else self._dim_color(color))
 
-    def _stage8_party_glyphs(self, player):
-        """Stage 8's party as the terminal labels it, e.g. IK3M."""
-        return ui_display.stage8_party_glyphs(player)
+    def _stage9_party_glyphs(self, player):
+        """Stage 9's party as the terminal labels it, e.g. IK3M."""
+        return ui_display.stage9_party_glyphs(player)
 
     def _draw_member(self, glyph):
         self._draw_text((glyph.x, glyph.y), glyph.char, self._tone_color("default"),
@@ -1244,9 +1244,9 @@ class PygletUI(PygletSettingsMixin):
                                          batch=self.batch, group=group),
         )
 
-    def _draw_stage8_terrain(self, field, torched, show_entities, skip_row,
+    def _draw_stage9_terrain(self, field, torched, show_entities, skip_row,
                              juggernaut_route, barricade_glyphs):
-        """Stage 8 as the terminal draws it: the Juggernaut's route as red
+        """Stage 9 as the terminal draws it: the Juggernaut's route as red
         dots, barricades (`B`), the barricade sites the Mason can build on
         as yellow dots (red on the route) and rubble (`:`)."""
         def shown(x, y):
@@ -1740,7 +1740,7 @@ class PygletUI(PygletSettingsMixin):
           dimmed above or below it, and the shared row follows the player's
           floor.
         - Draws the status bar at the bottom.
-        Stage 8's Juggernaut (`juggernaut_glyphs`), its route and the
+        Stage 9's Juggernaut (`juggernaut_glyphs`), its route and the
         barricade sites and rubble (`barricade_glyphs`) are drawn as the
         terminal draws them; `juggernaut_body` is for the sprite GUI.
         """
@@ -1950,7 +1950,7 @@ class PygletUI(PygletSettingsMixin):
                 else:
                     self._draw_loop_trail((x, y))
 
-        self._draw_stage8_terrain(field, torched, show_entities, skip_row,
+        self._draw_stage9_terrain(field, torched, show_entities, skip_row,
                                   juggernaut_route, barricade_glyphs)
 
         for entity in entities:
@@ -1989,7 +1989,7 @@ class PygletUI(PygletSettingsMixin):
                 (glyph.x, glyph.y), glyph.char, self._tone_color(glyph.tone, glyph.dim), bold=glyph.bold
             )
 
-        party_glyphs = (self._stage8_party_glyphs(player) if stage_num == 8
+        party_glyphs = (self._stage9_party_glyphs(player) if stage_num == 9
                         else ui_display.member_glyphs(player))
         drawing_entities = ui_display.entities_for_drawing(entities)
         entity_glyphs = []
@@ -2541,7 +2541,7 @@ class PygletUI(PygletSettingsMixin):
                 if symbol == pgkey.B:
                     return "b"
                 if (symbol == pgkey.V and self._path_stage_draw
-                        and self._path_stage_draw["stage_num"] == 8):
+                        and self._path_stage_draw["stage_num"] == 9):
                     return "v"
                 if symbol == pgkey.M:
                     self.map_mode = True
