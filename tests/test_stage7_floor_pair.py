@@ -27,8 +27,9 @@ def test_floor_pair_changes_only_when_the_player_leaves_it():
     assert tops == [0, 0, 1, 2, 2, 1, 0, 4, 0]
 
 
-def test_view_adds_the_other_floor_only_for_a_floor_pair_ui():
-    session = GameSession(7, seed_str="pair-view")
+@pytest.mark.parametrize("stage", [7, 9])
+def test_view_adds_the_other_floor_only_for_a_floor_pair_ui(stage):
+    session = GameSession(stage, seed_str="pair-view")
     assert "companion" not in session.view()
 
     session.floor_pair_view = True
@@ -228,3 +229,17 @@ def test_shift_moves_the_floor_pair_in_the_game_loop():
     assert pairs == [(f"1/{n}", f"2/{n}"), (f"2/{n}", f"3/{n}"),
                      (f"3/{n}", f"4/{n}"), (f"2/{n}", f"3/{n}")]
     assert all(view["player"].current_floor == 0 for view in draws)
+
+
+@pytest.mark.parametrize("offset", [0, 5])
+def test_stage9_juggernaut_on_the_shared_row_or_lower_floor(offset):
+    session = GameSession(9, seed_str="pair-juggernaut")
+    session.floor_pair_view = True
+    y = d.FIELD_HEIGHT - 1 + offset
+    session.juggernaut.position = (12, y)
+    ui = BlessedUI(_terminal(FLOOR_PAIR_TERMINAL_HEIGHT))
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        ui.draw_stage(**session.view())
+    screen = _screen(output.getvalue(), FLOOR_PAIR_TERMINAL_HEIGHT)
+    assert screen[y][12:14] == screen[y + 1][12:14] == "NN"

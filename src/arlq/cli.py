@@ -80,7 +80,7 @@ def _add_settings_arguments(group) -> None:
     )
     group.add_argument(
         "--two-floor-view", type=_on_off, metavar="on|off", default=suppress,
-        help="Stage 7: show two adjacent floors stacked "
+        help="Stages 7 and 9: show two adjacent floors stacked "
              "(the terminal UI needs at least 45 lines).",
     )
     group.add_argument(

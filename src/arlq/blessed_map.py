@@ -40,7 +40,7 @@ class BlessedMap:
         self.terminal = terminal
         self.cell_width = cell_width
         # Rows above the field drawn through this map, such as the upper
-        # floor of a Stage 7 two-floor view.
+        # floor of a two-floor view.
         self.y_offset = y_offset
 
     def __getattr__(self, name):

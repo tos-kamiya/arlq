@@ -170,7 +170,7 @@ CORE_DISC_COLOR = (150, 95, 235)
 # Stage 9's Juggernaut: one image over its 2x2 cells per facing, with its
 # glow's light layer (see dev-samples/3d-stage1/build-juggernaut.py).
 JUGGERNAUT_FACINGS = ('down', 'up', 'left', 'right')
-# The Stage 9 draw options the Pyglet frontend does not take.
+# Draw these with sprites instead of the Pyglet text renderer.
 STAGE9_DRAW_KEYS = ('juggernaut_glyphs', 'juggernaut_body', 'juggernaut_route',
                     'barricade_glyphs', 'mini_juggernauts')
 # The size of the respawn column where a Stage 9 Knight joined the party,
@@ -437,7 +437,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _knight_joins = ()
     _knight_join_draws = ()
     _knight_join_drawn = False
-    # The window's height before Stage 7's two-floor view grew it.
+    # The window's height before the two-floor view grew it.
     _floor_pair_restore_height = None
 
     def _initialize_state(self):
@@ -714,15 +714,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
 
     def draw_stage(self, *, decor=None, **kwargs):
         self._resize_redraw_pending = False
-        # Stage 9's Juggernaut and its route are drawn here, after the floor.
-        stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
-        self._juggernaut_body = stage9_draw.get('juggernaut_body')
-        self._juggernaut_glyphs = stage9_draw.get('juggernaut_glyphs') or ()
-        self._mini_juggernauts = stage9_draw.get('mini_juggernauts') or ()
-        self._juggernaut_route = stage9_draw.get('juggernaut_route') or ()
-        self._barricade_sites = tuple(
-            point for point, glyph in stage9_draw.get('barricade_glyphs') or ()
-            if glyph == '.')
         self.prepare_stage_display(kwargs.get('message'))
         player = kwargs.get('player')
         final_loss = (kwargs.get('extra_keys', False)
@@ -741,7 +732,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         field = kwargs.get('field')
         if field:
             self._set_edge_shade_field(field)
-        self._last_stage_draw = (decor, {**kwargs, **stage9_draw})
+        self._last_stage_draw = (decor, kwargs.copy())
         turn = kwargs.get('turn')
         self._player_walk_pose = (
             None if not turn or turn == self._standing_turn
@@ -812,11 +803,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         else:
             self._confetti_cell = None
             self._confetti_since = None
-        result = super().draw_stage(decor=decor, **kwargs)
-        # Redrawn as it is when the mouse path changes.
-        if self._path_stage_draw is not None:
-            self._path_stage_draw.update(stage9_draw)
-        return result
+        return super().draw_stage(decor=decor, **kwargs)
 
     def _draw_text(
         self,
@@ -1610,7 +1597,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return height if height > self.window_height else None
 
     def _set_floor_pair_window(self, enabled):
-        """Two floors (or one) in the window. Stage 7's first two-floor frame
+        """Two floors (or one) in the window. The first two-floor frame
         grows the window to two floors' height; two floors then fit into it
         by scale, also after the player resizes it."""
         if enabled == self._floor_pair_window:
@@ -1634,20 +1621,34 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self.window.dispatch_events()
             self._on_window_resize(*self.window.get_size())
 
+    def _draw_floor_overlays(self, kwargs):
+        self._draw_juggernaut_route(kwargs.get('field'), kwargs.get('skip_row'))
+        self._draw_barricade_sites(kwargs.get('torched'), kwargs.get('show_entities'),
+                                   kwargs.get('skip_row'))
+        if self._juggernaut_body is not None and self._juggernaut_images:
+            # The shared row also belongs to the main floor. Draw the body once.
+            if not any(pos[1] == kwargs.get('skip_row') for pos, _ in self._juggernaut_glyphs):
+                self._draw_juggernaut(*self._juggernaut_body)
+        elif self._mini_juggernauts and self._mini_juggernaut_images:
+            for pos, facing in self._mini_juggernauts:
+                if pos[1] != kwargs.get('skip_row'):
+                    self._draw_mini_juggernaut(pos, facing)
+        elif self._juggernaut_glyphs:
+            self._draw_juggernaut_glyphs(kwargs.get('skip_row'))
+
     def _draw_floor_view(self, **kwargs):
+        # Stage 9's Juggernaut and its route are drawn here, after the floor.
+        stage9_draw = {key: kwargs.pop(key) for key in STAGE9_DRAW_KEYS if key in kwargs}
+        self._juggernaut_body = stage9_draw.get('juggernaut_body')
+        self._juggernaut_glyphs = stage9_draw.get('juggernaut_glyphs') or ()
+        self._mini_juggernauts = stage9_draw.get('mini_juggernauts') or ()
+        self._juggernaut_route = stage9_draw.get('juggernaut_route') or ()
+        self._barricade_sites = tuple(
+            point for point, glyph in stage9_draw.get('barricade_glyphs') or ()
+            if glyph == '.')
         if not self._drawing_companion:
             result = super()._draw_floor_view(**kwargs)
-            self._draw_juggernaut_route(kwargs.get('field'), kwargs.get('skip_row'))
-            self._draw_barricade_sites(kwargs.get('torched'), kwargs.get('show_entities'),
-                                       kwargs.get('skip_row'))
-            if self._juggernaut_body is not None and self._juggernaut_images:
-                self._draw_juggernaut(*self._juggernaut_body)
-            elif self._mini_juggernauts and self._mini_juggernaut_images:
-                for pos, facing in self._mini_juggernauts:
-                    if pos[1] != kwargs.get('skip_row'):
-                        self._draw_mini_juggernaut(pos, facing)
-            elif self._juggernaut_glyphs:
-                self._draw_juggernaut_glyphs(kwargs.get('skip_row'))
+            self._draw_floor_overlays(kwargs)
             return result
         # The other floor of the pair: its own terrain decorations, view and
         # depth, and none of the player's surroundings. Its deferred floor
@@ -1670,6 +1671,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._set_edge_shade_field(kwargs['field'])
         try:
             result = super()._draw_floor_view(**kwargs)
+            self._draw_floor_overlays(kwargs)
             self._draw_field_layers()
             if dimmed:
                 self._draw_floor_pair_dim(kwargs.get('skip_row'))

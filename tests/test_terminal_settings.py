@@ -48,7 +48,7 @@ def test_terminal_settings_rows_match_the_gui(monkeypatch, tmp_path, capsys):
     output = capsys.readouterr().out
     for y, label in enumerate([
         "> Interface scale *", "  Movement repeat interval *", "  Automatic repeat stop *",
-        "  Two-floor view (Stage 7)", "  Field of view", "  Sprite display settings",
+        "  Two-floor view (Stages 7 and 9)", "  Field of view", "  Sprite display settings",
         "  Gamepad button settings *", "  Reset all settings to defaults",
     ], start=4):
         assert f"<4,{y}>{label}" in output

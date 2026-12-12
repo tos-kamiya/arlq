@@ -133,7 +133,7 @@ class GameSession:
         self.turn = 0
         self.message = stage_start_message(self.stage_num)
         self._iris_intro_pending = stage_num == 7
-        # Stage 7 two-floor view (presentation only, never traced). A UI that
+        # Two-floor view (presentation only, never traced). A UI that
         # can stack two floors sets floor_pair_view; see
         # docs/stage7-two-floor-view-spec.md.
         self.floor_pair_view = False
@@ -155,7 +155,7 @@ class GameSession:
         return self._pair_top
 
     def shows_floor_pairs(self) -> bool:
-        return self.floor_pair_view and self.stage_num == 7 and len(self.floors) > 1
+        return self.floor_pair_view and self.stage_num in d.SEAM_STAGES and len(self.floors) > 1
 
     def shift_floor_pair(self, dy: int) -> None:
         """Show the pair one floor up or down (Shift+Up/Down). A pair that

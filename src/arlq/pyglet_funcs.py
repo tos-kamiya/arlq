@@ -195,7 +195,7 @@ CELL_SIZE_X = 13
 FONT_WIDTH_RATIO = 0.95
 FONT_HEIGHT_RATIO = 0.87
 MESSAGE_FONT_SIZE_SCALE = 0.95
-# Stage 7 two-floor view: two floors share one row; the floor the player is
+# Two-floor view: two floors share one row; the floor the player is
 # not on is drawn at this brightness.
 FLOOR_PAIR_FIELD_ROWS = 2 * d.FIELD_HEIGHT - 1
 FLOOR_PAIR_DIM = 0.55
@@ -329,7 +329,7 @@ class PygletUI(PygletSettingsMixin):
     supports_floor_transition = False
     two_floor_view_enabled = DEFAULT_TWO_FLOOR_VIEW_ENABLED
     field_of_view = DEFAULT_FIELD_OF_VIEW
-    # Stage 7 two-floor view (docs/stage7-two-floor-view-spec.md): whether
+    # Two-floor view (docs/stage7-two-floor-view-spec.md): whether
     # the window is tall enough for two floors, the rows field drawing is
     # moved down by (for the lower floor and the status bar), and whether
     # colors are dimmed (for the floor the player is not on).
@@ -1249,7 +1249,7 @@ class PygletUI(PygletSettingsMixin):
     def _draw_stage9_terrain(self, field, torched, show_entities, skip_row,
                              juggernaut_route, barricade_glyphs):
         """Stage 9 as the terminal draws it: the Juggernaut's route as red
-        dots, barricades (`B`), the barricade sites the Mason can build on
+        dots, barricades, the barricade sites the Mason can build on
         as yellow dots (red on the route) and rubble (`:`)."""
         def shown(x, y):
             return (y != skip_row and 0 <= y < len(field) and 0 <= x < len(field[y]))
@@ -1276,7 +1276,7 @@ class PygletUI(PygletSettingsMixin):
             for x in self._field_draw_columns(len(row)):
                 if (row[x] == d.CHAR_BARRICADE and shown(x, y)
                         and (show_entities or torched[y][x])):
-                    self._draw_field_text((x, y), d.CHAR_BARRICADE, COLOR_MAP[CI_YELLOW])
+                    self._draw_field_text((x, y), d.BARRICADE_GLYPH, COLOR_MAP[CI_YELLOW])
 
     def draw_combat_effect(self, pos, won: bool) -> None:
         seconds = self.combat_effect_seconds
@@ -1776,7 +1776,7 @@ class PygletUI(PygletSettingsMixin):
         `respawn_glows` are not drawn here):
         - Clears the screen.
         - Draws the field and its cells, with the player and entities. With
-          `companion`, the other floor of a Stage 7 two-floor view is drawn
+          `companion`, the other floor of a two-floor view is drawn
           dimmed above or below it, and the shared row follows the player's
           floor.
         - Draws the status bar at the bottom.
@@ -2974,7 +2974,7 @@ class PygletUI(PygletSettingsMixin):
             int: The selected stage number (1, 2, ...), or 0 if "Quit" is chosen.
         """
         assert len(stage_numbers) <= 9
-        # Back to a one-floor window after a Stage 7 two-floor view.
+        # Back to a one-floor window after a two-floor view.
         self._leave_floor_pair_view()
 
         options = [tr("[q]uit")]

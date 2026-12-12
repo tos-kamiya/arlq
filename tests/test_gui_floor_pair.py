@@ -248,3 +248,31 @@ def test_sprite_seam_stair_stays_in_its_cell_below_the_upper_floor():
     # signature: ('terrain-cell', x, y, id(image), bottom, scale_x, scale_y, ...)
     assert drawn[0][6] == pytest.approx((1 + overhang) * ui.cell_size_y / 60)
     assert drawn[1][6] == pytest.approx(ui.cell_size_y / round(60 / (1 + overhang)))
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 5])
+def test_stage9_sprite_draws_one_body_across_both_floors(offset, monkeypatch):
+    from arlq.sprites.sprite_funcs import SpriteUI
+
+    session = GameSession(9, seed_str="pair-sprite")
+    session.floor_pair_view = True
+    session.juggernaut.position = (12, SHARED + offset)
+    ui = SpriteUI.__new__(SpriteUI)
+    ui._initialize_state()
+    ui._edge_shade_bounds = ui._edge_shade_image = None
+    ui._juggernaut_images = {"up": object()}
+    bodies = []
+    ui._draw_juggernaut = lambda pos, facing: bodies.append((pos[0], pos[1] + ui._origin_rows))
+    ui._draw_juggernaut_route = lambda *args: None
+    ui._draw_barricade_sites = lambda *args: None
+    ui._draw_field_layers = lambda: None
+    ui._set_edge_shade_field = lambda field: None
+    monkeypatch.setattr(PygletUI, "_draw_floor_view", lambda self, **kwargs: None)
+    view = session.view()
+    ui._drawing_companion = True
+    ui._origin_rows = SHARED
+    ui._draw_floor_view(**view["companion"], skip_row=0)
+    ui._drawing_companion = False
+    ui._origin_rows = 0
+    ui._draw_floor_view(**view)
+    assert bodies == [session.juggernaut.position]

@@ -105,7 +105,7 @@ class BlessedSettingsMixin:
                  f"<  {tr('No repeat') if repeat is None else format(repeat, '.1f') + 's'}  >"),
                 (tr("Automatic repeat stop") + " *",
                  f"<  {_on_off(values['auto_repeat_stop_enabled'])}  >"),
-                (tr("Two-floor view (Stage 7)"),
+                (tr("Two-floor view (Stages 7 and 9)"),
                  f"<  {_on_off(values['two_floor_view_enabled'])}  >"),
                 (tr("Field of view"),
                  f"<  {field_of_view_label(values['field_of_view'])}  >"),

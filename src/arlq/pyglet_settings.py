@@ -120,7 +120,7 @@ class PygletSettingsMixin:
                     f"<  {tr('On') if auto_repeat_stop_enabled else tr('Off')}  >",
                 ),
                 "two_floor": (
-                    tr("Two-floor view (Stage 7)"),
+                    tr("Two-floor view (Stages 7 and 9)"),
                     f"<  {tr('On') if two_floor_enabled else tr('Off')}  >",
                 ),
                 "fov": (

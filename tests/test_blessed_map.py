@@ -215,7 +215,7 @@ def test_marksman_arrows_cover_construction_sites_but_barricades_cover_arrows():
     )
 
     assert 0 <= output.find("<3,2>.") < output.find("<3,2>-")
-    assert 0 <= output.find("<4,2>-") < output.find("<4,2>B")
+    assert 0 <= output.find("<4,2>-") < output.find("<4,2>\\")
 
 
 def test_stage7_shard_count_precedes_party_and_message_in_terminal():

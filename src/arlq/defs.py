@@ -262,6 +262,7 @@ CHAR_WALL: str = "#"
 # Internal identity only; renderers show this as the ordinary wall glyph.
 CHAR_GOLEM_WALL: str = "G"
 CHAR_BARRICADE: str = "B"
+BARRICADE_GLYPH: str = "\\"
 WALL_CHARS = (CHAR_WALL, CHAR_GOLEM_WALL, CHAR_BARRICADE)
 CHAR_FLOOR: str = " "
 # Bridgehead terrain: passable by the player, blocked to everything else.

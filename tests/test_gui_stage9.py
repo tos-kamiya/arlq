@@ -62,7 +62,7 @@ def test_route_sites_rubble_and_barricades_are_drawn():
 
     assert sorted(dots) == [((1, 0), "juggernaut_route"), ((2, 0), "barricade_site"),
                             ((4, 1), "barricade_site")]
-    assert sorted(texts) == [((3, 0), stage9.RUBBLE), ((5, 2), d.CHAR_BARRICADE)]
+    assert sorted(texts) == [((3, 0), stage9.RUBBLE), ((5, 2), "\\")]
 
 
 def test_the_party_is_labelled_with_the_knights_count_as_in_the_terminal():

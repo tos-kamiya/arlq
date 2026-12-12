@@ -111,7 +111,7 @@ def auto_repeat_stop_enabled(settings: dict) -> bool:
 
 
 def two_floor_view_enabled(settings: dict) -> bool:
-    """Stage 7: show the player's floor and an adjacent one stacked."""
+    """Stages 7 and 9: show the player's floor and an adjacent one stacked."""
     value = settings.get("two_floor_view_enabled", DEFAULT_TWO_FLOOR_VIEW_ENABLED)
     return value if isinstance(value, bool) else DEFAULT_TWO_FLOOR_VIEW_ENABLED
 

@@ -161,13 +161,13 @@ This mode requires at least 154 columns by
 status messages retain their normal text size. Braille effects use two characters
 per map cell for finer horizontal detail. The mode stays fixed for the entire run.
 
-With `Two-floor view (Stage 7)` turned on (see `Settings`), Stage 7 shows two
+With `Two-floor view (Stages 7 and 9)` turned on (see `Settings`), Stages 7 and 9 show two
 adjacent floors, one above the other, joined at the row they share. The floor you
 are not on is dimmed, and the shared row shows your current floor's side of it.
 The pair changes only when you move to a floor outside it. Shift+Up/Down (Shift+W/S
 in `arlq-cli`) moves the pair one floor; a pair that holds your floor stays, and
 any other pair is shown until your next move. This view needs a
-terminal of at least 45 lines; until it is that tall, the Stage 7 screen asks you
+terminal of at least 45 lines; until it is that tall, the game screen asks you
 to resize it (Esc or `q` still quits). Menus and the other stages still need only 24 lines.
 
 ### Sprite GUI version: `arlq-sprites`
@@ -236,7 +236,7 @@ still be saved for use in another mode.
 | `Interface scale` | `--scale FACTOR` | GUI display scale (`0.5` to `4.0`; default `1.0`). The settings screen selects it in 25% steps. In `arlq`, the scale sets the row height and the width of a map cell is measured from Courier Prime. |
 | `Movement repeat interval` | `--key-repeat-interval SECONDS` | GUI movement repeat delay and interval while a direction is held (`0.1` to `1.0` seconds). `none` (`No repeat`, the default) disables it. |
 | `Automatic repeat stop` | `--auto-repeat-stop on\|off` | Stops held movement near known hazards and visible entities (default: On). |
-| `Two-floor view (Stage 7)` | `--two-floor-view on\|off` | Shows two adjacent Stage 7 floors stacked (default: Off). Works in all modes. `arlq` and `arlq-sprites` make the window taller during Stage 7 (`arlq` shows one floor when that does not fit on the screen; `arlq-sprites` shrinks the scale to fit, and in full screen); `arlq-cli` needs at least 45 lines. |
+| `Two-floor view (Stages 7 and 9)` | `--two-floor-view on\|off` | Shows two adjacent floors stacked in Stages 7 and 9 (default: Off). Works in all modes. `arlq` and `arlq-sprites` make the window taller during Stages 7 and 9 (`arlq` shows one floor when that does not fit on the screen; `arlq-sprites` shrinks the scale to fit, and in full screen); `arlq-cli` needs at least 45 lines. |
 | `Field of view` | `-t` / `-T` | Sets the field-of-view size to `Small`, `Normal` (default), or `Large`. Works in all modes. Ignored when replaying a trace or a versioned seed string. |
 | `Sprite display settings ->` | | Opens the submenu below. |
 | `Gamepad button settings ->` | | Opens the submenu below. |
@@ -507,13 +507,13 @@ The monsters `e`, `f`, `i`, `m`, `X`, and `V'` each appear on one of floors 2–
 
 ### Stage 8: Lab Containment
 
-Stage 8 is a tutorial that introduces the Mason and the Juggernaut. The stage is an underground research facility where two experimental creatures (`N`) are kept in a cage. As the stage begins, an experimental device runs out of control and explodes, breaking the cage open in two places. Before the creatures escape, meet the Mason (`M`) nearby and seal the openings with barricades (`B`). The stage is lost if a creature reaches the north (the top of the screen) or your LP runs out.
+Stage 8 is a tutorial that introduces the Mason and the Juggernaut. The stage is an underground research facility where two experimental creatures (`N`) are kept in a cage. As the stage begins, an experimental device runs out of control and explodes, breaking the cage open in two places. Before the creatures escape, meet the Mason (`M`) nearby and seal the openings with barricades (`\`). The stage is lost if a creature reaches the north (the top of the screen) or your LP runs out.
 
 #### Party members
 
 | Display & Profession | Ability |
 | --- | --- |
-| **M** Mason | While in your party, stepping onto an opening (`.`) builds a barricade (`B`), and stepping onto it again removes it. Barricades block movement like walls. |
+| **M** Mason | While in your party, stepping onto an opening (`.`) builds a barricade (`\`), and stepping onto it again removes it. Barricades block movement like walls. |
 
 #### Monsters
 
@@ -534,7 +534,7 @@ Red dots on each floor show the Juggernaut's forecast route, but the display sto
 The party is shown with its Knights (`K`) grouped together, for example `@IK3M`.
 Iris.v3 (`I`) and the Mason (`M`) are in your party from the start.
 
-Every other cell along the room boundaries can hold a barricade. With the Mason in your party, stepping onto such a cell builds a barricade (`B`), and stepping onto it again removes it.
+Every other cell along the room boundaries can hold a barricade. With the Mason in your party, stepping onto such a cell builds a barricade (`\`), and stepping onto it again removes it.
 
 #### Party members
 

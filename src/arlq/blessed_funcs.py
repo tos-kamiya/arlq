@@ -36,7 +36,7 @@ from .treasure_particles import (
 MIN_TERMINAL_WIDTH = 80
 WIDE_TERMINAL_WIDTH = d.FIELD_WIDTH * 2 + d.FIELD_SIDEBAR_GAP + 2
 MIN_TERMINAL_HEIGHT = 24
-# Stage 7 stacks two floors that share one row, above the two status rows.
+# Stages 7 and 9 stack two floors that share one row, above the two status rows.
 FLOOR_PAIR_FIELD_HEIGHT = 2 * d.FIELD_HEIGHT - 1
 FLOOR_PAIR_TERMINAL_HEIGHT = FLOOR_PAIR_FIELD_HEIGHT + 2
 TERMINAL_SIZE_MESSAGE = "Please resize the terminal to at least 80x24."
@@ -62,13 +62,13 @@ class BlessedUI(BlessedSettingsMixin):
     two_floor_view_enabled = False
     field_of_view = DEFAULT_FIELD_OF_VIEW
     # Rows above the player's floor, and rows of field shown above the
-    # status bar: two floors in a tall enough Stage 7 terminal.
+    # status bar: two floors in a tall enough terminal.
     _map_y_offset = 0
     _field_rows = d.FIELD_HEIGHT
     # Redraws the last full screen (the stage or a menu) after the terminal
     # was too small.
     _redraw_screen = None
-    # Whether that screen needs the rows of a Stage 7 two-floor view.
+    # Whether that screen needs the rows of a two-floor view.
     _screen_needs_floor_pair_rows = False
     _quit_key_pending = False
 
@@ -174,7 +174,7 @@ class BlessedUI(BlessedSettingsMixin):
 
     def _show_screen(self, text: str) -> None:
         """Print a full screen and keep it for redrawing after a resize.
-        Only the Stage 7 two-floor screen needs more than 24 lines."""
+        Only the two-floor screen needs more than 24 lines."""
         self._redraw_screen = lambda: print(text, end="", flush=True)
         self._screen_needs_floor_pair_rows = False
         if not self._wait_for_terminal_size():
@@ -294,7 +294,7 @@ class BlessedUI(BlessedSettingsMixin):
         label_row: Optional[int] = None,
         sidebar: bool = True,
     ) -> str:
-        """Draw one floor. For a Stage 7 two-floor view, the floor the player
+        """Draw one floor. For a two-floor view, the floor the player
         is not on is drawn first, dimmed and without its shared row
         (skip_row), and the player's floor over it without clearing."""
         output = [self.term.home + self.term.clear] if clear else []
@@ -563,7 +563,7 @@ class BlessedUI(BlessedSettingsMixin):
                     put(x, y, char, "red", bold=True, bg=cell_background(x, y))
 
         for x, y in visible_barricades:
-            put(x, y, d.CHAR_BARRICADE, "yellow", bg=cell_background(x, y))
+            put(x, y, d.BARRICADE_GLYPH, "yellow", bg=cell_background(x, y))
 
         player_attack = d.current_player_attack(player)
         party_tones = ui_display.stage_party_tones(entities, known_types, player_attack, stage_num)
@@ -924,7 +924,8 @@ class BlessedUI(BlessedSettingsMixin):
             view.get("stage_roster"), True, view.get("floor_label"),
             None, view.get("loop_trail_markers"), view.get("d_gates"),
             None, view.get("decor"), view.get("target_floors"),
-            view.get("dim_trail_markers"),
+            view.get("dim_trail_markers"), view.get("juggernaut_glyphs", ()),
+            view.get("barricade_glyphs", ()), view.get("juggernaut_route", ()),
         )
 
     def draw_combat_effect(self, pos, won: bool) -> None:
