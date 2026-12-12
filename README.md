@@ -196,6 +196,8 @@ window width fits the field.
 The player's position in the attack-power ranking moves vertically to make room
 for more monsters.
 
+A soft, warm light follows the player across the visible floor.
+
 **Player**: The sprite changes when the player's sword is one obtained from a
 Chimera or Rare Chimera. The LP gauge
 appears just above the player, as in a fighting game. The disc under the player

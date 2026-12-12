@@ -467,6 +467,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._horizontal_scroll_px = 0
         self._floor_tiles = None
         self._floor_backdrops = {}
+        self._player_light_image = None
         self._use_floor_backdrop = False
         self._floor_backdrop_pending = False
         self._edge_shade_pending = False
@@ -1930,7 +1931,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _retain_drawable(self, signature):
         return signature[0] in {
             'tile', 'floor-copy', 'floor-backdrop', 'terrain-cell',
-            'wall-cell', 'barrier-cell', 'edge-shade',
+            'wall-cell', 'barrier-cell', 'edge-shade', 'player-light',
         }
 
     def _draw_object(self, signature, factory):
@@ -1969,6 +1970,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if self._edge_shade_pending:
             self._edge_shade_pending = False
             self._draw_edge_shade()
+            self._draw_player_light()
 
     def _progress_mark_group(self):
         return self._text_overlay_group

@@ -31,6 +31,9 @@ from .sprite_images import (
     EDGE_FLOOR_END_FADE,
     EDGE_FLOOR_SIDE_FADE,
     EDGE_FLOOR_TEXELS_PER_CELL,
+    PLAYER_LIGHT_RX,
+    PLAYER_LIGHT_RY,
+    player_light_image,
     edge_floor_bounds,
     edge_floor_shade_data,
 )
@@ -884,26 +887,56 @@ class SpriteTerrainMixin:
 
     def _draw_edge_shade(self):
         """Multiply only the floor near the outer walls by the smooth edge fade."""
-        image = self._get_edge_shade_image()
+        self._draw_floor_strips('edge-shade', self._get_edge_shade_image(),
+                                self._edge_shade_strips(), 0, 0, pyglet.gl.GL_ZERO)
+
+    def _player_light_strips(self, left, top):
+        """Clip each row of the light to contiguous runs of visible cells."""
+        texels = EDGE_FLOOR_TEXELS_PER_CELL
+        width = 2 * PLAYER_LIGHT_RX + 1
+        for row in range(2 * PLAYER_LIGHT_RY + 1):
+            start = None
+            for col in range(width + 1):
+                if col < width and self._in_view((left + col, top + row)):
+                    if start is None:
+                        start = col
+                elif start is not None:
+                    yield start * texels, row * texels, (col - start) * texels, texels
+                    start = None
+
+    def _draw_player_light(self):
+        if self.map_mode or self._drawing_companion or self._player_cell is None:
+            return
+        if self._player_light_image is None:
+            self._player_light_image = player_light_image().get_texture()
+        x, y = self._player_cell
+        left, top = x - PLAYER_LIGHT_RX, y - PLAYER_LIGHT_RY
+        self._draw_floor_strips('player-light', self._player_light_image,
+                                self._player_light_strips(left, top), left, top, pyglet.gl.GL_ONE)
+
+    def _draw_floor_strips(self, kind, image, strips, x, y, blend_dest):
+        # DST_COLOR multiplies the floor by the texture. ONE adds the original
+        # floor back for the light, preserving the stone texture and dark edges.
         texels = EDGE_FLOOR_TEXELS_PER_CELL
         scale_x = self.cell_size_x / texels
         scale_y = self.cell_size_y / texels
-        origin_x = self._field_col_x(0)
-        for col, row, width, height in self._edge_shade_strips():
+        origin_x = self._field_col_x(x)
+        origin_y = self._draw_top - y * self.cell_size_y
+        for col, row, width, height in strips:
             if width <= 0 or height <= 0:
                 continue
             left = origin_x + col * scale_x
-            bottom = self._draw_top - (row + height) * scale_y
+            bottom = origin_y - (row + height) * scale_y
             # Texture rows run bottom-up; the shade data was laid out top-down.
             region = (col, image.height - row - height, width, height)
-            signature = ('edge-shade', id(image), region, bottom, scale_x, scale_y,
+            signature = (kind, id(image), region, bottom, scale_x, scale_y,
                          id(self._edge_shade_group))
             sprite = self._draw_bounded_object(
                 left, width * scale_x, signature,
                 lambda region=region, left=left, bottom=bottom: pyglet.sprite.Sprite(
                     image.get_region(*region), x=left, y=bottom, batch=self.batch,
                     group=self._edge_shade_group,
-                    blend_src=pyglet.gl.GL_DST_COLOR, blend_dest=pyglet.gl.GL_ZERO,
+                    blend_src=pyglet.gl.GL_DST_COLOR, blend_dest=blend_dest,
                 ),
             )
             if sprite is not None and sprite.x != left:

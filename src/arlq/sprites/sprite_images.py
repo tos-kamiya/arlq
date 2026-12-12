@@ -326,6 +326,25 @@ def edge_floor_shade(cx, cy, width, height, bounds=None):
     return min(side, end)
 
 
+PLAYER_LIGHT_RX = 5
+PLAYER_LIGHT_RY = 3
+
+
+def player_light_image():
+    """Warm RGB gains for the floor, peaking at 15% under the player's feet."""
+    width = (2 * PLAYER_LIGHT_RX + 1) * EDGE_FLOOR_TEXELS_PER_CELL
+    height = (2 * PLAYER_LIGHT_RY + 1) * EDGE_FLOOR_TEXELS_PER_CELL
+    pixels = bytearray()
+    for y in range(height):
+        dy = (y + .5 - height / 2) / (PLAYER_LIGHT_RY * EDGE_FLOOR_TEXELS_PER_CELL)
+        for x in range(width):
+            dx = (x + .5 - width / 2) / (PLAYER_LIGHT_RX * EDGE_FLOOR_TEXELS_PER_CELL)
+            r = min(1, math.hypot(dx, dy))
+            gain = (1 - r) ** 2 * (1 + 2 * r)
+            pixels.extend((round(38 * gain), round(33 * gain), round(26 * gain), 255))
+    return pyglet.image.ImageData(width, height, 'RGBA', bytes(pixels))
+
+
 def edge_floor_shade_data(width, height, texels=EDGE_FLOOR_TEXELS_PER_CELL, bounds=None):
     """Top-down RGBA bytes of the field's edge shade, sampled at texel centers."""
     # The shade is the minimum of a per-column and a per-row fade.

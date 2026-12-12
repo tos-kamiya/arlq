@@ -3234,3 +3234,31 @@ def test_stage7_win_faces_camera_and_confetti_needs_iris_v2_nearby(sprite_ui, mo
     assert ui._confetti_cell is None
     assert ui._player_facing == 'left'
 
+
+
+def test_player_light_falls_off_from_warm_center():
+    image = sprite_images.player_light_image()
+    data = image.get_data('RGBA', image.width * 4)
+    center = (image.height // 2 * image.width + image.width // 2) * 4
+    assert tuple(data[center:center + 3]) == (38, 33, 26)
+    step = sprite_images.EDGE_FLOOR_TEXELS_PER_CELL * 4
+    assert data[center] > data[center + 2 * step] > data[center + 4 * step] > 0
+    assert data[center + 5 * step] == 0
+
+
+def test_player_light_clips_to_view_and_tracks_camera(cached_floor_ui):
+    ui = edge_shade_ui(cached_floor_ui, 26)
+    ui._player_light_image = ui._edge_shade_image
+    ui._player_cell = (2, 0)
+    ui._cur_torched = [[0, 1, 1, 0, 1], [0] * 5]
+    ui._draw_player_light()
+    assert [(obj.x, obj.y, obj.image.width * obj.scale_x) for obj in ui._drawables] == [
+        (0, 460, 52), (78, 460, 26)]
+    assert all(obj.blend_dest == pyglet.gl.GL_ONE for obj in ui._drawables)
+    ui._drawables.clear()
+    ui._drawing_companion = True
+    ui._draw_player_light()
+    ui._drawing_companion = False
+    ui.map_mode = True
+    ui._draw_player_light()
+    assert not ui._drawables
