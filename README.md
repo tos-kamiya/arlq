@@ -148,27 +148,30 @@ for map symbols, status statistics and shard count, the right-side strength
 column, short status popups, and the progress and floor overlays.
 Menus, dialogue, and the message log use the system's monospace font.
 
+### Switching floors and two-floor view
+
+In multi-floor stages, use Shift+Up/Down in either GUI or Shift+W/S in `arlq-cli` to inspect another floor. In single-floor view, moving returns you to your own floor.
+
+Turn on `Two-floor view (Stages 7 and 9)` in Settings to stack two adjacent floors. The other floor is dimmed. The shared row shows your current floor’s side of the boundary.
+
+- Moving between the two displayed floors keeps the same pair on screen. For example, if you’re viewing floors 1 and 2, moving from floor 2 to floor 3 switches the view to floors 2 and 3.
+- Use the same keys to shift the view one floor at a time. A pair that includes your floor stays on screen. Any other pair remains visible until your next move.
+
 ### Terminal version: `arlq-cli`
 
-The terminal must be at least 80 columns by 24 lines.
-If the terminal is too small, the resize prompt draws a frame at the required
-size. A missing right edge means more columns are needed, and a missing bottom
-edge means more lines are needed.
-Run `arlq-cli --wide` to display the map using two terminal columns per cell.
-The strength column, progress marks, and floor label use normal-width text.
-This mode requires at least 154 columns by
-24 lines and **a terminal font that supports fullwidth characters**. Dialogue and
+Minimum terminal sizes in columns × lines
+
+| Mode | Menus and single-floor view | Two-floor view |
+| --- | --- | --- |
+| `arlq-cli` | 80 × 24 | 80 × 45 |
+| `arlq-cli --wide` | 154 × 24 | 154 × 45 |
+
+If the terminal is too small, the resize prompt draws a frame at the required size. A missing right edge means you need more columns. A missing bottom edge means you need more lines. Esc or `q` still quits.
+
+Run `arlq-cli --wide` to display the map using two terminal columns per cell. Use **a terminal font that supports fullwidth characters**. The strength column, progress marks, and floor label use normal-width text.
+Dialogue and
 status messages retain their normal text size. Braille effects use two characters
 per map cell for finer horizontal detail. The mode stays fixed for the entire run.
-
-With `Two-floor view (Stages 7 and 9)` turned on (see `Settings`), Stages 7 and 9 show two
-adjacent floors, one above the other, joined at the row they share. The floor you
-are not on is dimmed, and the shared row shows your current floor's side of it.
-The pair changes only when you move to a floor outside it. Shift+Up/Down (Shift+W/S
-in `arlq-cli`) moves the pair one floor; a pair that holds your floor stays, and
-any other pair is shown until your next move. This view needs a
-terminal of at least 45 lines; until it is that tall, the game screen asks you
-to resize it (Esc or `q` still quits). Menus and the other stages still need only 24 lines.
 
 ### Sprite GUI version: `arlq-sprites`
 
@@ -283,7 +286,7 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
   | Feature | Description |
   | --- | --- |
   | Movement repeat | Holding a direction repeats movement when enabled. Automatic stopping is on by default before known hazards and visible entities, and after some special movement; release and press the direction again to resume. Change it in `Settings`, or with `--auto-repeat-stop off` for one run. |
-  | Reachable area preview | Press `F` to highlight explored cells reachable with your remaining LP. A gamepad button can show the preview while held or toggle it. While viewing the preview, Up or Down inspects another floor in Stages 3–7; moving closes the keyboard preview. Unexplored cells and routes remain hidden. The estimate avoids displayed entities and stairs, does not break walls or count LP recovery, and excludes Marksman and Ivy damage, so actual reach may differ. |
+  | Reachable area preview | Press `F` to highlight explored cells reachable with your remaining LP. A gamepad button can show the preview while held or toggle it. While viewing the preview, Up or Down inspects another floor in multi-floor stages. Moving closes the keyboard preview. Unexplored cells and routes remain hidden. The estimate avoids displayed entities and stairs, does not break walls or count LP recovery, and excludes Marksman and Ivy damage, so actual reach may differ. |
 
 * **Monsters**
 
@@ -346,7 +349,7 @@ Note on the Loop Fairy: The destination becomes the new anchor, and subsequent r
 
 In addition to the monsters from Stage 1 except for Dragon, the following appear:
 
-Stage 2 also features empowered Bison (`b'`). Stage 6 has Bison and Buffalo variants in Stage 6.
+Stage 2 also features empowered Bison (`b'`). Stages 6 and 9 feature Bison (`b`) and Buffalo (`B`).
 
 | Display & Name      | Description                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -370,7 +373,7 @@ appear.
 The HUD shows the current floor and the stage's progress marks (see
 "Reading the stage progress marks" under "Screen and controls").
 Use Shift+Up/Down in the GUI
-or Shift+W/S in `arlq-cli` to inspect another floor (also available in Stages 4–7). Unexplored areas remain
+or Shift+W/S in `arlq-cli` to inspect another floor. Unexplored areas remain
 hidden; moving returns the display to the player's floor.
 
 #### Monsters
@@ -527,14 +530,14 @@ Stage 9 is a four-floor dungeon. The vanguard sent against the Juggernaut (`N`) 
 
 The Juggernaut is a 2×2 block of `N` cells with an attack power of 500. It starts moving a while after the stage begins. If it breaks through the north edge of 1F to the surface, the game is over. Defeat the Juggernaut to clear the stage. No treasure appears.
 The Juggernaut breaks columns and the bridgehead. A destroyed bridgehead no longer restores LP or refills rations.
-Red dots on each floor show the Juggernaut's forecast route, but the display stops at any room you have never seen.
+Red dots on each floor show the Juggernaut's forecast route, but the display stops at any room you have never seen. Two-floor view lets you watch the Juggernaut and its forecast route on the adjacent floor while you build barricades.
 
 > The Juggernaut plans its route one room at a time. It goes north when it can, otherwise to an open room on either side (not the one it just left), and otherwise breaks through the wall to the north. Within a room it takes the quickest route, counting the time spent breaking walls and Golem fragments.
 
 The party is shown with its Knights (`K`) grouped together, for example `@IK3M`.
 Iris.v3 (`I`) and the Mason (`M`) are in your party from the start.
 
-Every other cell along the room boundaries can hold a barricade. With the Mason in your party, stepping onto such a cell builds a barricade (`\`), and stepping onto it again removes it.
+Every other cell along the room boundaries can hold a barricade. With the Mason in your party, stepping onto a marked cell (`.`) builds a barricade. Step onto it again to remove it. In the text GUI and terminal, a yellow `\` marks a barricade and `B` marks a Buffalo.
 
 #### Party members
 
