@@ -259,7 +259,7 @@ screen have no command-line options.
 | --- | --- |
 | `Help button` | Button that shows the controls (button 0 to 12; default: button 3), or unassigned. |
 | `Range / floor preview button` | Button for showing the area reachable with your remaining LP (button 0 to 12; default: button 2), or unassigned. It cannot be the same as the help button. |
-| `Range / floor preview behavior` | Choose whether the preview shows only while the button is held (default) or toggles with each press. While it is shown, use the D-pad or left stick to view other floors in Stages 3–7. |
+| `Range / floor preview behavior` | Choose whether the preview shows only while the button is held (default) or toggles with each press. While it is shown, use the D-pad or left stick to view other floors in multi-floor stages. |
 | `Trail return button (Stage 7)` | Button for taking one step back along your trail (default: left shoulder, button 4), or unassigned. It cannot share a button with help or preview. |
 | `Load default settings ->` | Right resets the items on this screen to their defaults. |
 
@@ -272,9 +272,9 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
 * **Objective**  
   Explore the dungeon and take on missions such as defeating a boss and claiming its treasure. Elves and party members can help in later stages.
 
-  LP represents the player's life and decreases with movement or damage; reaching zero ends the game. Defeating monsters restores LP.
+  Movement and damage cost LP (life points). Most monsters restore LP when defeated. Running out of LP ends the game unless Iris is with you and has a ration left. She uses one automatically to restore your LP to 30.
 
-  Level represents the player's strength. Defeating monsters grants experience, which is added to the player's level.
+  Your level contributes to your attack power. Defeating most monsters raises your level.
 
   Every stage starts with 120 LP, temporarily above the normal maximum of 100, to give you more time to explore. Defeating monsters cannot replenish the excess. Returning after a defeat subtracts 6 LP, then guarantees a minimum of 20 LP, without imposing an upper limit. This does not grant the starting bonus again.
 
@@ -287,11 +287,11 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
 
 * **Monsters**
 
-  Unencountered monsters appear as `?`; contact reveals their type. Rank 1 Amoeba (`a`) is known from the start, while stronger ranks are identified separately. Monster identification persists across floors. In `arlq` and `arlq-cli`, the strength column shows identified monsters in white and unidentified ones in gray.
+  Unencountered ordinary monsters appear as `?`; contact reveals their type. Rank 1 Amoeba (`a`) is known from the start, while stronger ranks are identified separately. Monster identification persists across floors. In `arlq` and `arlq-cli`, the strength column shows identified monsters in white and unidentified ones in gray.
 
   Contact with an ordinary monster starts combat. You win when its level is at or below your attack power. Most victories raise your level and restore LP; some give no LP or drain LP or levels. Defeat by a stronger monster returns you to the checkpoint and clears your item. Losing twice in a row to the same monster instead sends you to a random location. Victories, stairs, and falls update the checkpoint.
 
-  Defeating an ordinary monster replaces your item and removes poison or Spores. Some monsters, such as `d`, respawn. Defeating a stage boss unlocks its treasure; contact with `[T]` clears the stage.
+  Defeating an ordinary monster replaces your item and removes poison or Spores. Some monsters, such as `d`, respawn. In stages with treasure, touch the unlocked chest (`[T]`) to clear the stage.
 
 * **Fairies**
 
@@ -306,7 +306,9 @@ In the GUI versions, pressing gamepad button 2 to 12 also assigns it to the sele
 
 * **Party Members**
 
-  Stages 5, 6, and 7 feature party members whose abilities support combat and exploration. Up to two can accompany you at a time. The first stays with you; each later recruit replaces the second member. Members follow the path you take, in joining order, and move to your landing cell when you jump with Pegasus.
+  In Stages 5–7, up to two party members can accompany you at a time. The first stays with you; each later recruit replaces the second member. Members follow the path you take, in joining order, and move to your landing cell when you jump with Pegasus.
+
+  Stage 8 has one companion. In Stage 9, new recruits join without replacing anyone.
 
 <details>
   <summary>Fairy List</summary>
