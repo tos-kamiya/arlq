@@ -1,5 +1,12 @@
 # ARLQ Release Notes
 
+## 7.0.4 - 2026-12-12
+
+- Extend the optional two-floor view to Stage 9 in all display modes.
+  Follow the Juggernaut and its forecast route across adjacent floors.
+- Show barricades as a yellow backslash (`\`) in the text GUI and terminal
+  in Stages 8 and 9 so they are easier to distinguish from Buffalo (`B`).
+
 ## 7.0.3 - 2026-12-12
 
 - Show a Japanese field headquarters (honjin) and its ruins in place of
