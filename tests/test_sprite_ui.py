@@ -2634,6 +2634,20 @@ def test_floor_transition_shows_only_the_players_landing(sprite_ui, monkeypatch,
     assert instant_effects == [d.FLOOR_TRANSITION_SECONDS]
 
 
+def test_floor_transition_hides_the_field_letters_while_it_plays(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui.field_height = 20
+    ui.field_pixel_width = 26 * 13
+    ui._landing_image = SimpleNamespace(width=450, height=600)
+    ui._field_letter_group = pyglet.graphics.Group(order=9400)
+    seen = []
+    monkeypatch.setattr(ui, '_play_effect', lambda *args: seen.append(
+        ui._field_letter_group.visible))
+    ui.draw_floor_transition('down', d.Player(3, 4, level=1, lp=d.LP_INIT))
+    assert seen == [False]
+    assert ui._field_letter_group.visible
+
+
 def test_floor_transition_is_skipped_at_zero_seconds(sprite_ui, monkeypatch):
     ui = sprite_ui
     ui.combat_effect_seconds = 0.3

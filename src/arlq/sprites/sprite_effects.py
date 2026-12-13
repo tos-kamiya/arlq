@@ -1199,9 +1199,18 @@ class SpriteEffectsMixin:
                 self.draw_stage(**self._next_view)
             self._animate_floor_transition(kind, progress, bool(revealed))
 
-        self._play_effect(
-            seconds, lambda: self._create_floor_transition(kind, player, exit_point), update,
-        )
+        # The character letters are drawn at native resolution, over the
+        # scene: hide them until the new floor is shown.
+        letters = self._field_letter_group
+        if letters is not None:
+            letters.visible = False
+        try:
+            self._play_effect(
+                seconds, lambda: self._create_floor_transition(kind, player, exit_point), update,
+            )
+        finally:
+            if letters is not None:
+                letters.visible = True
 
     def _seam_crossing(self, kind, exit_point):
         """Whether the player took a Stage 7 stair in the edge row two floors
