@@ -1944,7 +1944,7 @@ def test_shared_drawable_cache_retains_duplicates_and_deletes_stale_objects(ui_t
     assert len(created) == 2
 
 
-def test_sprite_ui_recreates_uncached_objects_and_retains_floor():
+def test_sprite_ui_recreates_uncached_objects_and_retains_stage_drawables():
     ui = SpriteUI.__new__(SpriteUI)
     ui._uncached_drawables = []
     ui._menu_active = False
@@ -1959,16 +1959,172 @@ def test_sprite_ui_recreates_uncached_objects_and_retains_floor():
     ui._clear_drawables()
     floor = ui._draw_object(('floor-copy', 1, 1), create)
     label = ui._draw_object(('label', 'status'), create)
+    wall = ui._draw_object(('wall-rect', 1, 1), create)
+    rect = ui._draw_object(('rectangle', 1, 1), create)
     ui._finish_drawables()
 
     ui._clear_drawables()
-    assert label.deleted
+    assert rect.deleted
     assert ui._draw_object(('floor-copy', 1, 1), create) is floor
-    replacement = ui._draw_object(('label', 'status'), create)
+    assert ui._draw_object(('label', 'status'), create) is label
+    assert ui._draw_object(('wall-rect', 1, 1), create) is wall
+    replacement = ui._draw_object(('rectangle', 1, 1), create)
     ui._finish_drawables()
-    assert replacement is not label
-    assert not replacement.deleted and not floor.deleted
-    assert all(key[0] != 'label' for key in ui._drawable_cache)
+    assert replacement is not rect
+    assert not replacement.deleted and not floor.deleted and not label.deleted and not wall.deleted
+    assert all(key[0] != 'rectangle' for key in ui._drawable_cache)
+
+    # Menu labels are not retained across menu/stage transitions.
+    ui._menu_active = True
+    ui._clear_drawables()
+    assert label.deleted
+    menu_label = ui._draw_object(('label', 'menu'), create)
+    ui._finish_drawables()
+    ui._clear_drawables()
+    assert menu_label.deleted
+
+
+def test_retained_bobbing_sprite_resets_y_when_bob_ends(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui._drawable_cache = {}
+    ui._bobbing = []
+    ui._bob_raised = True
+    ui._sprite_images['a'] = SimpleNamespace(width=100, height=100)
+    ui._sprite_head_room = {'a': 0}
+    created = []
+
+    def make_sprite(image, **kwargs):
+        obj = SimpleNamespace(image=image, deleted=False, **kwargs)
+        obj.delete = lambda: setattr(obj, 'deleted', True)
+        created.append(obj)
+        return obj
+
+    monkeypatch.setattr('arlq.sprites.sprite_funcs.pyglet.sprite.Sprite', make_sprite)
+
+    ui._clear_drawables()
+    ui._place_sprite('a', 50, 100, 1.0, 2, 'sprite', False, bob=True)
+    ui._finish_drawables()
+    assert len(created) == 1
+    raised_y = created[0].y
+
+    ui._bob_raised = False
+    ui._clear_drawables()
+    ui._place_sprite('a', 50, 100, 1.0, 2, 'sprite', False, bob=True)
+    ui._finish_drawables()
+    assert len(created) == 1
+    assert created[0].y == pytest.approx(raised_y - ui._bob_offset())
+
+
+def test_mouse_motion_within_same_cell_skips_redraw(sprite_ui):
+    ui = sprite_ui
+    ui.field_width, ui.field_height = 10, 10
+    ui.field_pixel_width = 200
+    ui.cell_size_x, ui.cell_size_y = 20, 20
+    ui.window_height = 240
+    ui.window = SimpleNamespace(set_mouse_visible=lambda visible: None)
+    ui._resize_redraw_pending = False
+
+    # Move into cell (1, 0) -> triggers redraw.
+    ui._path_mouse_motion(25, 230, 1, 0)
+    assert ui._resize_redraw_pending
+    ui._resize_redraw_pending = False
+
+    # Move within the same cell (1, 0) -> no redraw needed.
+    ui._path_mouse_motion(30, 225, 5, -5)
+    assert not ui._resize_redraw_pending
+
+    # Move into adjacent cell (2, 0) -> triggers redraw.
+    ui._path_mouse_motion(45, 225, 15, 0)
+    assert ui._resize_redraw_pending
+    ui._resize_redraw_pending = False
+
+    # Leave window while hovering a cell -> triggers redraw.
+    ui._path_mouse_leave(45, 225)
+    assert ui._resize_redraw_pending
+    ui._resize_redraw_pending = False
+
+    # Leaving again while already outside -> no redraw.
+    ui._path_mouse_leave(45, 225)
+    assert not ui._resize_redraw_pending
+
+
+def test_edge_shade_image_is_cached_across_floor_pair_bounds(sprite_ui, monkeypatch):
+    ui = sprite_ui
+    ui.field_width, ui.field_height = 8, 6
+    ui._edge_shade_bounds = None
+    ui._edge_shade_image = None
+    ui._edge_shade_images = {}
+    builds = []
+
+    def fake_shade_data(width, height, bounds=None):
+        builds.append(bounds)
+        return b'\xff' * (width * height * 16 * 4)
+
+    monkeypatch.setattr(sprite_terrain, 'edge_floor_shade_data', fake_shade_data)
+    monkeypatch.setattr(
+        sprite_terrain.pyglet.image,
+        'ImageData',
+        lambda *args, **kwargs: SimpleNamespace(get_texture=lambda: SimpleNamespace(id=len(builds))),
+    )
+
+    floor_a = [[d.CHAR_WALL] * 8 for _ in range(6)]
+    floor_a[2][3] = d.CHAR_FLOOR
+    floor_b = [[d.CHAR_FLOOR] * 8 for _ in range(6)]
+
+    ui._set_edge_shade_field(floor_a)
+    tex_a = ui._get_edge_shade_image()
+    ui._set_edge_shade_field(floor_b)
+    tex_b = ui._get_edge_shade_image()
+    ui._set_edge_shade_field(floor_a)
+    assert ui._get_edge_shade_image() is tex_a
+    ui._set_edge_shade_field(floor_b)
+    assert ui._get_edge_shade_image() is tex_b
+    assert len(builds) == 2
+
+
+def test_visibility_boundary_merges_contiguous_edges():
+    ui = PygletUI.__new__(PygletUI)
+    ui._initialize_state()
+    ui.cell_size_x, ui.cell_size_y = 10, 20
+    lines = []
+    ui._draw_line = lambda x1, y1, x2, y2, color, thickness=1: lines.append((x1, y1, x2, y2))
+
+    # A 3x2 visible rectangle should emit 4 merged edges instead of 10 cell edges.
+    visibility = [
+        [0, 0, 0, 0, 0],
+        [0, 1, 1, 1, 0],
+        [0, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0],
+    ]
+    ui._draw_visibility_boundary(visibility)
+    assert sorted(lines) == sorted([
+        (10, 20, 40, 20),  # top
+        (10, 60, 40, 60),  # bottom
+        (10, 20, 10, 60),  # left
+        (40, 20, 40, 60),  # right
+    ])
+
+
+def test_text_width_uses_glyph_advances_and_caches(monkeypatch):
+    ui = PygletUI.__new__(PygletUI)
+    ui._initialize_state()
+    ui.font_name = 'monospace'
+    ui.font_size = 14
+    ui._menu_active = False
+    loads = []
+
+    def fake_load(font_name, size, weight='normal'):
+        loads.append((font_name, size, weight))
+        return SimpleNamespace(
+            get_glyphs=lambda text: [SimpleNamespace(advance=8) for _ in text],
+        )
+
+    monkeypatch.setattr('arlq.pyglet_funcs.pyglet.font.load', fake_load)
+    assert ui._text_width('Turn 1') == 48
+    assert ui._text_width('Turn 1') == 48
+    assert len(loads) == 1
+    assert ui._text_width('') == 0
+    assert len(loads) == 1
 
 
 def test_pyglet_tile_color_changes_keep_the_same_background_object(monkeypatch):

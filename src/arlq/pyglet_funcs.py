@@ -1,5 +1,6 @@
 import locale
 import math
+import os
 import sys
 import time
 from functools import wraps
@@ -36,6 +37,8 @@ def _prepare_x11_locale() -> None:
 _prepare_x11_locale()
 
 import pyglet
+if "PYGLET_DEBUG_GL" not in os.environ:
+    pyglet.options["debug_gl"] = False
 from pyglet.window import key as pgkey
 from pyglet.window import mouse as pgmouse
 
@@ -358,6 +361,7 @@ class PygletUI(PygletSettingsMixin):
         self._menu_icon_records = []
         self._frame_drawable_cache = None
         self._reused_drawable_ids = set()
+        self._text_width_cache: dict = {}
         self.controller = None
         self.gamepad_previous_direction = None
         self.gamepad_help_button = DEFAULT_GAMEPAD_HELP_BUTTON
@@ -890,13 +894,18 @@ class PygletUI(PygletSettingsMixin):
             setattr(drawable, name, value)
 
     def _finish_drawables(self):
-        if self._frame_drawable_cache is None:
+        frame_cache = self._frame_drawable_cache
+        if frame_cache is None:
             return
         for signature, old_objects in self._drawable_cache.items():
-            retained = len(self._frame_drawable_cache.get(signature, ()))
-            for drawable in old_objects[retained:]:
-                drawable.delete()
-        self._drawable_cache = self._frame_drawable_cache
+            new_objects = frame_cache.get(signature)
+            if new_objects is None:
+                for drawable in old_objects:
+                    drawable.delete()
+            elif len(new_objects) < len(old_objects):
+                for drawable in old_objects[len(new_objects):]:
+                    drawable.delete()
+        self._drawable_cache = frame_cache
         self._frame_drawable_cache = None
         self._drawable_use_counts = None
         self._reused_drawable_ids = set()
@@ -934,7 +943,7 @@ class PygletUI(PygletSettingsMixin):
         y = self._draw_top - pos[1] * cell_size_y + y_offset
         label_color = (*self._display_color(color), opacity)
         signature = ("label", text, font_name, font_size, "bold" if bold else "normal",
-                     x, y, label_color, id(group) if group is not None else None)
+                     x, y, label_color, id(group) if group is not None else None, id(self.batch))
         self._draw_object(
             signature,
             lambda: pyglet.text.Label(
@@ -1026,13 +1035,32 @@ class PygletUI(PygletSettingsMixin):
             height = self.cell_size_y + 1
             bottom = self._draw_top - y * self.cell_size_y - height
             color = self._display_color(tile_color)
-            drawable = self._draw_object(
-                ('tile', left, bottom, width, height, self._draw_top),
-                lambda: pyglet.shapes.Rectangle(
-                    left, bottom, width, height, color=color, batch=self.batch,
-                    group=self._tile_group,
-                ),
-            )
+            signature = ('tile', x, y, bottom, width, height, self._draw_top)
+            frame_cache = self._frame_drawable_cache
+            if frame_cache is not None:
+                counts = self._drawable_use_counts
+                index = counts.get(signature, 0)
+                counts[signature] = index + 1
+                old_objects = self._drawable_cache.get(signature)
+                if old_objects is not None and index < len(old_objects):
+                    drawable = old_objects[index]
+                else:
+                    drawable = pyglet.shapes.Rectangle(
+                        left, bottom, width, height, color=color, batch=self.batch,
+                        group=self._tile_group,
+                    )
+                frame_cache.setdefault(signature, []).append(drawable)
+                self._drawables.append(drawable)
+            else:
+                drawable = self._draw_object(
+                    signature,
+                    lambda: pyglet.shapes.Rectangle(
+                        left, bottom, width, height, color=color, batch=self.batch,
+                        group=self._tile_group,
+                    ),
+                )
+            if getattr(drawable, 'x', left) != left:
+                drawable.x = left
             if drawable.color[:3] != color[:3]:
                 drawable.color = color
             return
@@ -1908,58 +1936,65 @@ class PygletUI(PygletSettingsMixin):
         def discovered_at(x: int, y: int) -> bool:
             return bool(torched[y][x] or show_entities)
 
-        open_d_gates = {
-            (x, y)
-            for y, row in enumerate(field)
-            for x, cell in enumerate(row)
-            if cell == d.CHAR_D_GATE
-        }
+        wall_chars = (*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE)
+        barrier_damage = barrier_lp_damage(player)
+        barrier_full_damage = barrier_damage == d.BARRIER_LP_DAMAGE
+        barrier_dimmed = self.dim_protected_hazards and barrier_damage == 0
+        barrier_color = (
+            self._dim_color(COLOR_MAP[CI_RED]) if barrier_dimmed else COLOR_MAP[CI_RED]
+        )
+        barrier_tile_color = (
+            COLOR_MAP[CI_RED] if self.dim_protected_hazards else (67, 42, 45)
+        )
+        cached_cols_len = -1
+        cached_cols = ()
 
         for y, row in enumerate(field):
             if y == skip_row:
                 continue
-            for x in self._field_draw_columns(len(row)):
+            row_len = len(row)
+            if row_len != cached_cols_len:
+                cached_cols = self._field_draw_columns(row_len)
+                cached_cols_len = row_len
+            cur_row = cur_torched[y]
+            torched_row = torched[y]
+            for x in cached_cols:
                 cell = row[x]
-                is_wall = (
-                    cell in d.WALL_CHARS or cell == d.CHAR_HIDDEN_D_GATE
-                ) and (x, y) not in open_d_gates
-                discovered = discovered_at(x, y)
-                if cur_torched[y][x]:
+                is_wall = cell in wall_chars
+                discovered = bool(torched_row[x] or show_entities)
+                if cur_row[x]:
                     tile_color = VISIBLE_WALL if is_wall else VISIBLE_FLOOR
                 elif discovered:
                     tile_color = WALL if is_wall else FLOOR
                 else:
                     tile_color = FOG
-                if cell == d.CHAR_CALTROP and discovered:
-                    tile_color = (132, 70, 60)
-                if (
-                    cell == d.CHAR_BARRIER
-                    and discovered
-                    and barrier_lp_damage(player) == d.BARRIER_LP_DAMAGE
-                ):
-                    tile_color = COLOR_MAP[CI_RED] if self.dim_protected_hazards else (67, 42, 45)
+                if discovered:
+                    if cell == d.CHAR_CALTROP:
+                        tile_color = (132, 70, 60)
+                    elif cell == d.CHAR_BARRIER and barrier_full_damage:
+                        tile_color = barrier_tile_color
                 if reachable_cells and (x, y) in reachable_cells and not floor_view:
                     tile_color = REACHABLE_CELL_COLOR
                 self._combat_cell_colors[(x, y)] = tile_color
                 self._draw_tile(x, y, tile_color, field, discovered_at)
 
-                if discovered and cell in d.STAIR_CHARS:
+                if not discovered:
+                    continue
+                if cell in d.STAIR_CHARS:
                     if not (stage_num in d.SEAM_STAGES and not floor_view
                             and not self.stairs_under_checkpoint
                             and checkpoint == (x, y) and checkpoint != (px, py)):
                         self._draw_stairs((x, y), cell)
-                elif discovered and cell == d.CHAR_GOLEM_WALL:
-                    self._draw_golem_rubble((x, y), bool(cur_torched[y][x]))
-                elif discovered and cell == d.CHAR_BARRIER:
-                    damage = barrier_lp_damage(player)
-                    dimmed = self.dim_protected_hazards and damage == 0
-                    if (self.dim_protected_hazards and damage == d.BARRIER_LP_DAMAGE
+                elif cell == d.CHAR_GOLEM_WALL:
+                    self._draw_golem_rubble((x, y), bool(cur_row[x]))
+                elif cell == d.CHAR_BARRIER:
+                    if (self.dim_protected_hazards and barrier_full_damage
                             and tile_color != REACHABLE_CELL_COLOR):
                         color = (0, 0, 0)
                     else:
-                        color = self._dim_color(COLOR_MAP[CI_RED]) if dimmed else COLOR_MAP[CI_RED]
-                    self._draw_field_text((x, y), d.CHAR_BARRIER, color, bold=not dimmed)
-                elif discovered and cell == d.CHAR_COLLAPSE:
+                        color = barrier_color
+                    self._draw_field_text((x, y), d.CHAR_BARRIER, color, bold=not barrier_dimmed)
+                elif cell == d.CHAR_COLLAPSE:
                     self._draw_pit((x, y))
 
         for (x, y), glyph in (d_gates or {}).items():
@@ -1967,14 +2002,19 @@ class PygletUI(PygletSettingsMixin):
                 self._draw_d_gate((x, y), glyph)
 
         for y, row in enumerate(decor or ()):
+            torched_row = torched[y]
+            cur_row = cur_torched[y]
+            field_row = field[y]
             for x, value in enumerate(row):
-                if value.startswith(d.DECOR_BRIDGEHEAD_PREFIX) and torched[y][x]:
+                if not value or not torched_row[x]:
+                    continue
+                if value.startswith(d.DECOR_BRIDGEHEAD_PREFIX):
                     self._draw_bridgehead((x, y), value[len(d.DECOR_BRIDGEHEAD_PREFIX):],
-                                      bool(cur_torched[y][x]))
+                                      bool(cur_row[x]))
                 elif (value in (d.DECOR_BOSS_ROUTE, d.DECOR_BOSS_ROUTE_FALLEN_ROCKS)
-                        and torched[y][x] and field[y][x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)):
+                        and field_row[x] in (d.CHAR_FLOOR, d.CHAR_PIT_LANDING)):
                     self._draw_boss_route_marker(
-                        (x, y), bool(cur_torched[y][x]), not floor_view and (x, y) == (px, py)
+                        (x, y), bool(cur_row[x]), not floor_view and (x, y) == (px, py)
                     )
 
         for x, y in loop_trail_markers or set():
@@ -2359,19 +2399,38 @@ class PygletUI(PygletSettingsMixin):
         self, text: str, bold: bool = False, size_scale: float = 1.0,
         *, font_override: Optional[tuple[str, float]] = None,
     ) -> int:
+        if not text:
+            return 0
         if font_override is None:
             font_name, font_size = self.font_name, self._scaled_text_size(size_scale)
         else:
             font_name, font_size = font_override
             font_size *= size_scale
-        label = pyglet.text.Label(
-            text,
-            font_name=font_name,
-            font_size=font_size,
-            weight="bold" if bold else "normal",
-        )
-        width = label.content_width
-        label.delete()
+        cache = getattr(self, "_text_width_cache", None)
+        font_key = tuple(font_name) if isinstance(font_name, list) else font_name
+        weight = "bold" if bold else "normal"
+        key = (text, font_key, font_size, bold)
+        if cache is not None and key in cache:
+            return cache[key]
+        try:
+            font = pyglet.font.load(font_name, size=font_size, weight=weight)
+            glyphs = font.get_glyphs(text)
+            if isinstance(glyphs, tuple):
+                glyphs = glyphs[0]
+            width = sum(glyph.advance for glyph in glyphs)
+        except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+            label = pyglet.text.Label(
+                text,
+                font_name=font_name,
+                font_size=font_size,
+                weight=weight,
+            )
+            width = label.content_width
+            label.delete()
+        if cache is not None:
+            if len(cache) >= 1024:
+                cache.clear()
+            cache[key] = width
         return width
 
     def _draw_rect_outline(self, x: int, y: int, width: int, height: int, color: tuple[int, int, int]):
@@ -2388,22 +2447,67 @@ class PygletUI(PygletSettingsMixin):
         width = len(visibility[0])
         boundary_color = (125, 180, 235, 150)
         line_width = self._visibility_boundary_line_width()
+        cell_y = self.cell_size_y
+        # Merge contiguous horizontal and vertical boundary edges into runs.
         for y in range(height):
-            for x in range(width):
-                if not visibility[y][x]:
-                    continue
-                left = self._field_col_x(x)
-                top = y * self.cell_size_y
-                right = left + self._field_col_width(x)
-                bottom = top + self.cell_size_y
-                if y == 0 or not visibility[y - 1][x]:
-                    self._draw_line(left, top, right, top, boundary_color, thickness=line_width)
-                if y + 1 == height or not visibility[y + 1][x]:
-                    self._draw_line(left, bottom, right, bottom, boundary_color, thickness=line_width)
-                if x == 0 or not visibility[y][x - 1]:
-                    self._draw_line(left, top, left, bottom, boundary_color, thickness=line_width)
-                if x + 1 == width or not visibility[y][x + 1]:
-                    self._draw_line(right, top, right, bottom, boundary_color, thickness=line_width)
+            row = visibility[y]
+            above = visibility[y - 1] if y > 0 else None
+            below = visibility[y + 1] if y + 1 < height else None
+            top = y * cell_y
+            bottom = top + cell_y
+            top_start = None
+            bot_start = None
+            for x in range(width + 1):
+                vis = x < width and bool(row[x])
+                need_top = vis and (above is None or not above[x])
+                if need_top:
+                    if top_start is None:
+                        top_start = x
+                elif top_start is not None:
+                    self._draw_line(
+                        self._field_col_x(top_start), top,
+                        self._field_col_x(x - 1) + self._field_col_width(x - 1), top,
+                        boundary_color, thickness=line_width,
+                    )
+                    top_start = None
+                need_bot = vis and (below is None or not below[x])
+                if need_bot:
+                    if bot_start is None:
+                        bot_start = x
+                elif bot_start is not None:
+                    self._draw_line(
+                        self._field_col_x(bot_start), bottom,
+                        self._field_col_x(x - 1) + self._field_col_width(x - 1), bottom,
+                        boundary_color, thickness=line_width,
+                    )
+                    bot_start = None
+        for x in range(width):
+            left = self._field_col_x(x)
+            right = left + self._field_col_width(x)
+            left_start = None
+            right_start = None
+            for y in range(height + 1):
+                vis = y < height and bool(visibility[y][x])
+                need_left = vis and (x == 0 or not visibility[y][x - 1])
+                if need_left:
+                    if left_start is None:
+                        left_start = y
+                elif left_start is not None:
+                    self._draw_line(
+                        left, left_start * cell_y, left, y * cell_y,
+                        boundary_color, thickness=line_width,
+                    )
+                    left_start = None
+                need_right = vis and (x + 1 == width or not visibility[y][x + 1])
+                if need_right:
+                    if right_start is None:
+                        right_start = y
+                elif right_start is not None:
+                    self._draw_line(
+                        right, right_start * cell_y, right, y * cell_y,
+                        boundary_color, thickness=line_width,
+                    )
+                    right_start = None
 
     def _visibility_boundary_line_width(self) -> int:
         """Keep the visibility outline at a fixed surface-pixel width."""

@@ -1,7 +1,6 @@
 """Floor, wall, stair, pit and barrier drawing for the sprite frontend."""
 
 import math
-from functools import partial
 
 import pyglet
 
@@ -152,6 +151,10 @@ SMOKE_OPACITY = 140
 # cell has since become a wall, pit or stair, or a character stands there.
 FALLEN_ROCK_BLOCKERS = (*d.WALL_CHARS, d.CHAR_COLLAPSE,
                         *(char for char in d.STAIR_CHARS if char not in (d.CHAR_SCHOLAR_STAIRS_UP, d.CHAR_PIT_UP_MARKER)))
+_FALLEN_ROCK_BLOCKERS_SET = frozenset(FALLEN_ROCK_BLOCKERS)
+_WALL_OR_HIDDEN_GATE = frozenset((*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE))
+_FLOOR_TINT_KEYS = frozenset(FLOOR_TINTS)
+_OPEN_FLOOR_CHARS = frozenset((d.CHAR_FLOOR, d.CHAR_BRIDGEHEAD, d.CHAR_PIT_LANDING))
 # Stairs and Collapse pits are drawn on the walls' canvas and placed like a
 # wall part: near-white marble flights (up: rising north; down: descending
 # toward the viewer into a dark opening) and a shapeless hole with rocks lying
@@ -202,15 +205,10 @@ class SpriteTerrainMixin:
         scale_x = width / image.width
         scale_y = (under + 1 + overhang) * self.cell_size_y / image.height
         group = self._row_group(y, 'column')
-        signature = ('barricade', x, y, id(image), left, bottom, scale_x, scale_y,
-                     id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        signature = ('barricade', x, y, id(image), bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, width, signature, image, bottom, scale_x, scale_y, group, tint,
         )
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', tint)
 
     def _set_terrain_theme(self, theme):
         self._terrain_theme = theme
@@ -325,7 +323,10 @@ class SpriteTerrainMixin:
         bounds = self._edge_shade_fields[key][1]
         if bounds != self._edge_shade_bounds:
             self._edge_shade_bounds = bounds
-            self._edge_shade_image = None
+            cache = self.__dict__.setdefault('_edge_shade_images', {})
+            width = getattr(self, 'field_width', len(field[0]) if field else 0)
+            height = getattr(self, 'field_height', len(field))
+            self._edge_shade_image = cache.get((width, height, bounds))
 
     def _near_cooling_center(self, x, y):
         if self._cooling_center is None:
@@ -358,22 +359,14 @@ class SpriteTerrainMixin:
             (round(255 * (1 if visible else BARRIER_EXPLORED_SHADE)),) * 3
         ))
         opacity = SMOKE_OPACITY if cooled else 255
+        left = self._field_col_x(x)
         signature = ('barrier-cell', x, y, id(image), bottom, scale_x, scale_y,
-                     id(group), pyglet.gl.GL_SRC_ALPHA, blend_dest, tint, opacity)
-        light = self._draw_bounded_object(
-            self._field_col_x(x), image.width * scale_x, signature,
-            lambda: pyglet.sprite.Sprite(
-                image, x=self._field_col_x(x), y=bottom,
-                blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=blend_dest,
-                batch=self.batch, group=group,
-            ),
+                     id(group), pyglet.gl.GL_SRC_ALPHA, blend_dest, opacity)
+        self._draw_cached_sprite(
+            left, image.width * scale_x, signature, image, bottom, scale_x, scale_y,
+            group, tint, opacity=opacity,
+            blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=blend_dest,
         )
-        if light is not None and light.x != self._field_col_x(x):
-            light.x = self._field_col_x(x)
-        self._set_drawable_attribute(light, 'scale_x', scale_x)
-        self._set_drawable_attribute(light, 'scale_y', scale_y)
-        self._set_drawable_attribute(light, 'color', tint)
-        self._set_drawable_attribute(light, 'opacity', opacity)
 
     def _draw_d_gate(self, pos, glyph):
         x, y = pos
@@ -444,17 +437,10 @@ class SpriteTerrainMixin:
         tint = self._display_color((round(255 * shade),) * 3)
         group = self._row_group(y, 'column')
         signature = ('terrain-cell', 'bridgehead', x, y, id(image), bottom,
-                     scale_x, scale_y, id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, image.width * scale_x, signature,
-            partial(pyglet.sprite.Sprite, image, x=left, y=bottom,
-                    batch=self.batch, group=group),
+                     scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, image.width * scale_x, signature, image, bottom, scale_x, scale_y, group, tint,
         )
-        if sprite is not None and sprite.x != left:
-            sprite.x = left
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', tint)
         light = None if ruins else self._bridgehead_light_images.get(part)
         if visible or light is None:
             return
@@ -463,23 +449,17 @@ class SpriteTerrainMixin:
         light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
         light_group = self._row_group(y, 'pillar-back')
         signature = ('terrain-cell', 'bridgehead-light', x, y, id(light), bottom,
-                     scale_x, scale_y, id(light_group), light_tint)
-        glow = self._draw_bounded_object(
-            left, light.width * scale_x, signature,
-            partial(pyglet.sprite.Sprite, light, x=left, y=bottom,
-                    blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
-                    batch=self.batch, group=light_group),
+                     scale_x, scale_y, id(light_group))
+        self._draw_cached_sprite(
+            left, light.width * scale_x, signature, light, bottom, scale_x, scale_y,
+            light_group, light_tint,
+            blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
         )
-        if glow is not None and glow.x != left:
-            glow.x = left
-        self._set_drawable_attribute(glow, 'scale_x', scale_x)
-        self._set_drawable_attribute(glow, 'scale_y', scale_y)
-        self._set_drawable_attribute(glow, 'color', light_tint)
 
     def _open_floor(self, x, y):
         field = self._stage_field
         return (field is not None and 0 <= y < len(field) and 0 <= x < len(field[y])
-                and field[y][x] in (d.CHAR_FLOOR, d.CHAR_BRIDGEHEAD, d.CHAR_PIT_LANDING)
+                and field[y][x] in _OPEN_FLOOR_CHARS
                 and self._stage_discovered_at(x, y))
 
     def _draw_pit(self, pos):
@@ -512,17 +492,11 @@ class SpriteTerrainMixin:
             overhang = 0
         scale_y = (1 + overhang) * self.cell_size_y / image.height
         group = self._row_group(y, layer)
-        signature = ('terrain-cell', x, y, id(image), bottom, scale_x, scale_y, id(group), draw_tint)
-        terrain = self._draw_bounded_object(
-            left, image.width * scale_x, signature,
-            partial(pyglet.sprite.Sprite, image, x=left, y=bottom,
-                    batch=self.batch, group=group),
+        signature = ('terrain-cell', x, y, id(image), bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, image.width * scale_x, signature, image, bottom, scale_x, scale_y,
+            group, draw_tint,
         )
-        if terrain is not None and terrain.x != left:
-            terrain.x = left
-        self._set_drawable_attribute(terrain, 'scale_x', scale_x)
-        self._set_drawable_attribute(terrain, 'scale_y', scale_y)
-        self._set_drawable_attribute(terrain, 'color', draw_tint)
 
     def _cropped_overhang(self, image, overhang):
         """The part of a terrain image within its own cell, kept for reuse."""
@@ -544,106 +518,110 @@ class SpriteTerrainMixin:
             self._terrain_regions[key] = image.get_region(x0, 0, x1 - x0, image.height)
         return self._terrain_regions[key]
 
+    def _wall_links_at(self, field, discovered_at, wx, wy):
+        if not (0 <= wy < len(field) and 0 <= wx < len(field[wy])):
+            return False
+        cell = field[wy][wx]
+        return (cell in _WALL_OR_HIDDEN_GATE
+                and cell != d.CHAR_GOLEM_WALL
+                and discovered_at(wx, wy)
+                and not (self._cage_image is not None
+                         and self._decor_at(wx, wy) == d.DECOR_CAGE_BARS)
+                and not (cell == d.CHAR_BARRICADE and self._barricade_images))
+
     def _draw_tile(self, x, y, tile_color, field, discovered_at):
         # Stairs and pits drawn after this cell look at their neighbours through these.
         self._stage_field, self._stage_discovered_at = field, discovered_at
-        if (field[y][x] == d.CHAR_BARRIER and discovered_at(x, y)
-                and tile_color != REACHABLE_CELL_COLOR and self._floor_images is not None):
+        cell = field[y][x]
+        if (cell == d.CHAR_BARRIER and tile_color != REACHABLE_CELL_COLOR
+                and self._floor_images is not None and discovered_at(x, y)):
             return self._draw_barrier(x, y, field, discovered_at)
-        if (self._decor_at(x, y) in (d.DECOR_FALLEN_ROCKS, d.DECOR_BOSS_ROUTE_FALLEN_ROCKS)
-                and discovered_at(x, y)
-                and field[y][x] not in FALLEN_ROCK_BLOCKERS
-                and d.DECOR_FALLEN_ROCKS in self._terrain_images):
-            self._fallen_rock_draws += ((x, y),)
-        decor = self._decor_at(x, y)
-        if field[y][x] == d.CHAR_FLOOR and discovered_at(x, y):
-            rubble = 'rubble-' + decor[len(d.DECOR_RUBBLE_PREFIX):]
-            if decor.startswith(d.DECOR_RUBBLE_PREFIX) and rubble in self._terrain_images:
-                self._draw_terrain((x, y), rubble, 'wall', tint=(255, 255, 255))
-            elif decor.startswith(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):
-                visible = bool(self._cur_torched is not None and self._cur_torched[y][x])
-                self._draw_bridgehead((x, y), decor[len(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):],
-                                      visible, ruins=True)
-        if (x, y) in self._respawn_glows and discovered_at(x, y):
+        decor_grid = self._decor
+        if decor_grid is not None and 0 <= y < len(decor_grid):
+            decor_row = decor_grid[y]
+            decor = decor_row[x] if 0 <= x < len(decor_row) else d.DECOR_NONE
+        else:
+            decor = d.DECOR_NONE
+        if decor:
+            if (decor in (d.DECOR_FALLEN_ROCKS, d.DECOR_BOSS_ROUTE_FALLEN_ROCKS)
+                    and cell not in _FALLEN_ROCK_BLOCKERS_SET
+                    and d.DECOR_FALLEN_ROCKS in self._terrain_images
+                    and discovered_at(x, y)):
+                self._fallen_rock_draws += ((x, y),)
+            elif cell == d.CHAR_FLOOR and discovered_at(x, y):
+                if decor.startswith(d.DECOR_RUBBLE_PREFIX):
+                    rubble = 'rubble-' + decor[len(d.DECOR_RUBBLE_PREFIX):]
+                    if rubble in self._terrain_images:
+                        self._draw_terrain((x, y), rubble, 'wall', tint=(255, 255, 255))
+                elif decor.startswith(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):
+                    visible = bool(self._cur_torched is not None and self._cur_torched[y][x])
+                    self._draw_bridgehead((x, y), decor[len(d.DECOR_BRIDGEHEAD_RUINS_PREFIX):],
+                                          visible, ruins=True)
+        if self._respawn_glows and (x, y) in self._respawn_glows and discovered_at(x, y):
             # Respawns show in the current view and on explored cells outside it.
             self._respawn_draws += ((x, y),)
-        if tile_color in FLOOR_TINTS:
+        if tile_color in _FLOOR_TINT_KEYS:
+            if self._use_floor_backdrop and self._floor_tiles is not None:
+                self._edge_shade_pending = True
+                self._floor_backdrop_pending = True
+                return
             return self._draw_floor(x, y, tile_color, field, discovered_at)
-        if (
-            field[y][x] not in (*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE)
-            or tile_color not in (VISIBLE_WALL, WALL)
-        ):
+        if cell not in _WALL_OR_HIDDEN_GATE or tile_color not in (VISIBLE_WALL, WALL):
             return super()._draw_tile(x, y, tile_color, field, discovered_at)
-        if self._decor_at(x, y) in (d.DECOR_OUTER_WALL, d.DECOR_BURIED_WALL):
+        if decor in (d.DECOR_OUTER_WALL, d.DECOR_BURIED_WALL):
             self._draw_wall_rect(self._field_col_x(x), y * self.cell_size_y,
                                  self.cell_size_x, self.cell_size_y, tile_color, 1,
                                  self._floor_group)
             return
         floor = VISIBLE_FLOOR if tile_color == VISIBLE_WALL else FLOOR
         self._draw_floor(x, y, floor, field, discovered_at)
-        if field[y][x] == d.CHAR_BARRICADE and self._barricade_images:
-            decor = self._decor_at(x, y)
+        if cell == d.CHAR_BARRICADE and self._barricade_images:
             look = (decor[len(d.DECOR_BARRICADE_PREFIX):]
                     if decor.startswith(d.DECOR_BARRICADE_PREFIX) else d.barricade_look(x, y))
             shade = 1.0 if tile_color == VISIBLE_WALL else TERRAIN_EXPLORED_SHADE
             self._draw_barricade((x, y), look, self._display_color((round(255 * shade),) * 3))
             return
-        if (field[y][x] == d.CHAR_WALL and self._cage_image is not None
-                and self._decor_at(x, y) == d.DECOR_CAGE_BARS):
+        if cell == d.CHAR_WALL and self._cage_image is not None and decor == d.DECOR_CAGE_BARS:
             shade = 1.0 if tile_color == VISIBLE_WALL else TERRAIN_EXPLORED_SHADE
             return self._draw_cage_bars(x, y, self._display_color((round(255 * shade),) * 3))
-        if field[y][x] == d.CHAR_GOLEM_WALL and ROCK_SPRITE in self._sprite_images:
+        if cell == d.CHAR_GOLEM_WALL and ROCK_SPRITE in self._sprite_images:
             # A wall raised by a Golem is drawn as its rubble, not a column.
             self._place_sprite(ROCK_SPRITE, self._field_col_x(x) + self.cell_size_x / 2,
                                (y + 0.5) * self.cell_size_y, 1.0, y, 'column', False,
                                1.0 if tile_color == VISIBLE_WALL else ROCK_EXPLORED_SHADE)
             return
         left, width = self._field_col_x(x), self._field_col_width(x) + 1
-        top = (y - WALL_OVERHANG) * self.cell_size_y
-        height = self.cell_size_y + 1
-        group = self._row_group(y, 'wall')
-        def wall_at(wx, wy):
-            return (0 <= wy < len(field) and 0 <= wx < len(field[wy])
-                    and field[wy][wx] in (*d.WALL_CHARS, d.CHAR_HIDDEN_D_GATE)
-                    and discovered_at(wx, wy)
-                    and field[wy][wx] != d.CHAR_GOLEM_WALL
-                    and not (self._cage_image is not None
-                             and self._decor_at(wx, wy) == d.DECOR_CAGE_BARS)
-                    and not (field[wy][wx] == d.CHAR_BARRICADE and self._barricade_images))
-
         if self._wall_images is not None:
-            tint = self._wall_tints[tile_color]
+            draw_tint = self._display_color(self._wall_tints[tile_color])
             height = (1 + WALL_OVERHANG) * self.cell_size_y
-            for part, show in (('link-west', wall_at(x - 1, y)),
-                               ('link-east', wall_at(x + 1, y)), ('column', True)):
+            bottom = self._draw_top - (y + 1) * self.cell_size_y
+            wall_group = self._row_group(y, 'wall')
+            col_group = self._row_group(y, 'column')
+            wall_images = self._wall_images
+            for part, show, group in (
+                ('link-west', self._wall_links_at(field, discovered_at, x - 1, y), wall_group),
+                ('link-east', self._wall_links_at(field, discovered_at, x + 1, y), wall_group),
+                ('column', True, col_group),
+            ):
                 if show:
-                    image = self._wall_images[part]
-                    group = self._row_group(y, 'column' if part == 'column' else 'wall')
-                    bottom = self._draw_top - (y + 1) * self.cell_size_y
+                    image = wall_images[part]
                     scale_x = width / image.width
                     scale_y = height / image.height
-                    draw_tint = self._display_color(tint)
                     signature = ('wall-cell', x, y, part, id(image), bottom, scale_x, scale_y,
-                                 id(group), draw_tint)
-                    piece = self._draw_bounded_object(
-                        left, image.width * scale_x, signature,
-                        partial(
-                            pyglet.sprite.Sprite, image, x=left, y=bottom,
-                            batch=self.batch, group=group,
-                        ),
+                                 id(group))
+                    self._draw_cached_sprite(
+                        left, width, signature, image, bottom, scale_x, scale_y,
+                        group, draw_tint,
                     )
-                    if piece is not None and piece.x != left:
-                        piece.x = left
-                    self._set_drawable_attribute(piece, 'scale_x', scale_x)
-                    self._set_drawable_attribute(piece, 'scale_y', scale_y)
-                    self._set_drawable_attribute(piece, 'color', draw_tint)
-            decor = self._decor_at(x, y)
             if decor in d.DECOR_WALL_TORCHES and not self.map_mode:
                 self._draw_wall_torch(x, y, decor, tile_color, left, width, height)
             return
+        group = self._row_group(y, 'wall')
         if TERRAIN_THEMES[self._terrain_theme][1] is None:
             return self._draw_wall_block(x, y, tile_color, group)
-        south_is_wall = wall_at(x, y + 1)
+        top = (y - WALL_OVERHANG) * self.cell_size_y
+        height = self.cell_size_y + 1
+        south_is_wall = self._wall_links_at(field, discovered_at, x, y + 1)
         self._draw_wall_rect(left, top, width, height, tile_color, WALL_TOP_SHADE, group)
         if not south_is_wall:
             # Front face between the lifted top and the cell's south edge; a
@@ -662,17 +640,10 @@ class SpriteTerrainMixin:
         bottom = self._draw_top - (y + 1) * self.cell_size_y
         group = self._row_group(y, 'column')
         scale_x, scale_y = width / image.width, height / image.height
-        signature = ('cage-bars', x, y, id(image), bottom, scale_x, scale_y, id(group), tint)
-        piece = self._draw_bounded_object(
-            left, width, signature,
-            partial(pyglet.sprite.Sprite, image, x=left, y=bottom,
-                    batch=self.batch, group=group),
+        signature = ('cage-bars', x, y, id(image), bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, width, signature, image, bottom, scale_x, scale_y, group, tint,
         )
-        if piece is not None and piece.x != left:
-            piece.x = left
-        self._set_drawable_attribute(piece, 'scale_x', scale_x)
-        self._set_drawable_attribute(piece, 'scale_y', scale_y)
-        self._set_drawable_attribute(piece, 'color', tint)
 
     def _draw_wall_torch(self, x, y, decor, tile_color, left, width, height):
         """A torch on a wall column: the bracket tinted like the wall, then its
@@ -684,25 +655,19 @@ class SpriteTerrainMixin:
         torch, light = images
         bottom = self._draw_top - (y + 1) * self.cell_size_y
         light_shade = 1 if tile_color == VISIBLE_WALL else WALL_TORCH_EXPLORED_LIGHT
-        for kind, image, layer, tint, blend in (
-                ('wall-torch', torch, 'wall-torch', self._wall_tints[tile_color], {}),
+        for kind, image, layer, tint, blend_src, blend_dest in (
+                ('wall-torch', torch, 'wall-torch', self._wall_tints[tile_color], None, None),
                 ('wall-torch-light', light, 'pillar-back', (round(255 * light_shade),) * 3,
-                 {'blend_src': pyglet.gl.GL_SRC_ALPHA, 'blend_dest': pyglet.gl.GL_ONE})):
+                 pyglet.gl.GL_SRC_ALPHA, pyglet.gl.GL_ONE)):
             group = self._row_group(y, layer)
             scale_x = width / image.width
             scale_y = height / image.height
             signature = ('wall-cell', kind, x, y, id(image), bottom, scale_x, scale_y,
-                         id(group), tint)
-            sprite = self._draw_bounded_object(
-                left, image.width * scale_x, signature,
-                partial(pyglet.sprite.Sprite, image, x=left, y=bottom,
-                        batch=self.batch, group=group, **blend),
+                         id(group))
+            self._draw_cached_sprite(
+                left, image.width * scale_x, signature, image, bottom, scale_x, scale_y,
+                group, tint, blend_src=blend_src, blend_dest=blend_dest,
             )
-            if sprite is not None and sprite.x != left:
-                sprite.x = left
-            self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-            self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-            self._set_drawable_attribute(sprite, 'color', tint)
 
     def _draw_wall_block(self, x, y, tile_color, group):
         """A free-standing box a little smaller than its cell: top and front faces."""
@@ -778,18 +743,13 @@ class SpriteTerrainMixin:
         scale_x = self.cell_size_x / (SPRITE_CELL_SIZE_X * LOW_RESOLUTION_DETAIL_SCALE)
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
         color = self._floor_depth_color()
-        signature = ('floor-backdrop', id(image), left, bottom, scale_x, scale_y,
-                     id(self._floor_backdrop_group), color)
-        sprite = self._draw_object(
-            signature,
-            lambda: pyglet.sprite.Sprite(
-                image, x=left, y=bottom, batch=self.batch, group=self._floor_backdrop_group,
-                blend_src=pyglet.gl.GL_ONE, blend_dest=pyglet.gl.GL_ZERO,
-            ),
+        signature = ('floor-backdrop', id(image), bottom, scale_x, scale_y,
+                     id(self._floor_backdrop_group))
+        self._draw_cached_sprite(
+            left, 0, signature, image, bottom, scale_x, scale_y,
+            self._floor_backdrop_group, color,
+            blend_src=pyglet.gl.GL_ONE, blend_dest=pyglet.gl.GL_ZERO, bounded=False,
         )
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', color)
 
     def _draw_floor_tiles(self):
         cells = self._floor_cells
@@ -816,19 +776,12 @@ class SpriteTerrainMixin:
         scale_y = self.cell_size_y / (CELL_SIZE_Y * LOW_RESOLUTION_DETAIL_SCALE)
         color = self._floor_depth_color()
         signature = ('floor-copy', x, y, rows, id(image), bottom, scale_x, scale_y,
-                     id(self._floor_group), color)
-        sprite = self._draw_bounded_object(
-            left, rows * max(self.cell_size_x, SPRITE_CELL_SIZE_X * self.scale), signature,
-            lambda: pyglet.sprite.Sprite(
-                image, x=left, y=bottom, batch=self.batch, group=self._floor_group,
-                blend_src=pyglet.gl.GL_ONE, blend_dest=pyglet.gl.GL_ZERO,
-            ),
+                     id(self._floor_group))
+        self._draw_cached_sprite(
+            left, rows * max(self.cell_size_x, SPRITE_CELL_SIZE_X * self.scale),
+            signature, image, bottom, scale_x, scale_y, self._floor_group, color,
+            blend_src=pyglet.gl.GL_ONE, blend_dest=pyglet.gl.GL_ZERO,
         )
-        if sprite is not None and sprite.x != left:
-            sprite.x = left
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', color)
 
     def _draw_wall_rect(self, x, y, width, height, color, shade, group):
         # Walls use only a few colors; shading them per rectangle was a
@@ -839,23 +792,57 @@ class SpriteTerrainMixin:
             draw_color = self._display_color(tuple(min(255, round(c * shade)) for c in color))
             self._wall_rect_colors[key] = draw_color
         bottom = self._draw_top - y - height
-        signature = ('rectangle', x, bottom, width, height, draw_color, id(group))
-        self._draw_bounded_object(
-            x, width, signature,
-            lambda: pyglet.shapes.Rectangle(
-                x, bottom, width, height, color=draw_color, batch=self.batch, group=group,
-            ),
+        world_x = x + self._horizontal_scroll_px
+        signature = ('wall-rect', world_x, bottom, width, height, id(group))
+        frame_cache = self._frame_drawable_cache
+        if frame_cache is None:
+            self._draw_bounded_object(
+                x, width, signature,
+                lambda: pyglet.shapes.Rectangle(
+                    x, bottom, width, height, color=draw_color, batch=self.batch, group=group,
+                ),
+            )
+            return
+        window_width = self.window_width
+        if window_width is not None:
+            guard = self.scale / LOW_RESOLUTION_DETAIL_SCALE
+            if x > window_width + guard or x + width < -guard:
+                return
+        counts = self._drawable_use_counts
+        index = counts.get(signature, 0)
+        counts[signature] = index + 1
+        old_objects = self._drawable_cache.get(signature)
+        if old_objects is not None and index < len(old_objects):
+            rect = old_objects[index]
+            frame_cache.setdefault(signature, []).append(rect)
+            self._drawables.append(rect)
+            if getattr(rect, 'x', x) != x:
+                rect.x = x
+            current = getattr(rect, 'color', None)
+            if current is None or current[:len(draw_color)] != draw_color:
+                rect.color = draw_color
+            return
+        rect = pyglet.shapes.Rectangle(
+            x, bottom, width, height, color=draw_color, batch=self.batch, group=group,
         )
+        frame_cache.setdefault(signature, []).append(rect)
+        self._drawables.append(rect)
 
     def _get_edge_shade_image(self):
         if self._edge_shade_image is None:
             width, height = self.field_width, self.field_height
-            texels = EDGE_FLOOR_TEXELS_PER_CELL
-            self._edge_shade_image = pyglet.image.ImageData(
-                width * texels, height * texels, 'RGBA',
-                edge_floor_shade_data(width, height, bounds=self._edge_shade_bounds),
-                pitch=-width * texels * 4,
-            ).get_texture()
+            key = (width, height, self._edge_shade_bounds)
+            cache = self.__dict__.setdefault('_edge_shade_images', {})
+            image = cache.get(key)
+            if image is None:
+                texels = EDGE_FLOOR_TEXELS_PER_CELL
+                image = pyglet.image.ImageData(
+                    width * texels, height * texels, 'RGBA',
+                    edge_floor_shade_data(width, height, bounds=self._edge_shade_bounds),
+                    pitch=-width * texels * 4,
+                ).get_texture()
+                cache[key] = image
+            self._edge_shade_image = image
         return self._edge_shade_image
 
     def _edge_shade_strips(self):

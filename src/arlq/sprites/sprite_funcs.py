@@ -2,12 +2,15 @@
 
 import json
 import math
+import os
 import random
 import time
 from functools import partial
 from pathlib import Path
 
 import pyglet
+if "PYGLET_DEBUG_GL" not in os.environ:
+    pyglet.options["debug_gl"] = False
 from pyglet.window import key as pgkey
 
 from .. import defs as d
@@ -329,6 +332,21 @@ FAMILIAR_SIZE = 0.6
 FAMILIAR_OFFSET = (0.7, 0.15)
 # The landing image of the floor transition (see sprite_effects).
 LANDING_FILE = 'stairs/stairs-landing.png'
+_DIMMED_COLOR_MAP_VALUES = frozenset(
+    (r // 2, g // 2, b // 2) for r, g, b in COLOR_MAP.values()
+)
+_ROW_LAYER_INDEX = {layer: index for index, layer in enumerate(SpriteTerrainMixin.ROW_LAYERS)}
+_HOVER_LAYER_ORDER = {'hover': 9500, 'hover-mark': 9501, 'hover-name': 9502}
+_RETAINED_DRAWABLES = frozenset({
+    'tile', 'floor-copy', 'floor-backdrop', 'terrain-cell',
+    'wall-cell', 'wall-rect', 'cage-bars', 'barricade',
+    'barrier-cell', 'edge-shade', 'player-light',
+    'sprite', 'strength-sprite', 'dungeon-core', 'dungeon-core-light',
+    'juggernaut', 'juggernaut-light', 'mini-juggernaut', 'mini-juggernaut-light',
+    'lab-device', 'barricade-site', 'juggernaut-route', 'loop_trail',
+    'ration_dot', 'lp-gauge', 'sidebar-bg', 'text-panel', 'floor-pair-dim',
+    'line', 'party-count', 'hover-name',
+})
 
 
 class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
@@ -464,6 +482,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._mouse_position = None
         self._mouse_visible_until = None
         self._edge_shade_fields = {}
+        self._edge_shade_images = {}
+        self._font_line_height_cache = {}
         self._horizontal_scroll_px = 0
         self._floor_tiles = None
         self._floor_backdrops = {}
@@ -700,18 +720,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._use_floor_backdrop = True
 
     def _row_group(self, y, layer):
-        if layer == 'hover':
-            order = 9500
-        elif layer == 'hover-mark':
-            order = 9501
-        elif layer == 'hover-name':
-            order = 9502
-        else:
+        order = _HOVER_LAYER_ORDER.get(layer)
+        if order is None:
             order = (10 + len(self.ROW_LAYERS) * (y + self._origin_rows)
-                     + self.ROW_LAYERS.index(layer))
-        if order not in self._row_groups:
-            self._row_groups[order] = pyglet.graphics.Group(order=order)
-        return self._row_groups[order]
+                     + _ROW_LAYER_INDEX[layer])
+        group = self._row_groups.get(order)
+        if group is None:
+            group = self._row_groups[order] = pyglet.graphics.Group(order=order)
+        return group
 
     def draw_stage(self, *, decor=None, **kwargs):
         self._resize_redraw_pending = False
@@ -989,8 +1005,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         if self._composite_sprite is None:
             return
         unit = self._render_target_unit()
-        self._composite_sprite.scale = unit
-        self._composite_sprite.y = self.window.height - self._render_texture.height * unit
+        target_y = self.window.height - self._render_texture.height * unit
+        if self._composite_sprite.scale != unit:
+            self._composite_sprite.scale = unit
+        if self._composite_sprite.y != target_y:
+            self._composite_sprite.y = target_y
 
     def _draw_and_flip(self):
         self.window.switch_to()
@@ -1057,16 +1076,20 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _path_mouse_motion(self, x, y, dx, dy):
         if getattr(self, "_replaying", False):
             return
+        old_cell = self._hovered_cell()
         self._mouse_position = (x, y)
         self._mouse_visible_until = time.monotonic() + MOUSE_CURSOR_SECONDS
         self.window.set_mouse_visible(True)
-        self._resize_redraw_pending = True
+        if self._hovered_cell() != old_cell:
+            self._resize_redraw_pending = True
 
     def _path_mouse_leave(self, x, y):
+        old_cell = self._hovered_cell()
         self._mouse_position = None
         self._mouse_visible_until = None
         self.window.set_mouse_visible(False)
-        self._resize_redraw_pending = True
+        if old_cell is not None:
+            self._resize_redraw_pending = True
 
     def _hovered_cell(self):
         mouse = self._mouse_position
@@ -1078,8 +1101,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return self._hovered_cell()
 
     def _path_cell_at(self, x, y):
+        field_pixel_width = getattr(self, 'field_pixel_width', None)
+        if field_pixel_width is None:
+            return None
         field_y = self._draw_top - y
-        if not (0 <= x < self.field_pixel_width
+        if not (0 <= x < field_pixel_width
                 and 0 <= field_y < self.field_height * self.cell_size_y):
             return None
         col = math.floor((x + self._horizontal_scroll_px) / self.cell_size_x)
@@ -1249,7 +1275,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             bottom = self._draw_top - y - h
             alpha = color[3] if len(color) == 4 else 255
             draw_color = self._display_color((*color[:3], round(alpha * LP_GAUGE_OPACITY)))
-            signature = ('rectangle', x, bottom, w, h, draw_color, id(self._lp_gauge_group))
+            signature = ('lp-gauge', x, bottom, w, h, draw_color, id(self._lp_gauge_group))
             self._draw_bounded_object(
                 x, w, signature,
                 partial(pyglet.shapes.Rectangle, x, bottom, w, h, color=draw_color,
@@ -1393,7 +1419,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                 x = self.window_width - width
                 y_bottom = self.window_height - y - height
                 panel_color = self._display_color((0, 0, 0, TEXT_PANEL_ALPHA))
-                signature = ('rectangle', x, y_bottom, width, height,
+                signature = ('sidebar-bg', x, y_bottom, width, height,
                              panel_color, id(self._sidebar_group))
                 self._draw_object(
                     signature,
@@ -1809,11 +1835,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         player = next(i for i, (_, is_player) in enumerate(entries) if is_player)
         unit = self.cell_size_y * STRENGTH_SPRITE_SCALE
         available = self.field_height * self.cell_size_y - unit
+        dists = [self._strength_distance(i) for i in range(len(entries))]
         best = (0, 0, 0, 0)
         for start in range(player + 1):
+            above = player - start
+            above_dist = dists[above]
             for end in range(player + 1, len(entries) + 1):
-                above, below = player - start, end - 1 - player
-                if (self._strength_distance(above) + self._strength_distance(below)) * unit > available:
+                below = end - 1 - player
+                if (above_dist + dists[below]) * unit > available:
                     continue
                 candidate = (end - start, -abs(above - below), -start, end)
                 if candidate > best:
@@ -1854,8 +1883,14 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         font_override = self._hud_font
         left = right - self._text_width(label, size_scale=text_scale, font_override=font_override)
         font_name, font_size = font_override
-        font = pyglet.font.load(font_name, size=font_size * text_scale)
-        line_height = font.ascent - font.descent
+        line_height_cache = self.__dict__.setdefault('_font_line_height_cache', {})
+        font_key = (tuple(font_name) if isinstance(font_name, list) else font_name,
+                    font_size * text_scale)
+        line_height = line_height_cache.get(font_key)
+        if line_height is None:
+            font = pyglet.font.load(font_name, size=font_size * text_scale)
+            line_height = font.ascent - font.descent
+            line_height_cache[font_key] = line_height
         center_y = self._strength_row_center(row)
         y_offset = line_height / 2 - center_y
         self._draw_text((0, 0), label, COLOR_MAP["default"],
@@ -1877,8 +1912,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cy = self.window_height - center_y
         left, bottom = cx - picture.width * scale / 2, cy - picture.height * scale / 2
         tint = self._display_color((255, 255, 255))
-        signature = ('sprite', id(picture), left, bottom, scale, scale,
-                     id(self._overlay_group), tint)
+        signature = ('strength-sprite', id(picture), left, bottom, scale, scale,
+                     id(self._overlay_group), tint, id(self.batch))
         sprite = self._draw_object(
             signature,
             lambda: pyglet.sprite.Sprite(
@@ -1896,8 +1931,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             badge_x = cx + min(box_width, picture.width * scale) / 2 - image.width * badge_scale / 2
             badge_y = cy - image.height * badge_scale / 2
             badge_color = self._display_color(COLOR_MAP['default'])
-            signature = ('sprite', id(image), badge_x, badge_y, badge_scale, badge_scale,
-                         id(self._overlay_group), badge_color)
+            signature = ('strength-sprite', id(image), badge_x, badge_y, badge_scale, badge_scale,
+                         id(self._overlay_group), badge_color, id(self.batch))
             badge = self._draw_object(
                 signature,
                 lambda: pyglet.sprite.Sprite(
@@ -1929,10 +1964,99 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._floor_backdrop_pending = False
 
     def _retain_drawable(self, signature):
-        return signature[0] in {
-            'tile', 'floor-copy', 'floor-backdrop', 'terrain-cell',
-            'wall-cell', 'barrier-cell', 'edge-shade', 'player-light',
-        }
+        kind = signature[0]
+        if kind == 'label':
+            return not self._menu_active
+        return kind in _RETAINED_DRAWABLES
+
+    def _set_drawable_x(self, drawable, x):
+        if drawable is not None and id(drawable) in self._reused_drawable_ids and getattr(drawable, 'x', x) != x:
+            drawable.x = x
+
+    def _set_drawable_color(self, drawable, color):
+        if drawable is None:
+            return
+        if id(drawable) not in self._reused_drawable_ids:
+            drawable.color = color
+            return
+        current = getattr(drawable, 'color', None)
+        if current is None or current[:len(color)] != color:
+            drawable.color = color
+
+    def _draw_cached_sprite(
+        self, left, width, signature, image, bottom, scale_x, scale_y,
+        group, color=None, *, opacity=None, blend_src=None, blend_dest=None,
+        bounded=True,
+    ):
+        """Fast path for retained sprites, avoiding closure and setter overhead on hits."""
+        frame_cache = self._frame_drawable_cache
+        if frame_cache is None:
+            def factory():
+                if blend_src is not None:
+                    return pyglet.sprite.Sprite(
+                        image, x=left, y=bottom, batch=self.batch, group=group,
+                        blend_src=blend_src, blend_dest=blend_dest,
+                    )
+                return pyglet.sprite.Sprite(
+                    image, x=left, y=bottom, batch=self.batch, group=group,
+                )
+            sprite = (
+                self._draw_bounded_object(left, width, signature, factory)
+                if bounded else self._draw_object(signature, factory)
+            )
+            if sprite is not None:
+                if scale_y is None:
+                    self._set_drawable_attribute(sprite, 'scale', scale_x)
+                else:
+                    self._set_drawable_attribute(sprite, 'scale_x', scale_x)
+                    self._set_drawable_attribute(sprite, 'scale_y', scale_y)
+                if color is not None:
+                    self._set_drawable_attribute(sprite, 'color', color)
+                if opacity is not None:
+                    self._set_drawable_attribute(sprite, 'opacity', opacity)
+            return sprite
+        if bounded:
+            window_width = self.window_width
+            if window_width is not None:
+                guard = self.scale / LOW_RESOLUTION_DETAIL_SCALE
+                if left > window_width + guard or left + width < -guard:
+                    return None
+        counts = self._drawable_use_counts
+        index = counts.get(signature, 0)
+        counts[signature] = index + 1
+        old_objects = self._drawable_cache.get(signature)
+        if old_objects is not None and index < len(old_objects):
+            sprite = old_objects[index]
+            frame_cache.setdefault(signature, []).append(sprite)
+            self._drawables.append(sprite)
+            if getattr(sprite, 'x', left) != left:
+                sprite.x = left
+            if color is not None:
+                current = getattr(sprite, 'color', None)
+                if current is None or current[:len(color)] != color:
+                    sprite.color = color
+            return sprite
+        if blend_src is not None:
+            sprite = pyglet.sprite.Sprite(
+                image, x=left, y=bottom, batch=self.batch, group=group,
+                blend_src=blend_src, blend_dest=blend_dest,
+            )
+        else:
+            sprite = pyglet.sprite.Sprite(
+                image, x=left, y=bottom, batch=self.batch, group=group,
+            )
+        if scale_y is None:
+            sprite.scale = scale_x
+        else:
+            sprite.scale_x = scale_x
+            sprite.scale_y = scale_y
+        if color is not None:
+            sprite.color = color
+        if opacity is not None:
+            sprite.opacity = opacity
+        frame_cache.setdefault(signature, []).append(sprite)
+        self._drawables.append(sprite)
+        return sprite
 
     def _draw_object(self, signature, factory):
         if self._retain_drawable(signature):
@@ -2303,13 +2427,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         height = (under + 1 + overhang) * self.cell_size_y
         scale_x, scale_y = width / image.width, height / image.height
         group = self._row_group(y, 'sprite')
-        signature = ('lab-device', id(image), left, bottom, scale_x, scale_y, id(group))
-        sprite = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        world_left = left + self._horizontal_scroll_px
+        signature = ('lab-device', id(image), world_left, bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, width, signature, image, bottom, scale_x, scale_y, group,
         )
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
 
     def _draw_juggernaut_glyphs(self, skip_row=None):
         """Stage 8's 1x1 Mini-Juggernauts drawn as ASCII 'N' until dedicated sprites exist."""
@@ -2353,33 +2475,22 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             shade = 1.0
         tint = self._display_color((round(255 * shade),) * 3)
         group = self._row_group(y, 'wall')
-        signature = ('dungeon-core', id(image), left, bottom, scale_x, scale_y,
-                     id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom,
-                                         batch=self.batch, group=group),
+        world_left = left + self._horizontal_scroll_px
+        signature = ('dungeon-core', id(image), world_left, bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, width, signature, image, bottom, scale_x, scale_y, group, tint,
         )
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', tint)
         if shade == 1.0:
             return
         # Out of view, the glow is added back over the dimmed image.
         light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
         light_group = self._row_group(y, 'column')
-        signature = ('dungeon-core-light', id(light), left, bottom, scale_x, scale_y,
-                     id(light_group), light_tint)
-        glow_sprite = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(light, x=left, y=bottom,
-                                         blend_src=pyglet.gl.GL_SRC_ALPHA,
-                                         blend_dest=pyglet.gl.GL_ONE,
-                                         batch=self.batch, group=light_group),
+        signature = ('dungeon-core-light', id(light), world_left, bottom, scale_x, scale_y,
+                     id(light_group))
+        self._draw_cached_sprite(
+            left, width, signature, light, bottom, scale_x, scale_y, light_group, light_tint,
+            blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
         )
-        self._set_drawable_attribute(glow_sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(glow_sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(glow_sprite, 'color', light_tint)
 
     @staticmethod
     def _load_juggernaut_images(folder, name, load):
@@ -2445,30 +2556,21 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         tint = self._display_color((round(255 * shade),) * 3)
         # In the row of its lower cells, among the characters.
         group = self._row_group(y + footprint - 1, 'sprite')
-        signature = (kind, id(image), left, bottom, scale_x, scale_y, id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(image, x=left, y=bottom, batch=self.batch, group=group),
+        world_left = left + self._horizontal_scroll_px
+        signature = (kind, id(image), world_left, bottom, scale_x, scale_y, id(group))
+        self._draw_cached_sprite(
+            left, width, signature, image, bottom, scale_x, scale_y, group, tint,
         )
-        self._set_drawable_attribute(sprite, 'scale_x', scale_x)
-        self._set_drawable_attribute(sprite, 'scale_y', scale_y)
-        self._set_drawable_attribute(sprite, 'color', tint)
         if shade == 1.0:
             return
         light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
         light_group = self._row_group(y + footprint - 1, 'pillar-front')
-        signature = (f'{kind}-light', id(light), left, bottom, scale_x, scale_y,
-                     id(light_group), light_tint)
-        glow = self._draw_bounded_object(
-            left, width, signature,
-            lambda: pyglet.sprite.Sprite(light, x=left, y=bottom,
-                                         blend_src=pyglet.gl.GL_SRC_ALPHA,
-                                         blend_dest=pyglet.gl.GL_ONE,
-                                         batch=self.batch, group=light_group),
+        signature = (f'{kind}-light', id(light), world_left, bottom, scale_x, scale_y,
+                     id(light_group))
+        self._draw_cached_sprite(
+            left, width, signature, light, bottom, scale_x, scale_y, light_group, light_tint,
+            blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
         )
-        self._set_drawable_attribute(glow, 'scale_x', scale_x)
-        self._set_drawable_attribute(glow, 'scale_y', scale_y)
-        self._set_drawable_attribute(glow, 'color', light_tint)
 
     @staticmethod
     def _bridgehead_halves(path):
@@ -2549,17 +2651,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # White like the strength column, not the strength color; only the
         # half-bright dimming of the glyph is kept.
         white = COLOR_MAP['default']
-        dimmed = color in {self._dim_color(value) for value in COLOR_MAP.values()}
+        dimmed = color in _DIMMED_COLOR_MAP_VALUES
         tint = self._display_color(self._dim_color(white) if dimmed else white)
-        signature = ('sprite', id(image), left, bottom, scale, scale, id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, image.width * scale, signature,
-            lambda: pyglet.sprite.Sprite(
-                image, x=left, y=bottom, batch=self.batch, group=group,
-            ),
+        world_left = left + self._horizontal_scroll_px
+        signature = ('sprite', id(image), world_left, bottom, scale, scale, id(group))
+        self._draw_cached_sprite(
+            left, image.width * scale, signature, image, bottom, scale, None, group, tint,
         )
-        self._set_drawable_attribute(sprite, 'scale', scale)
-        self._set_drawable_attribute(sprite, 'color', tint)
 
     def _draw_fairy_slot(self, pos, char):
         if char not in self._sprite_images:
@@ -2581,7 +2679,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                      bob=False, follower=False, layer=None, sink=0):
         x, y = pos
         cx, cy = self._field_col_x(x) + self.cell_size_x / 2, (y + 0.5) * self.cell_size_y
-        dimmed = color in {self._dim_color(value) for value in COLOR_MAP.values()}
+        dimmed = color in _DIMMED_COLOR_MAP_VALUES
         if self.map_mode and max(color) <= 128 and max(color) - min(color) <= 16:
             # Map sprites use a grey texture. Preserve the half-bright marker
             # for dim neutral colors supplied by callers outside COLOR_MAP.
@@ -2687,20 +2785,18 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             tint = tuple(round(t * (1 - UNKNOWN_TINT + UNKNOWN_TINT * g / peak))
                          for t, g in zip(tint, glow))
         tint = self._display_color(tint)
-        signature = ('sprite', id(picture), left, bottom, scale, scale, id(group), tint)
-        sprite = self._draw_bounded_object(
-            left, picture.width * scale, signature,
-            lambda: pyglet.sprite.Sprite(
-                picture, x=left, y=bottom, batch=self.batch, group=group,
-            ),
+        world_left = left + self._horizontal_scroll_px
+        signature = ('sprite', id(picture), world_left, bottom, scale, scale, id(group))
+        sprite = self._draw_cached_sprite(
+            left, picture.width * scale, signature, picture, bottom, scale, None, group, tint,
         )
-        self._set_drawable_attribute(sprite, 'scale', scale)
-        self._set_drawable_attribute(sprite, 'color', tint)
-        if bob and sprite is not None:
-            # Only the character hops; its disc and pillar stay on the ground.
-            self._bobbing.append((sprite, bottom))
-            if self._bob_raised:
-                sprite.y = bottom + self._bob_offset()
+        if sprite is not None:
+            target_y = bottom + (self._bob_offset() if (bob and self._bob_raised) else 0)
+            if getattr(sprite, 'y', target_y) != target_y:
+                sprite.y = target_y
+            if bob:
+                # Only the character hops; its disc and pillar stay on the ground.
+                self._bobbing.append((sprite, bottom))
         head_room = self._sprite_head_room.get(text, 0)
         return cy - (picture.height / 2 + SPRITE_GROUND_OFFSET_PIXELS - head_room) * scale
 
@@ -2737,19 +2833,13 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         group = self._row_group(row, 'familiar-front' if familiar and side == 'front'
                                 else layer)
         tint = self._display_color(color)
-        signature = ('sprite', id(image), left, bottom, scale_x, scale_y,
-                     id(group), pyglet.gl.GL_SRC_ALPHA, pyglet.gl.GL_ONE, tint)
-        pillar = self._draw_bounded_object(
-            left, image.width * scale_x, signature,
-            partial(
-                pyglet.sprite.Sprite, image, x=left, y=bottom,
-                blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
-                batch=self.batch, group=group,
-            ),
+        world_left = left + self._horizontal_scroll_px
+        signature = ('sprite', id(image), world_left, bottom, scale_x, scale_y,
+                     id(group), pyglet.gl.GL_SRC_ALPHA, pyglet.gl.GL_ONE)
+        self._draw_cached_sprite(
+            left, image.width * scale_x, signature, image, bottom, scale_x, scale_y, group, tint,
+            blend_src=pyglet.gl.GL_SRC_ALPHA, blend_dest=pyglet.gl.GL_ONE,
         )
-        self._set_drawable_attribute(pillar, 'scale_x', scale_x)
-        self._set_drawable_attribute(pillar, 'scale_y', scale_y)
-        self._set_drawable_attribute(pillar, 'color', tint)
 
     def _draw_ground_disc(self, cx, cy, radius, color, upper_right_color=None, opacity=255):
         """A disc seen at the sprites' 60-degree view, fading outward, below the sprite.
@@ -2766,16 +2856,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             scale_x = 2 * radius / image.width
             scale_y = 2 * ry / image.height
             draw_tint = self._display_color(tint)
-            signature = ('sprite', id(image), left, bottom, scale_x, scale_y,
-                         id(self._disc_group), draw_tint, opacity)
-            disc = self._draw_bounded_object(
-                left, image.width * scale_x, signature,
-                partial(
-                    pyglet.sprite.Sprite, image, x=left, y=bottom,
-                    batch=self.batch, group=self._disc_group,
-                ),
+            world_left = left + self._horizontal_scroll_px
+            signature = ('sprite', id(image), world_left, bottom, scale_x, scale_y,
+                         id(self._disc_group), opacity)
+            self._draw_cached_sprite(
+                left, image.width * scale_x, signature, image, bottom, scale_x, scale_y,
+                self._disc_group, draw_tint, opacity=opacity,
             )
-            self._set_drawable_attribute(disc, 'scale_x', scale_x)
-            self._set_drawable_attribute(disc, 'scale_y', scale_y)
-            self._set_drawable_attribute(disc, 'color', draw_tint)
-            self._set_drawable_attribute(disc, 'opacity', opacity)
