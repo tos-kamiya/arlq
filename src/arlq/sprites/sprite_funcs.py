@@ -293,16 +293,20 @@ STRENGTH_OPACITY = 204
 HORIZONTAL_VIEW_SCROLL_CELLS = 3
 HOVER_SCALE = 2.0
 MOUSE_CURSOR_SECONDS = 3.0
-# Character letters: each monster's and fairy's letter, white with a black
-# outline in a bundled pixel font, drawn at native resolution in front of its
-# sprite (see also STRENGTH_SPRITE_CELLS). On the field its lower left is
+# Character letters: the letter of each monster, fairy, party member
+# (waiting or following) and Juggernaut, white with a black outline in a
+# bundled pixel font, drawn at native resolution in front of its sprite (see
+# also STRENGTH_SPRITE_CELLS). On the field its lower left is
 # LETTER_FIELD_INSET (cell widths east, cell heights north) from that of the
-# character's cell, so it sits at the sprite's lower left. Each font dot is floor(UI scale) pixels
-# square; the glyphs are read from the font at LETTER_SAMPLE_DOT pixels a dot.
+# character's (lower left) cell, so it sits at the sprite's lower left. Each
+# font dot is floor(UI scale) pixels square; the glyphs are read from the
+# font at LETTER_SAMPLE_DOT pixels a dot.
 LETTER_FONT_NAME = 'Press Start 2P'
 LETTER_FONT_FILE = 'PressStart2P-Regular.ttf'
 LETTER_SAMPLE_DOT = 8
 LETTER_FIELD_INSET = (-0.2, 0.0)
+# The terminal's letter for Stage 8's and Stage 9's Juggernauts.
+JUGGERNAUT_LETTER = 'N'
 # After the idle delay, characters in view hop between two heights every
 # IDLE_BOB_INTERVAL seconds, all in step. The hop is whole texels of the
 # low-resolution render target (1 window pixel at 100%).
@@ -2181,7 +2185,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             self._draw_sprite((glyph.x, glyph.y), key, color,
                               disc_scale=0.0 if glyph.tone == 'member' else 1.0,
                               bob=waiting and key != wounded,
-                              follower=glyph.tone == 'member')
+                              follower=glyph.tone == 'member', letter=glyph.char)
         finally:
             self._enlarge_neighbors = True
         if glyph.tone == 'member' and glyph.member_role == d.MEMBER_KNIGHT:
@@ -2269,7 +2273,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                or text in UNKNOWN_SPRITES)
         # Monsters and fairies carry their letter in front (not the core,
         # drawn above, nor the stand-ins for unidentified characters).
-        letter = text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
+        letter = (text if text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
+                  else None)
         self._draw_sprite(pos, text, color, shade=MET_ELF_SHADE if met_elf else 1.0,
                           bob=bob, letter=letter)
 
@@ -2555,6 +2560,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._draw_cached_sprite(
             left, width, signature, image, bottom, scale_x, scale_y, group, tint,
         )
+        # Its letter, as the terminal shows it, at the lower left of its cells.
+        self._draw_field_letter((x, y + footprint - 1), JUGGERNAUT_LETTER, shade != 1.0)
         if shade == 1.0:
             return
         light_tint = self._display_color((round(255 * (1 - shade)),) * 3)
@@ -2707,7 +2714,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return abs(pos[0] - px) + abs(pos[1] - py) == 1
 
     def _draw_sprite(self, pos, text, color, upper_right_color=None, shade=1.0, disc_scale=1.0,
-                     bob=False, follower=False, layer=None, sink=0, letter=False):
+                     bob=False, follower=False, layer=None, sink=0, letter=None):
         x, y = pos
         cx, cy = self._field_col_x(x) + self.cell_size_x / 2, (y + 0.5) * self.cell_size_y
         dimmed = color in _DIMMED_COLOR_MAP_VALUES
@@ -2729,8 +2736,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                  follower=follower, sink=sink)
         if hovered:
             self._draw_hover_name(pos, text, top)
-        elif letter:
-            self._draw_field_letter(pos, text, dimmed)
+        elif letter is not None:
+            self._draw_field_letter(pos, letter, dimmed)
         self._sprite_cells[pos] = size
         if text in d.CHAR_TO_FAIRY_TRIBE:
             green = COLOR_MAP[CI_GREEN]

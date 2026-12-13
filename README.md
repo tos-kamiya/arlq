@@ -177,8 +177,8 @@ per map cell for finer horizontal detail. The mode stays fixed for the entire ru
 
 The sprite GUI uses bundled Courier Prime for map text, status statistics and
 shard count, short status popups, and the progress and floor overlays. The
-letters of monsters and fairies, in front of their sprites on the map and in
-the right-side strength column, use the bundled
+letters of monsters, fairies, party members, and Juggernauts, in front of
+their sprites on the map and in the right-side strength column, use the bundled
 [Press Start 2P font](https://fonts.google.com/specimen/Press+Start+2P). Menus,
 dialogue, the message log, and hover names use the system's monospace font.
 
@@ -208,8 +208,9 @@ shows its LP status. When LP runs out, the player sinks for a moment after its
 last move and then lies collapsed on the final screen.
 
 **Monsters**: The disc under a monster shows whether it is identified and its
-strength. Monsters and fairies always show their letter, white with a black
-outline, at the lower left of their sprite. Hover over a character to enlarge
+strength. Monsters, fairies, party members (waiting or following), and the
+Juggernauts of Stages 8 and 9 (`N`) always show their letter, white with a
+black outline, at the lower left of their sprite. Hover over a character to enlarge
 it and display its name above it instead. Unidentified characters show no name.
 
 </details>

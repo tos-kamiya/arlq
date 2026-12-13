@@ -345,7 +345,9 @@ def test_member_sprite_uses_stable_skin_without_pillar(sprite_ui, monkeypatch, c
     monkeypatch.setattr(ui, '_draw_pillar', lambda *args: pillars.append(args))
     for tone in ('member_waiting', 'member'):
         ui._draw_member(display.FieldGlyph(4, 5, char, tone))
-    assert [obj.image for obj in ui._drawables] == [ui._sprite_images[f'{name}-m']] * 2
+    assert [obj.image for obj in _scene(ui._drawables)] == [ui._sprite_images[f'{name}-m']] * 2
+    # Waiting or following, it shows its own letter, not its sprite's name.
+    assert [obj.image.letter for obj in _letters(ui._drawables)] == [char] * 2
     assert not pillars
     assert len(ui.outlines) == 1
     assert ui.outlines[0][2] == pytest.approx(sprite_defs.GROUND_DISC_RADIUS * ui.cell_size_x)
@@ -503,7 +505,7 @@ def test_juggernaut_spans_its_cells_faces_and_keeps_its_glow_out_of_view(sprite_
     ui._juggernaut_light_images = {}
     ui._cur_torched = [[False] * 10 for _ in range(10)]
     ui._draw_juggernaut((4, 5), 'left')
-    body, = ui._drawables
+    body, = _scene(ui._drawables)
     assert body.image.facing == 'left'
     # 2.8 cells wide, centred on the 2x2, from its south edge up past it.
     assert body.scale_x * 280 == pytest.approx(2.8 * 13)
@@ -516,14 +518,45 @@ def test_juggernaut_spans_its_cells_faces_and_keeps_its_glow_out_of_view(sprite_
     ui._juggernaut_light_images = {facing: SimpleNamespace(width=280, height=410)
                                    for facing in sprite_funcs.JUGGERNAUT_FACINGS}
     ui._draw_juggernaut((4, 5), 'up')
-    body, light = ui._drawables
+    body, light = _scene(ui._drawables)
     assert body.color == (140, 140, 140) and light.color == (115, 115, 115)
     assert body.group.order < light.group.order
     ui._drawables.clear()
     # One of its cells in view shows it lit.
     ui._cur_torched[6][5] = True
     ui._draw_juggernaut((4, 5), 'up')
-    assert [sprite.color for sprite in ui._drawables] == [(255, 255, 255)]
+    assert [sprite.color for sprite in _scene(ui._drawables)] == [(255, 255, 255)]
+
+
+@pytest.mark.parametrize('mini, cell', [(False, (4, 6)), (True, (4, 5))])
+def test_juggernaut_shows_its_letter_at_the_lower_left_of_its_cells(sprite_ui, mini, cell):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    placement = {'cells': 2.8, 'under': 0.0, 'overhang': 0.05}
+    images = {facing: SimpleNamespace(width=280, height=410)
+              for facing in sprite_funcs.JUGGERNAUT_FACINGS}
+    if mini:
+        ui._mini_juggernaut_placement = placement
+        ui._mini_juggernaut_images = images
+        ui._mini_juggernaut_light_images = dict(images)
+    else:
+        ui._juggernaut_placement = placement
+        ui._juggernaut_images = images
+        ui._juggernaut_light_images = dict(images)
+    ui._cur_torched = [[False] * 10 for _ in range(10)]
+    ui._draw_juggernaut((4, 5), 'up', mini=mini)
+    (letter,) = _letters(ui._drawables)
+    assert letter.image.letter == sprite_funcs.JUGGERNAUT_LETTER == 'N'
+    dx, dy = sprite_funcs.LETTER_FIELD_INSET
+    assert letter.x == round(cell[0] * 13 + dx * 13)
+    assert letter.y == round(500 - (cell[1] + 1 - dy) * 20)
+    # Half bright out of view, like the body; white in view.
+    assert letter.color == ui._tone_color('default', True)
+    ui._drawables.clear()
+    ui._cur_torched[5][4] = True
+    ui._draw_juggernaut((4, 5), 'up', mini=mini)
+    (letter,) = _letters(ui._drawables)
+    assert letter.color == ui._tone_color('default')
 
 
 def test_juggernaut_route_dots_only_on_floor_and_stairs(sprite_ui, monkeypatch):
@@ -2698,7 +2731,8 @@ def test_cat_member_uses_its_sprite(sprite_ui):
     ui._member_variants = {}
     for tone in ('member_waiting', 'member'):
         ui._draw_member(display.FieldGlyph(4, 5, 'Y', tone))
-    assert [obj.image for obj in ui._drawables] == [ui._sprite_images['yawning-cat']] * 2
+    assert [obj.image for obj in _scene(ui._drawables)] == [ui._sprite_images['yawning-cat']] * 2
+    assert [obj.image.letter for obj in _letters(ui._drawables)] == ['Y'] * 2
     assert len(ui.outlines) == 1
 
 
