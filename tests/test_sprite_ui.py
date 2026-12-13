@@ -2983,6 +2983,21 @@ def test_player_hops_but_following_fairy_stays(bob_ui, monkeypatch):
     assert len(bob_ui._bobbing) == 1
 
 
+def test_following_fairy_shows_its_letter_just_below_it(sprite_ui):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._draw_fairy_slot((5, 5), 'p')
+    (letter,) = _letters(ui._drawables)
+    assert letter.image.letter == 'p'
+    dx, dy = sprite_funcs.FAMILIAR_OFFSET
+    cx = 4 * 13 + 13 / 2 + dx * ui._sprite_unit()
+    feet = 500 - (5 + 0.5 - dy) * 20
+    # Centred under the fairy, its top at the fairy's feet.
+    assert letter.x == round(cx - letter.image.width / 2)
+    assert letter.y == round(feet - letter.image.height)
+    assert letter.color == ui._tone_color('default')
+
+
 def test_hop_switches_every_interval_in_whole_texels(bob_ui):
     bob_ui._draw_field_text((4, 5), 'b', (220, 82, 82), True)
     base = bob_ui._bobbing[0][1]

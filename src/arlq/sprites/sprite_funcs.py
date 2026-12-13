@@ -298,7 +298,8 @@ MOUSE_CURSOR_SECONDS = 3.0
 # bundled pixel font, drawn at native resolution in front of its sprite (see
 # also STRENGTH_SPRITE_CELLS). On the field its lower left is
 # LETTER_FIELD_INSET (cell widths east, cell heights north) from that of the
-# character's (lower left) cell, so it sits at the sprite's lower left. Each
+# character's (lower left) cell, so it sits at the sprite's lower left (the
+# fairy travelling with the player shows it centred just below itself). Each
 # font dot is floor(UI scale) pixels square; the glyphs are read from the
 # font at LETTER_SAMPLE_DOT pixels a dot.
 LETTER_FONT_NAME = 'Press Start 2P'
@@ -2706,6 +2707,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cy = (y + 0.5 - dy) * self.cell_size_y
         self._place_sprite(char, cx, cy, FAMILIAR_SIZE, y, 'familiar', dimmed=False)
         self._draw_pillar(cx, cy, FAMILIAR_SIZE, y, COLOR_MAP[CI_GREEN], familiar=True)
+        # Its letter centred just below its feet.
+        image = self._letter_image(char)
+        self._draw_letter(image, cx - image.width / 2, self._draw_top - cy - image.height,
+                          self._field_letter_group, self._letters_under_cover, bounded=True)
 
     def _neighbor_of_player(self, pos):
         if not self._enlarge_neighbors or self._player_cell is None:
