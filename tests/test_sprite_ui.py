@@ -1,4 +1,5 @@
 """Sprite rendering must respect the shared information disclosure rules."""
+import math
 from pathlib import Path
 from importlib import import_module
 from types import SimpleNamespace
@@ -35,6 +36,15 @@ def test_stage_display_shows_message_before_loading_assets_once(monkeypatch, mes
     ui.prepare_stage_display(message)
 
     assert events == [message or 'preparing', 'load']
+
+
+def _scene(drawables):
+    """The drawables other than character letters."""
+    return [piece for piece in drawables if not hasattr(getattr(piece, 'image', None), 'letter')]
+
+
+def _letters(drawables):
+    return [piece for piece in drawables if hasattr(getattr(piece, 'image', None), 'letter')]
 
 
 @pytest.fixture
@@ -364,7 +374,7 @@ def test_larger_sprite_image_is_drawn_larger_at_the_same_scale(sprite_ui):
     ui._sprite_images['D'] = SimpleNamespace(width=290, height=220)
     ui._draw_field_text((4, 5), 'a', (220, 82, 82), True)
     ui._draw_field_text((4, 5), 'D', (220, 82, 82), True)
-    amoeba, dragon = ui._drawables
+    amoeba, dragon = _scene(ui._drawables)
     assert dragon.scale == amoeba.scale
     assert amoeba.image.width * amoeba.scale == pytest.approx(19.8)
     assert dragon.image.width * dragon.scale > 1.5 * 19.8
@@ -763,7 +773,7 @@ def test_sprite_resize_constraints_set_only_minimum_size():
 
     ui._update_minimum_window_size()
 
-    assert size_constraints == [('minimum', 235, 250)]
+    assert size_constraints == [('minimum', 163, 250)]
 
 
 @pytest.mark.parametrize(
@@ -805,7 +815,7 @@ def test_rank_mark_floats_white_at_sprite_upper_right(sprite_ui, empowered, mark
     key = d.monster_type_key(bison)
     for glyph in display.revealed_entity_glyphs(bison, {key}, False, 8, None):
         ui._draw_field_text((glyph.x, glyph.y), glyph.char, ui._tone_color(glyph.tone))
-    sprite, badge = ui._drawables
+    sprite, badge = _scene(ui._drawables)
     assert sprite.image is ui._sprite_images['b']
     assert badge.image is ui._mark_images[mark]
     # White, not the bison's red strength color.
@@ -824,7 +834,7 @@ def test_dimmed_rank_mark_is_half_bright_white(sprite_ui):
     ui._display_color = lambda color: color
     ui._draw_field_text((4, 5), 'b', ui._tone_color('red', True))
     ui._draw_field_text((5, 5), "'", ui._tone_color('red', True))
-    _sprite, badge = ui._drawables
+    _sprite, badge = _scene(ui._drawables)
     assert badge.color == ui._tone_color('default', True)
 
 
@@ -840,14 +850,55 @@ def test_fairy_stands_in_green_light_pillar(sprite_ui):
     ui = sprite_ui
     ui._display_color = lambda color: color
     ui._draw_field_text((4, 5), 'n', ui._tone_color('fairy'), True)
-    sprite, back, front = ui._drawables
+    sprite, back, front = _scene(ui._drawables)
     assert sprite.image is ui._sprite_images['n']
     assert (back.image, front.image) == (ui._pillar_images['back'], ui._pillar_images['front'])
     assert back.color == front.color == ui._tone_color('fairy')
     assert back.group.order < sprite.group.order < front.group.order
     ui._drawables.clear()
     ui._draw_field_text((4, 5), 'b', ui._tone_color('blue'), True)
-    assert len(ui._drawables) == 1
+    assert len(_scene(ui._drawables)) == 1
+
+
+@pytest.mark.parametrize('char', ['b', 'B', 'H', 'n'])
+def test_monsters_and_fairies_show_their_letter_at_the_lower_left(sprite_ui, char):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._field_letter_group = 'field-letter'
+    ui._draw_field_text((4, 5), char, ui._tone_color('blue'), True)
+    (letter,) = _letters(ui._drawables)
+    assert letter.image.letter == char
+    # Whole pixels at the cell's lower left, shifted toward the sprite's left.
+    dx, dy = sprite_funcs.LETTER_FIELD_INSET
+    assert letter.x == round(4 * 13 + dx * 13)
+    assert letter.y == round(500 - (5 + 1 - dy) * 20)
+    assert letter.group == 'field-letter'
+    assert letter.color == ui._tone_color('default')
+
+
+@pytest.mark.parametrize('char', ['?', d.CHAR_TREASURE])
+def test_unidentified_characters_and_chests_show_no_letter(sprite_ui, char):
+    sprite_ui._draw_field_text((4, 5), char, sprite_ui._tone_color('yellow'), True)
+    assert _scene(sprite_ui._drawables)
+    assert not _letters(sprite_ui._drawables)
+
+
+def test_dimmed_monster_letter_is_half_bright(sprite_ui):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._draw_field_text((4, 5), 'b', ui._tone_color('red', True))
+    (letter,) = _letters(ui._drawables)
+    assert letter.color == ui._tone_color('default', True)
+
+
+def test_hovered_monster_shows_its_name_instead_of_its_letter(sprite_ui):
+    ui = sprite_ui
+    ui.field_pixel_width = 260
+    ui.field_width, ui.field_height = 79, 22
+    ui._mouse_position = (59, 390)
+    assert ui._hovered_cell() == (4, 5)
+    ui._draw_field_text((4, 5), 'b', (220, 82, 82), True)
+    assert not _letters(ui._drawables)
 
 
 def _respawn_ui(ui, glows, known_cells):
@@ -869,7 +920,7 @@ def test_respawned_character_stands_in_swirled_column_of_its_disc_color(sprite_u
     ui = _respawn_ui(sprite_ui, {(4, 5)}, {(4, 5)})
     color = ui._tone_color('blue')
     ui._draw_field_text((4, 5), 'b', color, True)
-    sprite, *walls = ui._drawables
+    sprite, *walls = _scene(ui._drawables)
     images = ui._respawn_column_images
     assert [wall.image for wall in walls] == [
         images['back', False], images['back', True],
@@ -885,7 +936,7 @@ def test_respawned_character_stands_in_swirled_column_of_its_disc_color(sprite_u
 def test_respawn_column_needs_a_respawn_on_a_known_cell(sprite_ui, glows, known):
     ui = _respawn_ui(sprite_ui, glows, known)
     ui._draw_field_text((4, 5), 'b', ui._tone_color('blue'), True)
-    assert len(ui._drawables) == 1
+    assert len(_scene(ui._drawables)) == 1
 
 
 def test_hidden_respawn_on_explored_cell_lights_a_neutral_column_alone(sprite_ui, monkeypatch):
@@ -960,7 +1011,7 @@ def test_rank_mark_grows_with_an_enlarged_neighbor(sprite_ui):
     bison = d.Monster(4, 5, d.CHAR_TO_MONSTER_TRIBE['b'], empowered=2)
     for glyph in display.revealed_entity_glyphs(bison, {'b2'}, False, 8, None):
         ui._draw_field_text((glyph.x, glyph.y), glyph.char, ui._tone_color(glyph.tone))
-    sprite, badge = ui._drawables
+    sprite, badge = _scene(ui._drawables)
     assert badge.scale == pytest.approx(sprite.scale)
 
 
@@ -984,6 +1035,7 @@ def _strength_column_ui(monkeypatch, known_types):
     ui.window_height = 500
     ui.batch = None
     ui._overlay_group = 'overlay'
+    ui._strength_letter_group = 'strength-letter'
     ui._drawables = []
     ui._display_color = lambda color: color
     texts = []
@@ -998,17 +1050,19 @@ def _strength_column_ui(monkeypatch, known_types):
 
 # 'Z' stands for an identified type that has no sprite.
 @pytest.mark.parametrize('label, known, images', [
-    ('b', {'b'}, ['b']), ('b', set(), []), ("b'", {'b2'}, ['b', "'"]), ("b'", {'b'}, []),
+    ('b', {'b'}, ['b']), ('b', set(), []), ("b'", {'b2'}, ['b', "'"]), ("b'", {'b'}, ["'"]),
     ('@', set(), ['@']), ('M', {'M'}, ['M']), ('Z', {'Z'}, [])])
 def test_strength_column_shows_sprites_of_identified_types_only(monkeypatch, label, known, images):
     ui, texts = _strength_column_ui(monkeypatch, known)
     ui._draw_strength_entry(3, label, label == '@')
-    assert texts == [label]
+    # The letter alone, without the rank mark, and no text label.
+    assert [piece.image.letter for piece in _letters(ui._drawables)] == [label[0]]
+    assert texts == []
     expected = [(ui._sprite_images[name] if name == '@' else ui._strength_images[(name, False)])
                 if name in ui._sprite_images else ui._mark_images[name] for name in images]
-    assert [piece.image for piece in ui._drawables] == expected
+    assert [piece.image for piece in _scene(ui._drawables)] == expected
     # The sidebar sprites and their rank marks use 90% of the field scale.
-    for piece in ui._drawables:
+    for piece in _scene(ui._drawables):
         assert piece.scale == pytest.approx(0.9 * 1.8 * 11 / SPRITE_REFERENCE_PIXELS)
         assert piece.opacity == sprite_funcs.STRENGTH_OPACITY
 
@@ -1018,57 +1072,34 @@ def test_strength_column_uses_prepared_grayscale_image_in_map_mode(monkeypatch):
     ui.map_mode = True
     ui._gray_images = dict(ui._sprite_images)
     ui._draw_strength_entry(3, 'b', False)
-    assert ui._drawables[0].image is ui._strength_images[('b', True)]
+    assert _scene(ui._drawables)[0].image is ui._strength_images[('b', True)]
 
 
-def test_strength_label_uses_popup_font_and_overlay_position(monkeypatch):
-    ui, _ = _strength_column_ui(monkeypatch, {'b'})
-    calls = []
-    monkeypatch.setattr(ui, '_draw_text', lambda *args, **kwargs: calls.append(kwargs))
-    ui._draw_strength_entry(3, 'b', False)
-    assert calls[0]['x_offset'] == pytest.approx(473.45)
-    assert calls[0]['y_offset'] == pytest.approx(5 - ui._strength_row_center(3))
-    assert not calls[0].get('bold', False)
-    assert calls[0]['opacity'] == sprite_funcs.STRENGTH_OPACITY
-    assert calls[0]['font_override'] == ('Courier Prime', 17)
-    assert calls[0]['size_scale'] == (ui._status_font_scale()
-                                      * sprite_funcs.MESSAGE_FONT_SIZE_SCALE
-                                      * sprite_funcs.STRENGTH_TEXT_SCALE)
-
-
-def test_strength_column_width_uses_courier_prime_metrics(monkeypatch):
-    ui, _ = _strength_column_ui(monkeypatch, {'b'})
-    ui._courier_hud_size = 15
-
-    def metrics(font_name, size, weight):
-        assert font_name == 'Courier Prime'
-        assert size == pytest.approx(
-            15 * sprite_funcs.MESSAGE_FONT_SIZE_SCALE * sprite_funcs.STRENGTH_TEXT_SCALE
-        )
-        return (8 if weight == 'bold' else 7), 12, 14
-
-    monkeypatch.setattr(sprite_funcs, '_font_glyph_metrics', metrics)
-    ui._update_strength_column_width()
-
-    assert ui.strength_column_width == 42
-
-
-def test_strength_labels_are_right_aligned(monkeypatch):
+def test_strength_letter_sits_at_left_of_sprite_area_centred_on_row(monkeypatch):
     ui, _ = _strength_column_ui(monkeypatch, {'b', 'b2'})
-    offsets = []
-    monkeypatch.setattr(ui, '_draw_text', lambda *args, **kwargs: offsets.append(kwargs['x_offset']))
     ui._draw_strength_entry(3, 'b', False)
     ui._draw_strength_entry(4, "b'", False)
-    assert offsets[1] == offsets[0] - 5
+    first, second = _letters(ui._drawables)
+    box_left = 500 - 4 - sprite_funcs.STRENGTH_SPRITE_CELLS * ui._sprite_unit()
+    # Whole pixels, so the font's dots stay sharp; a rank mark does not move it.
+    assert first.x == second.x == round(box_left)
+    assert first.y == round(500 - ui._strength_row_center(3) - 5)
+    assert first.group is ui._strength_letter_group
+    sprite = _scene(ui._drawables)[0]
+    assert sprite.x < first.x + first.image.width < sprite.x + sprite.image.width * sprite.scale
+
+
+def test_strength_column_width_fits_the_sprite_area(monkeypatch):
+    ui, _ = _strength_column_ui(monkeypatch, {'b'})
+    ui._update_strength_column_width()
+    assert ui.strength_column_width == math.ceil(
+        sprite_funcs.STRENGTH_SPRITE_CELLS * ui._sprite_unit() + 2 * 4)
 
 
 def test_strength_entries_use_compact_rows(monkeypatch):
     ui, _ = _strength_column_ui(monkeypatch, {'b'})
-    positions = []
-    monkeypatch.setattr(ui, '_draw_text', lambda pos, *args, **kwargs: positions.append(pos))
     ui._draw_strength_entry(3, 'b', False)
-    sprite = ui._drawables[0]
-    assert positions[0][1] == 0
+    sprite = _scene(ui._drawables)[0]
     assert sprite.y + sprite.image.height * sprite.scale / 2 == pytest.approx(
         ui.window_height - ui._strength_row_center(3))
 

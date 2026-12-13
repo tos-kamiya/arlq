@@ -375,3 +375,65 @@ def mipmapped(image):
     gl.glTexParameterf(texture.target, gl.GL_TEXTURE_LOD_BIAS, MIPMAP_LOD_BIAS)
     gl.glGenerateMipmap(texture.target)
     return texture
+
+
+# Character letters come from a pixel font whose glyphs sit on a square em of
+# LETTER_EM_DOTS dots, the descender row included.
+LETTER_EM_DOTS = 8
+
+
+def pixel_glyph_mask(font, char, dot):
+    """The dots of `char` as rows (top first) of booleans over the em's
+    height, cropped to the glyph's ink left and right. `font` is the pixel
+    font loaded at `dot` pixels per dot."""
+    glyph = font.get_glyphs(char)[0][0]
+    left, bottom, right, top = glyph.vertices
+    columns = round((right - left) / dot)
+    mask = [[False] * columns for _ in range(LETTER_EM_DOTS)]
+    if not columns or top <= bottom:
+        return mask
+    data = glyph.get_image_data()
+    width, height = data.width, data.height
+    alpha = data.get_data('RGBA', width * 4)[3::4]
+    # Glyph textures may store their rows top first (see the tex_coords).
+    top_first = glyph.tex_coords[1] > glyph.tex_coords[7]
+    first_row = round((bottom - font.descent) / dot)
+    for gy in range(round((top - bottom) / dot)):
+        row = LETTER_EM_DOTS - 1 - (first_row + gy)
+        if not 0 <= row < LETTER_EM_DOTS:
+            continue
+        y = gy * dot + dot // 2
+        if top_first:
+            y = height - 1 - y
+        for gx in range(columns):
+            mask[row][gx] = alpha[y * width + gx * dot + dot // 2] > 127
+    return mask
+
+
+def outlined_letter_image(mask, dot):
+    """Texture of a glyph mask in white, outlined in black one dot wide, each
+    dot `dot` pixels square, sampled without smoothing."""
+    rows, columns = len(mask) + 2, len(mask[0]) + 2
+
+    def ink(r, c):
+        return 1 <= r <= len(mask) and 1 <= c <= len(mask[0]) and mask[r - 1][c - 1]
+
+    width, height = columns * dot, rows * dot
+    pixels = bytearray(width * height * 4)
+    for r in range(rows):
+        for c in range(columns):
+            if ink(r, c):
+                color = b'\xff\xff\xff\xff'
+            elif any(ink(r + dr, c + dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1)):
+                color = b'\x00\x00\x00\xff'
+            else:
+                continue
+            for py in range(dot):
+                start = ((height - 1 - (r * dot + py)) * width + c * dot) * 4
+                pixels[start:start + 4 * dot] = color * dot
+    texture = pyglet.image.ImageData(width, height, 'RGBA', bytes(pixels)).get_texture()
+    gl = pyglet.gl
+    gl.glBindTexture(texture.target, texture.id)
+    gl.glTexParameteri(texture.target, gl.GL_TEXTURE_MIN_FILTER, gl.GL_NEAREST)
+    gl.glTexParameteri(texture.target, gl.GL_TEXTURE_MAG_FILTER, gl.GL_NEAREST)
+    return texture

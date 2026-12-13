@@ -55,6 +55,7 @@ from .sprite_fx import Presenter
 from .sprite_images import (
     FOLLOWER_SCALE,
     GROUND_DISC_FLATTEN,
+    LETTER_EM_DOTS,
     PILLAR_HEIGHT,
     PILLAR_RADIUS,
     RESPAWN_COLUMN_GAP_SHADE,
@@ -66,7 +67,9 @@ from .sprite_images import (
     gray_image,
     ground_disc_image,
     mipmapped,
+    outlined_letter_image,
     pillar_image,
+    pixel_glyph_mask,
     respawn_column_image,
     smoke_image,
     soft_outline_image,
@@ -279,11 +282,10 @@ TEXT_PANEL_PADDING = 4
 # Field text kept as text (such as "+" and ".") is raised by this fraction of
 # a cell, so it stays within its cell above the flagstone joint.
 FIELD_TEXT_RAISE = 0.1
-# Width of the strength column's sprite area in field cells. Each entry keeps
-# its smaller label on the left and, once the
-# player has identified that type (as on the field), shows the character's
-# sprite to its right, at the same size as on the field (larger ones may
-# overflow their row).
+# Width of the strength column's sprite area in field cells. Each entry shows
+# its character letter at the left, centred on the row, and once the player
+# has identified that type (as on the field), the character's sprite behind
+# it, at the same size as on the field (larger ones may overflow their row).
 STRENGTH_SPRITE_CELLS = 1.35
 STRENGTH_SPRITE_SCALE = 0.9
 STRENGTH_SPACING_COMPRESSION = 0.15
@@ -291,7 +293,16 @@ STRENGTH_OPACITY = 204
 HORIZONTAL_VIEW_SCROLL_CELLS = 3
 HOVER_SCALE = 2.0
 MOUSE_CURSOR_SECONDS = 3.0
-STRENGTH_TEXT_SCALE = 0.7
+# Character letters: each monster's and fairy's letter, white with a black
+# outline in a bundled pixel font, drawn at native resolution in front of its
+# sprite (see also STRENGTH_SPRITE_CELLS). On the field its lower left is
+# LETTER_FIELD_INSET (cell widths east, cell heights north) from that of the
+# character's cell, so it sits at the sprite's lower left. Each font dot is floor(UI scale) pixels
+# square; the glyphs are read from the font at LETTER_SAMPLE_DOT pixels a dot.
+LETTER_FONT_NAME = 'Press Start 2P'
+LETTER_FONT_FILE = 'PressStart2P-Regular.ttf'
+LETTER_SAMPLE_DOT = 8
+LETTER_FIELD_INSET = (-0.2, 0.0)
 # After the idle delay, characters in view hop between two heights every
 # IDLE_BOB_INTERVAL seconds, all in step. The hop is whole texels of the
 # low-resolution render target (1 window pixel at 100%).
@@ -345,7 +356,7 @@ _RETAINED_DRAWABLES = frozenset({
     'juggernaut', 'juggernaut-light', 'mini-juggernaut', 'mini-juggernaut-light',
     'lab-device', 'barricade-site', 'juggernaut-route', 'loop_trail',
     'ration_dot', 'lp-gauge', 'sidebar-bg', 'text-panel', 'floor-pair-dim',
-    'line', 'party-count', 'hover-name',
+    'line', 'party-count', 'hover-name', 'letter',
 })
 
 
@@ -375,6 +386,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     _enlarge_neighbors = True
     # Monster types the player has identified, for the strength column.
     _known_types = frozenset()
+    _field_letter_group = None
+    _strength_letter_group = None
+    # Set while the other floor of the pair is drawn under its dark cover,
+    # which does not reach the letters drawn at native resolution.
+    _letters_under_cover = False
     # Current view and, while barriers are weakened, the player's cell that
     # cools the barrier stones around it.
     _cur_torched = None
@@ -501,6 +517,9 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._sprite_data = {}
         self._strength_images = {}
         self._follower_images = {}
+        # Outlined character letters by (char, dot size), made on first use.
+        self._letter_images = {}
+        self._letter_font = None
         self._theme_floor_tiles = {}
         self._wall_rect_colors = {}
 
@@ -516,6 +535,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._render_target_size = None
         self._failed_render_target_size = None
         super().__init__(scale, key_repeat_interval, resizable=True)
+        pyglet.font.add_file(str(Path(__file__).parent.parent / 'fonts' / LETTER_FONT_FILE))
         self.window.push_handlers(
             on_key_press=self._on_fullscreen_key_press,
             on_key_release=self._on_fullscreen_key_release,
@@ -709,6 +729,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._lp_gauge_group = pyglet.graphics.Group(order=9000)
         self._ration_dot_group = pyglet.graphics.Group(order=9001)
         self._text_panel_group = pyglet.graphics.Group(order=9999)
+        # Character letters, at native resolution over the field's characters
+        # (below hovered ones and the HUD), and over the strength column.
+        self._field_letter_group = pyglet.graphics.Group(order=9400)
+        self._strength_letter_group = pyglet.graphics.Group(order=10002)
         self._text_overlay_group = pyglet.graphics.Group(order=10001)
         self._sidebar_bg_group = pyglet.graphics.Group(order=9998)
         self._sidebar_group = pyglet.graphics.Group(order=9999)
@@ -1360,24 +1384,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
     def _status_font_scale(self):
         return self._menu_font_size / self.font_size
 
-    def _strength_text_scale(self):
-        if self._menu_font_size is None:
-            return MESSAGE_FONT_SIZE_SCALE * STRENGTH_TEXT_SCALE
-        return self._status_font_scale() * MESSAGE_FONT_SIZE_SCALE * STRENGTH_TEXT_SCALE
-
     def _update_strength_column_width(self):
-        font_name, font_size = self._hud_font
-        text_scale = self._strength_text_scale()
-        try:
-            text_width = 2 * max(
-                _font_glyph_metrics(font_name, font_size * text_scale, weight)[0]
-                for weight in ('normal', 'bold')
-            )
-        except (AttributeError, OSError, RuntimeError, ValueError):
-            text_width = 2 * self._sprite_unit() * text_scale
+        # The letters are drawn over the sprite area (see
+        # _draw_strength_entry_content).
         self.strength_column_width = math.ceil(
-            text_width + STRENGTH_SPRITE_CELLS * self._sprite_unit()
-            + 2 * self.strength_column_padding
+            STRENGTH_SPRITE_CELLS * self._sprite_unit() + 2 * self.strength_column_padding
         )
 
     def _status_uses_window_width(self):
@@ -1393,7 +1404,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         max_cell_width = CELL_SIZE_X * MAX_UI_SCALE
         max_padding = max(1, round(STRENGTH_COLUMN_PADDING * MAX_UI_SCALE))
         max_strength_width = (
-            (2 * STRENGTH_TEXT_SCALE + STRENGTH_SPRITE_CELLS) * max_cell_width
+            STRENGTH_SPRITE_CELLS * max_cell_width
             + 2 * max_padding
         )
         minimum_width = math.ceil(max_strength_width + SPRITE_CELL_SIZE_X * MAX_UI_SCALE)
@@ -1696,6 +1707,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._dimmed_drawing = False
         if kwargs.get('field'):
             self._set_edge_shade_field(kwargs['field'])
+        self._letters_under_cover = dimmed
         try:
             result = super()._draw_floor_view(**kwargs)
             self._draw_floor_overlays(kwargs)
@@ -1707,6 +1719,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
              self._floor_depth_shade, self._cooling_center, self._cooling_damage,
              self._won_chest_cell, self._confetti_cell, self._edge_shade_bounds,
              self._edge_shade_image, self._dimmed_drawing) = saved
+            self._letters_under_cover = False
             self._sprite_cells.clear()
             self._field_text_cells = frozenset()
             self._respawn_columns_drawn = frozenset()
@@ -1872,46 +1885,44 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return player_y + direction * compressed * unit * factor
 
     def _draw_strength_entry_content(self, row, label, is_player):
-        """A small label on the left, and the character's sprite to its right.
+        """The character's letter at the left, and its sprite behind it.
 
         Labels such as "b'" show the base character with its rank mark. A
-        monster type shows its sprite only once identified, as on the field.
+        monster type shows its sprite only once identified, as on the field;
+        its rank mark is shown either way.
         """
         box_width = STRENGTH_SPRITE_CELLS * self._sprite_unit()
-        text_scale = self._strength_text_scale()
-        right = self.window_width - self.strength_column_padding - box_width
-        font_override = self._hud_font
-        left = right - self._text_width(label, size_scale=text_scale, font_override=font_override)
-        font_name, font_size = font_override
-        line_height_cache = self.__dict__.setdefault('_font_line_height_cache', {})
-        font_key = (tuple(font_name) if isinstance(font_name, list) else font_name,
-                    font_size * text_scale)
-        line_height = line_height_cache.get(font_key)
-        if line_height is None:
-            font = pyglet.font.load(font_name, size=font_size * text_scale)
-            line_height = font.ascent - font.descent
-            line_height_cache[font_key] = line_height
+        box_left = self.window_width - self.strength_column_padding - box_width
         center_y = self._strength_row_center(row)
-        y_offset = line_height / 2 - center_y
-        self._draw_text((0, 0), label, COLOR_MAP["default"],
-                        x_offset=left, size_scale=text_scale,
-                        y_offset=y_offset, group=self._overlay_group, opacity=STRENGTH_OPACITY,
-                        font_override=font_override)
+        cx = box_left + box_width / 2
+        cy = self.window_height - center_y
         base, mark = label[0], label[1:]
+        letter = self._letter_image(base)
+        self._draw_letter(letter, box_left, cy - letter.height / 2, self._strength_letter_group)
         type_key = base + {"'": '2', '"': '3'}.get(mark, '')
-        if base not in self._sprite_images or not (is_player or type_key in self._known_types):
-            return
-        images = self._gray_images if self.map_mode else self._sprite_images
-        picture = images[base]
-        if not is_player:
-            picture = self._strength_images[(base, self.map_mode)]
+        known = is_player or type_key in self._known_types
         padding = max(1, round(self.scale))
         scale = (STRENGTH_SPRITE_SCALE * 1.8 * max(1, self._sprite_unit() - 2 * padding)
                  / SPRITE_REFERENCE_PIXELS)
-        cx = self.window_width - self.strength_column_padding - box_width / 2
-        cy = self.window_height - center_y
+        picture = None
+        if base in self._sprite_images and known:
+            images = self._gray_images if self.map_mode else self._sprite_images
+            picture = images[base]
+            if not is_player:
+                picture = self._strength_images[(base, self.map_mode)]
+            self._draw_strength_picture(picture, cx, cy, scale)
+        if mark in self._mark_images:
+            # The rank mark at the sprite's right, at the field's scale, kept
+            # within the entry's own row.
+            image = self._mark_images[mark]
+            sprite_width = picture.width * scale if picture is not None else box_width
+            self._draw_strength_picture(image, cx + min(box_width, sprite_width) / 2, cy, scale,
+                                        self._display_color(COLOR_MAP['default']))
+
+    def _draw_strength_picture(self, picture, cx, cy, scale, tint=None):
         left, bottom = cx - picture.width * scale / 2, cy - picture.height * scale / 2
-        tint = self._display_color((255, 255, 255))
+        if tint is None:
+            tint = self._display_color((255, 255, 255))
         signature = ('strength-sprite', id(picture), left, bottom, scale, scale,
                      id(self._overlay_group), tint, id(self.batch))
         sprite = self._draw_object(
@@ -1923,26 +1934,6 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         self._set_drawable_attribute(sprite, 'scale', scale)
         self._set_drawable_attribute(sprite, 'color', tint)
         self._set_drawable_attribute(sprite, 'opacity', STRENGTH_OPACITY)
-        if mark in self._mark_images:
-            # The rank mark at the sprite's right, at the field's scale, kept
-            # within the entry's own row.
-            image = self._mark_images[mark]
-            badge_scale = scale
-            badge_x = cx + min(box_width, picture.width * scale) / 2 - image.width * badge_scale / 2
-            badge_y = cy - image.height * badge_scale / 2
-            badge_color = self._display_color(COLOR_MAP['default'])
-            signature = ('strength-sprite', id(image), badge_x, badge_y, badge_scale, badge_scale,
-                         id(self._overlay_group), badge_color, id(self.batch))
-            badge = self._draw_object(
-                signature,
-                lambda: pyglet.sprite.Sprite(
-                    image, x=badge_x, y=badge_y,
-                    batch=self.batch, group=self._overlay_group,
-                ),
-            )
-            self._set_drawable_attribute(badge, 'scale', badge_scale)
-            self._set_drawable_attribute(badge, 'color', badge_color)
-            self._set_drawable_attribute(badge, 'opacity', STRENGTH_OPACITY)
 
     def _clear_drawables(self):
         for drawable in self._uncached_drawables:
@@ -2276,8 +2267,11 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # treasure chests stay still.
         bob = (text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
                or text in UNKNOWN_SPRITES)
+        # Monsters and fairies carry their letter in front (not the core,
+        # drawn above, nor the stand-ins for unidentified characters).
+        letter = text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
         self._draw_sprite(pos, text, color, shade=MET_ELF_SHADE if met_elf else 1.0,
-                          bob=bob)
+                          bob=bob, letter=letter)
 
     def _dungeon_core_placement(self, pos, image):
         """The core image's width, left, bottom and scales on `pos`."""
@@ -2636,6 +2630,43 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                              batch=self.batch, group=group),
             )
 
+    def _letter_image(self, char):
+        """The outlined letter of `char` (see LETTER_FONT_NAME), made once per
+        dot size."""
+        dot = max(1, math.floor(self.scale))
+        image = self._letter_images.get((char, dot))
+        if image is None:
+            if self._letter_font is None:
+                self._letter_font = pyglet.font.load(
+                    LETTER_FONT_NAME, size=LETTER_EM_DOTS * LETTER_SAMPLE_DOT, dpi=72)
+            mask = pixel_glyph_mask(self._letter_font, char, LETTER_SAMPLE_DOT)
+            image = self._letter_images[(char, dot)] = outlined_letter_image(mask, dot)
+        return image
+
+    def _draw_letter(self, image, left, bottom, group, dimmed=False, bounded=False):
+        """A letter image with its lower left at window pixel (left, bottom),
+        snapped to whole pixels so its dots stay sharp."""
+        left, bottom = round(left), round(bottom)
+        white = COLOR_MAP['default']
+        tint = self._display_color(self._dim_color(white) if dimmed else white)
+        signature = ('letter', id(image), left + self._horizontal_scroll_px, bottom, id(group))
+        scene_batch = self.batch
+        self.batch = self._text_batch
+        try:
+            self._draw_cached_sprite(left, image.width, signature, image, bottom, 1, None,
+                                     group, tint, bounded=bounded)
+        finally:
+            self.batch = scene_batch
+
+    def _draw_field_letter(self, pos, char, dimmed):
+        x, y = pos
+        image = self._letter_image(char)
+        dx, dy = LETTER_FIELD_INSET
+        left = self._field_col_x(x) + dx * self.cell_size_x
+        bottom = self._draw_top - (y + 1 - dy) * self.cell_size_y
+        self._draw_letter(image, left, bottom, self._field_letter_group,
+                          dimmed or self._letters_under_cover, bounded=True)
+
     def _draw_rank_mark(self, pos, mark, color):
         """Tinted 3D apostrophe(s) at the upper right of the sprite in `pos`."""
         x, y = pos
@@ -2676,7 +2707,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         return abs(pos[0] - px) + abs(pos[1] - py) == 1
 
     def _draw_sprite(self, pos, text, color, upper_right_color=None, shade=1.0, disc_scale=1.0,
-                     bob=False, follower=False, layer=None, sink=0):
+                     bob=False, follower=False, layer=None, sink=0, letter=False):
         x, y = pos
         cx, cy = self._field_col_x(x) + self.cell_size_x / 2, (y + 0.5) * self.cell_size_y
         dimmed = color in _DIMMED_COLOR_MAP_VALUES
@@ -2698,6 +2729,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
                                  follower=follower, sink=sink)
         if hovered:
             self._draw_hover_name(pos, text, top)
+        elif letter:
+            self._draw_field_letter(pos, text, dimmed)
         self._sprite_cells[pos] = size
         if text in d.CHAR_TO_FAIRY_TRIBE:
             green = COLOR_MAP[CI_GREEN]

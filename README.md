@@ -176,9 +176,10 @@ per map cell for finer horizontal detail. The mode stays fixed for the entire ru
 ### Sprite GUI version: `arlq-sprites`
 
 The sprite GUI uses bundled Courier Prime for map text, status statistics and
-shard count, strength labels, short status popups, and the progress and floor
-overlays. The right-side strength
-column reserves space based on Courier Prime's measured glyph widths. Menus,
+shard count, short status popups, and the progress and floor overlays. The
+letters of monsters and fairies, in front of their sprites on the map and in
+the right-side strength column, use the bundled
+[Press Start 2P font](https://fonts.google.com/specimen/Press+Start+2P). Menus,
 dialogue, the message log, and hover names use the system's monospace font.
 
 After you select a stage, the game shows its opening message while it prepares
@@ -190,8 +191,10 @@ fullscreen on the window's current monitor. If the window is narrower than the
 field, the camera follows the player;
 Shift+Left/Right scrolls the view three cells at a time.
 
-The attack-power ranking overlays the right edge of the field. The initial
-window width fits the field.
+The attack-power ranking overlays the right edge of the field. Each entry
+shows its letter at the left, centred on the row, in front of the character's
+sprite (shown once the monster type is identified). The initial window width
+fits the field.
 
 The player's position in the attack-power ranking moves vertically to make room
 for more monsters.
@@ -205,8 +208,9 @@ shows its LP status. When LP runs out, the player sinks for a moment after its
 last move and then lies collapsed on the final screen.
 
 **Monsters**: The disc under a monster shows whether it is identified and its
-strength. Hover over a character to enlarge it and display its name above it.
-Unidentified characters show no name.
+strength. Monsters and fairies always show their letter, white with a black
+outline, at the lower left of their sprite. Hover over a character to enlarge
+it and display its name above it instead. Unidentified characters show no name.
 
 </details>
 
