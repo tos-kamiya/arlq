@@ -1,5 +1,13 @@
 # ARLQ Release Notes
 
+## 7.1.0 - 2026-12-13
+
+- Softly illuminate the visible floor around the player in `arlq-sprites`.
+- Optimize `arlq-sprites` rendering to reduce frame time and input hitching:
+  retain stage drawables across frames, cache text measurements and
+  two-floor edge shading, merge visibility boundary lines, and skip
+  redundant mouse-motion redraws within the same cell.
+
 ## 7.0.4 - 2026-12-12
 
 - Extend the optional two-floor view to Stage 9 in all display modes.
