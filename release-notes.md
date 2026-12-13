@@ -1,5 +1,16 @@
 # ARLQ Release Notes
 
+## 7.2.0 - 2026-12-14
+
+- Show each character's letter, white with a black outline in the bundled
+  Press Start 2P pixel font, in front of its sprite in `arlq-sprites`:
+  monsters, fairies, party members (waiting or following), and the
+  Juggernauts of Stages 8 and 9 (`N`) show it at their lower left, and the
+  fairy travelling with the player shows it just below itself.
+- Show these letters in the attack-power ranking at the left of each
+  entry's sprite, in place of the Courier Prime labels, which makes the
+  column narrower.
+
 ## 7.1.0 - 2026-12-13
 
 - Softly illuminate the visible floor around the player in `arlq-sprites`.
