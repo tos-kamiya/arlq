@@ -1,5 +1,11 @@
 # ARLQ Release Notes
 
+## 7.2.1 - 2026-12-14
+
+- Show letters for treasure chests (`T`), the Dungeon Core and its shards
+  (`*`), and the bridgehead's two cells (`/` and `\`) at their lower left
+  in `arlq-sprites`, half bright when out of view.
+
 ## 7.2.0 - 2026-12-14
 
 - Show each character's letter, white with a black outline in the bundled
