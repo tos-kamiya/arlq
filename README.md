@@ -211,7 +211,9 @@ last move and then lies collapsed on the final screen.
 strength. Monsters, fairies, party members (waiting or following), and the
 Juggernauts of Stages 8 and 9 (`N`) always show their letter, white with a
 black outline, at the lower left of their sprite; a fairy travelling with the
-player shows its letter just below itself. Hover over a character to enlarge
+player shows its letter just below itself. Treasure chests (`T`), the Dungeon
+Core and its shards (`*`), and the bridgehead's two cells (`/` and `\`) show
+theirs the same way. Hover over a character to enlarge
 it and display its name above it instead. Unidentified characters show no name.
 
 </details>

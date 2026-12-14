@@ -461,7 +461,7 @@ def test_dungeon_core_art_matches_treasure_width_and_hides_brackets(sprite_ui):
     ui._dungeon_core_cells = 2.2
     ui._cur_torched = [[True] * 10 for _ in range(10)]
     ui._draw_dungeon_core((4, 5))
-    core = ui._drawables[0]
+    core = _scene(ui._drawables)[0]
     # The pillars (1.7 of the image's 2.2 cells) match the chest's width.
     expected_width = 2.2 * 1.2 * 11
     assert core.scale_x * image.width == pytest.approx(expected_width)
@@ -481,11 +481,11 @@ def test_dungeon_core_glow_stays_bright_out_of_view(sprite_ui):
     ui._cur_torched = [[False] * 10 for _ in range(10)]
     # Without a light layer the core is not dimmed.
     ui._draw_dungeon_core((4, 5))
-    assert ui._drawables[0].color == (255, 255, 255)
+    assert _scene(ui._drawables)[0].color == (255, 255, 255)
     ui._drawables.clear()
     ui._dungeon_core_light_images = {'small': SimpleNamespace(width=660, height=800)}
     ui._draw_dungeon_core((4, 5))
-    core, light = ui._drawables
+    core, light = _scene(ui._drawables)
     assert light.image is ui._dungeon_core_light_images['small']
     assert (light.x, light.y, light.scale_x, light.scale_y) == (
         core.x, core.y, core.scale_x, core.scale_y)
@@ -495,7 +495,7 @@ def test_dungeon_core_glow_stays_bright_out_of_view(sprite_ui):
     ui._drawables.clear()
     ui._cur_torched = [[True] * 10 for _ in range(10)]
     ui._draw_dungeon_core((4, 5))
-    assert [sprite.color for sprite in ui._drawables] == [(255, 255, 255)]
+    assert [sprite.color for sprite in _scene(ui._drawables)] == [(255, 255, 255)]
 
 def test_juggernaut_spans_its_cells_faces_and_keeps_its_glow_out_of_view(sprite_ui):
     ui = sprite_ui
@@ -909,11 +909,51 @@ def test_monsters_and_fairies_show_their_letter_at_the_lower_left(sprite_ui, cha
     assert letter.color == ui._tone_color('default')
 
 
-@pytest.mark.parametrize('char', ['?', d.CHAR_TREASURE])
-def test_unidentified_characters_and_chests_show_no_letter(sprite_ui, char):
-    sprite_ui._draw_field_text((4, 5), char, sprite_ui._tone_color('yellow'), True)
+def test_unidentified_characters_show_no_letter(sprite_ui):
+    sprite_ui._draw_field_text((4, 5), '?', sprite_ui._tone_color('yellow'), True)
     assert _scene(sprite_ui._drawables)
     assert not _letters(sprite_ui._drawables)
+
+
+def _assert_field_letter(ui, letter, char, cell, dimmed=False):
+    dx, dy = sprite_funcs.LETTER_FIELD_INSET
+    assert letter.image.letter == char
+    assert letter.x == round(cell[0] * 13 + dx * 13)
+    assert letter.y == round(500 - (cell[1] + 1 - dy) * 20)
+    assert letter.color == ui._tone_color('default', dimmed)
+
+
+@pytest.mark.parametrize('dimmed', [False, True])
+def test_treasure_chest_shows_its_letter_at_the_lower_left(sprite_ui, dimmed):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._draw_field_text((4, 5), d.CHAR_TREASURE, ui._tone_color('yellow', dimmed), True)
+    (letter,) = _letters(ui._drawables)
+    _assert_field_letter(ui, letter, d.CHAR_TREASURE, (4, 5), dimmed)
+
+
+@pytest.mark.parametrize('in_view', [True, False])
+def test_dungeon_core_shows_its_letter_at_the_lower_left(sprite_ui, in_view):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._dungeon_core_images = {'small': SimpleNamespace(width=660, height=800)}
+    ui._dungeon_core_growth = 'small'
+    ui._dungeon_core_under, ui._dungeon_core_overhang = 0.6, 0.4
+    ui._dungeon_core_cells = 2.2
+    ui._cur_torched = [[in_view] * 10 for _ in range(10)]
+    ui._draw_dungeon_core((4, 5))
+    (letter,) = _letters(ui._drawables)
+    _assert_field_letter(ui, letter, d.CHAR_DUNGEON_CORE, (4, 5), not in_view)
+
+
+def test_core_shard_shows_the_core_letter(sprite_ui):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    shard = SimpleNamespace(uid=0)
+    for glyph in display.core_shard_glyphs(SimpleNamespace(x=4, y=5)):
+        ui._draw_core_shard(shard, glyph)
+    (letter,) = _letters(ui._drawables)
+    _assert_field_letter(ui, letter, d.CHAR_DUNGEON_CORE, (4, 5))
 
 
 def test_dimmed_monster_letter_is_half_bright(sprite_ui):
@@ -2750,7 +2790,7 @@ def test_bridgehead_parts_are_aligned_and_dim_when_explored(sprite_ui):
     ui._bridgehead_images = {part: SimpleNamespace(width=300, height=620) for part in ('/', '\\')}
     ui._draw_bridgehead((4, 5), '/', True)
     ui._draw_bridgehead((5, 5), '\\', False)
-    left, right = ui._drawables
+    left, right = _scene(ui._drawables)
     assert right.x == left.x + ui.cell_size_x
     assert left.scale_y * left.image.height == pytest.approx(1.75 * ui.cell_size_y)
     assert left.y == pytest.approx(ui.window_height - 6.4 * ui.cell_size_y)
@@ -2768,15 +2808,34 @@ def test_bridgehead_light_stays_bright_only_out_of_view(sprite_ui):
     ui._bridgehead_light_images = {part: SimpleNamespace(width=300, height=620)
                                    for part in ('/', '\\')}
     ui._draw_bridgehead((4, 5), '/', True)
-    assert len(ui._drawables) == 1
+    assert len(_scene(ui._drawables)) == 1
     ui._draw_bridgehead((5, 5), '\\', False)
-    base, light = ui._drawables[1:]
+    base, light = _scene(ui._drawables)[1:]
     assert light.image is ui._bridgehead_light_images['\\']
     assert (light.x, light.y, light.scale_x, light.scale_y) == (
         base.x, base.y, base.scale_x, base.scale_y)
     # The dimmed image plus this much of the light adds up to full brightness.
     assert light.color == (115, 115, 115)
     assert base.color[0] + light.color[0] == 255
+
+def test_bridgehead_cells_show_their_letters_but_not_its_ruins(sprite_ui):
+    ui = sprite_ui
+    ui._display_color = lambda color: color
+    ui._bridgehead_under = 0.4
+    ui._bridgehead_height = 1.75
+    ui._bridgehead_spans = {'/': (0.0, 1.0), '\\': (0.0, 1.0)}
+    ui._bridgehead_images = {part: SimpleNamespace(width=300, height=620) for part in ('/', '\\')}
+    ui._draw_bridgehead((4, 5), '/', True)
+    ui._draw_bridgehead((5, 5), '\\', False)
+    left, right = _letters(ui._drawables)
+    _assert_field_letter(ui, left, '/', (4, 5))
+    _assert_field_letter(ui, right, '\\', (5, 5), dimmed=True)
+    ui._drawables.clear()
+    ui._bridgehead_ruins_placement = (ui._bridgehead_spans, 0.4, 1.75)
+    ui._bridgehead_ruins_images = dict(ui._bridgehead_images)
+    ui._draw_bridgehead((4, 5), '/', True, ruins=True)
+    assert _scene(ui._drawables) and not _letters(ui._drawables)
+
 
 def test_bridgehead_parts_reach_past_the_cells_sides(sprite_ui):
     ui = sprite_ui
@@ -2787,7 +2846,7 @@ def test_bridgehead_parts_reach_past_the_cells_sides(sprite_ui):
                              '\\': SimpleNamespace(width=360, height=620)}
     ui._draw_bridgehead((4, 5), '/', True)
     ui._draw_bridgehead((5, 5), '\\', True)
-    left, right = ui._drawables
+    left, right = _scene(ui._drawables)
     assert left.x == pytest.approx(ui._field_col_x(4) - 0.05 * ui.cell_size_x)
     assert right.x == pytest.approx(ui._field_col_x(5))
     assert left.scale_x * 315 == pytest.approx(1.05 * ui.cell_size_x)

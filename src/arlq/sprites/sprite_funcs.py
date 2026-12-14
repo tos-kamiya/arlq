@@ -294,7 +294,9 @@ HORIZONTAL_VIEW_SCROLL_CELLS = 3
 HOVER_SCALE = 2.0
 MOUSE_CURSOR_SECONDS = 3.0
 # Character letters: the letter of each monster, fairy, party member
-# (waiting or following) and Juggernaut, white with a black outline in a
+# (waiting or following) and Juggernaut, and of the treasure chest ('T'), the
+# Dungeon Core and its shards ('*') and the bridgehead's two cells ('/' and
+# '\'), the terminal's brackets left out, white with a black outline in a
 # bundled pixel font, drawn at native resolution in front of its sprite (see
 # also STRENGTH_SPRITE_CELLS). On the field its lower left is
 # LETTER_FIELD_INSET (cell widths east, cell heights north) from that of the
@@ -2272,10 +2274,10 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         # treasure chests stay still.
         bob = (text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
                or text in UNKNOWN_SPRITES)
-        # Monsters and fairies carry their letter in front (not the core,
-        # drawn above, nor the stand-ins for unidentified characters).
+        # Monsters, fairies and chests carry their letter in front (not the
+        # stand-ins for unidentified characters).
         letter = (text if text in d.CHAR_TO_MONSTER_TRIBE or text in d.CHAR_TO_FAIRY_TRIBE
-                  else None)
+                  or text == d.CHAR_TREASURE else None)
         self._draw_sprite(pos, text, color, shade=MET_ELF_SHADE if met_elf else 1.0,
                           bob=bob, letter=letter)
 
@@ -2449,7 +2451,8 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
             return False
         if glyph.char == d.CHAR_DUNGEON_CORE:
             color = self._dim_color(CORE_DISC_COLOR) if glyph.dim else CORE_DISC_COLOR
-            self._draw_sprite((glyph.x, glyph.y), self._shard_sprite(entity.uid), color)
+            self._draw_sprite((glyph.x, glyph.y), self._shard_sprite(entity.uid), color,
+                              letter=d.CHAR_DUNGEON_CORE)
         return True
 
     def _shard_sprite(self, uid):
@@ -2465,6 +2468,7 @@ class SpriteUI(SpriteTerrainMixin, SpriteEffectsMixin, PygletUI):
         cx = self._field_col_x(x) + self.cell_size_x / 2
         cy = (y + 0.5) * self.cell_size_y
         shade = 1.0 if self._cur_torched is not None and self._cur_torched[y][x] else TERRAIN_EXPLORED_SHADE
+        self._draw_field_letter(pos, d.CHAR_DUNGEON_CORE, shade != 1.0)
         glow = self._display_color(tuple(round(c * shade) for c in CORE_DISC_COLOR))
         self._draw_ground_disc(cx, cy, GROUND_DISC_RADIUS * self._sprite_unit(), glow)
         width, left, bottom, scale_x, scale_y = self._dungeon_core_placement(pos, image)

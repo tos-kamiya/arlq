@@ -434,6 +434,9 @@ class SpriteTerrainMixin:
         scale_x = span * self.cell_size_x / image.width
         scale_y = height * self.cell_size_y / image.height
         shade = 1 if visible else TERRAIN_EXPLORED_SHADE
+        if not ruins:
+            # Its part's letter, as the terminal shows it, at the cell's lower left.
+            self._draw_field_letter(pos, part, not visible)
         tint = self._display_color((round(255 * shade),) * 3)
         group = self._row_group(y, 'column')
         signature = ('terrain-cell', 'bridgehead', x, y, id(image), bottom,
